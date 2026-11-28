@@ -160,7 +160,7 @@ function createVisitPanel(id, partner, today = false, undetermined = false) {
     if (partner) {
       if (!mitraApproved || !partnerId) return operationNode("p", "Riwayat tersedia setelah persetujuan Mitra.");
       visits = await operationPages(() => {
-        let query = db.rpc("partner_visit_rows", {p_partner_id: partnerId}).order("created_at", {ascending:false}).order("id");
+        let query = db.rpc("partner_visit_rows_with_phone", {p_partner_id: partnerId}).order("created_at", {ascending:false}).order("id");
         if (today) query = query.eq("visit_date", baliDate());
         if (undetermined) query = query.eq("commission_status", "undetermined");
         return query;
@@ -171,7 +171,7 @@ function createVisitPanel(id, partner, today = false, undetermined = false) {
         .order("created_at", {ascending:false}).order("id"));
     }
     if (!visits.length) return operationNode("p", "Belum ada kunjungan.");
-    const columns = ["Tanggal", "Jam (WITA)", "Driver", "Tamu", "Asal", "Menginap", "Catatan",
+    const columns = ["Tanggal", "Jam (WITA)", "Driver", ...(partner ? ["No. WA"] : []), "Tamu", "Asal", "Menginap", ...(partner ? [] : ["Catatan"]),
       partner ? "Komisi" : "Mitra"];
     const time = new Intl.DateTimeFormat("id-ID", {timeZone:"Asia/Makassar", timeStyle:"short"});
     return operationTable(columns, visits.map(v => {
@@ -214,8 +214,8 @@ function createVisitPanel(id, partner, today = false, undetermined = false) {
         commission.append(controls);
       }
       return [v.visit_date, v.created_at ? time.format(new Date(v.created_at)) : null,
-        partner ? v.driver_name : v.drivers?.name, v.guest_count, v.guest_origin,
-        v.accommodation, v.notes, partner ? commission : v.partners?.name];
+        partner ? v.driver_name : v.drivers?.name, ...(partner ? [v.driver_phone] : []), v.guest_count, v.guest_origin,
+        v.accommodation, ...(partner ? [] : [v.notes]), partner ? commission : v.partners?.name];
     }));
   });
 }
