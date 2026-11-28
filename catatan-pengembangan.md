@@ -155,3 +155,5 @@ Aplikasi menyimpan satu role per akun. Penunjukan Driver atau Admin Mitra yang s
 | 26–27 | Pembaruan daftar dan regresi empat peran di Chromium serta 114 pemeriksaan SQL lokal | LULUS |
 
 Pengiriman email melalui SMTP produksi belum diuji ke penerima nyata. Uji email mengandalkan GoTrue, PostgREST, dan Mailpit lokal.
+
+Rilis produksi memasang Edge Function `admin-owner-invite` versi 1 dan mencatat `20261128153324_admin_owner_invites.sql` sebagai versi Supabase `20261128154033`. Endpoint menolak permintaan tanpa sesi dan token tidak valid. Pemeriksaan produksi memverifikasi trigger, RLS, serta pemisahan hak pengguna dan layanan server.
