@@ -456,3 +456,93 @@ function editCommissionAmount(previous, paid) {
     dialog.showModal();
   });
 }
+
+function createDriverIntake() {
+  const form = operationNode("form");
+  form.className = "card hidden";
+  const source = document.getElementById("driverForm").querySelector(".grid");
+  const grid = source.cloneNode(true);
+  const mapping = {
+    name:"nama", phone:"whatsapp", kabupaten:"kabupaten", address:"alamat",
+    vehicle_type:"kendaraan", plate_no:"plat", license_no:"sim"
+  };
+  const fields = {};
+  for (const [key, id] of Object.entries(mapping)) {
+    const field = grid.querySelector("#" + id);
+    field.id = "mitraDriver_" + key;
+    field.previousElementSibling.htmlFor = field.id;
+    fields[key] = field;
+  }
+  fields.name.maxLength = 150;
+  fields.phone.type = "tel";
+  fields.address.maxLength = 300;
+  fields.vehicle_type.maxLength = 100;
+  fields.plate_no.maxLength = 30;
+  fields.license_no.maxLength = 50;
+  const consent = operationNode("input");
+  consent.type = "checkbox";
+  consent.required = true;
+  const consentLabel = operationNode("label");
+  consentLabel.className = "driver-consent";
+  consentLabel.append(consent, operationNode("span", "Driver sudah diberi tahu dan menyetujui pencatatan data ini."));
+  const save = operationNode("button", "Simpan Driver");
+  save.type = "submit";
+  save.className = "primary";
+  const cancel = operationButton("Batal");
+  const actions = operationNode("div");
+  actions.className = "actions";
+  const status = operationNode("p");
+  status.setAttribute("role", "status");
+  actions.append(save, cancel);
+  form.append(operationNode("h3", "Tambah Driver Baru"), grid, consentLabel, actions, status);
+  document.getElementById("mitraDriverIntake").append(form);
+  return {form, fields, consent, save, cancel, status};
+}
+
+async function suggestDriverCorrection(driver) {
+  if (!mitraApproved || window.currentRole !== "partner_admin") return;
+  const notes = prompt("Usulan koreksi data untuk " + driver.name + " (maksimal 500 karakter)")?.trim();
+  if (!notes) return;
+  if (notes.length > 500) {
+    message("mitraSearchMessage", "Isi usulan koreksi dengan maksimal 500 karakter.", "error");
+    return;
+  }
+  const partner = mitraId;
+  const {error} = await db.rpc("partner_suggest_driver_correction",
+    {p_partner_id:partner,p_driver_id:driver.driver_id,p_notes:notes});
+  if (partner === mitraId && window.currentRole === "partner_admin") {
+    message("mitraSearchMessage", error ? error.message : "Usulan koreksi dikirim ke administrasi.", error ? "error" : "success");
+  }
+}
+
+let driverProvenanceRequest = 0;
+async function loadDriverProvenance(id) {
+  const target = document.getElementById("driverProvenance");
+  const request = ++driverProvenanceRequest;
+  target.textContent = "Memuat sumber penambahan…";
+  const query = action => db.from("audit_logs")
+    .select("partner_id,actor_id,created_at,new_data")
+    .eq("target_table", "drivers").eq("target_id", id).eq("action", action)
+    .order("created_at", {ascending:false});
+  const [provenance, corrections] = await Promise.all([
+    query("partner_add_driver").limit(1),
+    query("partner_suggest_driver_correction").limit(50)
+  ]);
+  if (request !== driverProvenanceRequest || !staffBDG()) return;
+  if (provenance.error || corrections.error) {
+    target.textContent = "Sumber penambahan atau usulan koreksi gagal dimuat.";
+    return;
+  }
+  const entry = provenance.data[0];
+  const format = new Intl.DateTimeFormat("id-ID", {timeZone:"Asia/Makassar",dateStyle:"medium",timeStyle:"short"});
+  target.replaceChildren(operationNode("p", entry
+    ? "Ditambahkan oleh Admin Mitra " + entry.partner_id + " · Pengguna " + entry.actor_id + " · " + format.format(new Date(entry.created_at)) + " WITA"
+    : "Sumber penambahan belum tercatat."));
+  const suggestions = corrections.data;
+  if (suggestions.length) {
+    target.append(operationNode("h3", "Usulan koreksi dari Mitra"));
+    for (const row of suggestions) {
+      target.append(operationNode("p", row.new_data.notes + " · Mitra " + row.partner_id + " · " + format.format(new Date(row.created_at)) + " WITA"));
+    }
+  }
+}

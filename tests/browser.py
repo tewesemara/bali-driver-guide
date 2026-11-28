@@ -53,7 +53,10 @@ with sync_playwright() as playwright:
                 elif path == 'driver_claims':
                     result = [claim]
                 elif path == 'drivers':
-                    result = []
+                    result = [{'id':uid,'name':'I Wayan  Surya','phone':'6281234500022','status':'Aktif'}] if role in ['owner','admin_owner'] else []
+                elif path == 'audit_logs':
+                    result = [{'partner_id':partner,'actor_id':uid,'created_at':'2026-11-28T05:00:00Z',
+                               'new_data':{'notes':'Periksa plat'}}]
                 elif path == 'partner_users':
                     result = [{'partner_id':partner}] if partner_profile['registered'] else []
                 elif path == 'partners':
@@ -65,6 +68,12 @@ with sync_playwright() as playwright:
                     result = partner
                 elif path == 'staff_link_partner_admin':
                     result = None
+                elif path == 'search_drivers' and request.post_data_json['p_keyword'] == 'gangguan':
+                    return route.fulfill(status=503, headers=headers, json={'message':'Koneksi gagal'})
+                elif path == 'search_drivers' and request.post_data_json['p_keyword'] in ['driver baru', '6281234500022']:
+                    result = []
+                elif path == 'partner_add_driver':
+                    result = uid
                 elif path == 'search_drivers':
                     result = [{'driver_id':uid,'name':'Driver Fixture','phone':'628123456789','status':'Aktif'}]
                 elif path == 'record_partner_visit':
@@ -141,6 +150,13 @@ with sync_playwright() as playwright:
                 page.locator('[data-page="page-reports"]').click()
                 report = '#ownerReport'
                 page.locator('[data-page="page-drivers"]').click()
+                for keyword in ['I WAYAN SURYA','i wayan surya','Wayan  Sur','081234500022','+62 812-3450-0022']:
+                    page.locator('#search').fill(keyword)
+                    expect(page.locator('#driverRows')).to_contain_text('Aktif')
+                page.locator('#driverRows').get_by_role('button', name='Detail').click()
+                expect(page.locator('#detailAccount')).to_have_text('Belum Terhubung')
+                expect(page.locator('#driverProvenance')).to_contain_text('Ditambahkan oleh Admin Mitra')
+                page.locator('#driverDetailModal').get_by_role('button', name='TUTUP').click()
                 file = page.evaluate("""() => {
                   const wb = XLSX.utils.book_new();
                   const ws = XLSX.utils.aoa_to_sheet([['Nama Driver','WhatsApp'],['A',8123456789],['B','+62 812-3456-7890'],['Invalid','abc']]);
@@ -180,9 +196,30 @@ with sync_playwright() as playwright:
                 page.locator('[data-mitra-page="mitraCommissionPanel"]').click()
                 expect(page.locator('#mitraCommissionList')).to_contain_text('belum memiliki akun Bali Driver & Guide yang terhubung')
                 page.locator('[data-mitra-page="mitraSearchPanel"]').click()
+                page.locator('#mitraKeyword').fill('gangguan')
+                page.get_by_role('button', name='Cari Driver').click()
+                expect(page.locator('#mitraSearchMessage')).to_contain_text('Koneksi gagal')
+                expect(page.locator('#mitraAddDriver')).to_be_hidden()
+                page.locator('#mitraKeyword').fill('Driver   Baru')
+                page.get_by_role('button', name='Cari Driver').click()
+                page.locator('#mitraAddDriver').click()
+                expect(page.locator('#mitraDriver_name')).to_have_value('Driver Baru')
+                page.locator('#mitraDriverIntake').get_by_role('button', name='Batal').click()
+                expect(page.locator('#mitraDriver_name')).to_be_hidden()
+                page.locator('#mitraKeyword').fill('+62 812-3450-0022')
+                page.get_by_role('button', name='Cari Driver').click()
+                page.locator('#mitraAddDriver').click()
+                expect(page.locator('#mitraDriver_phone')).to_have_value('6281234500022')
+                page.locator('#mitraDriver_name').fill('Driver Baru')
+                page.locator('#mitraDriver_kabupaten').select_option('Denpasar')
+                page.locator('#mitraDriverIntake input[type=checkbox]').check()
+                page.locator('#mitraDriverIntake form').evaluate('(form) => { form.requestSubmit(); form.requestSubmit(); }')
+                expect(page.locator('#visitDriverName')).to_contain_text('Driver Baru')
+                expect(page.locator('#mitraDriver_name')).to_be_hidden()
+                assert sum(name == 'partner_add_driver' for name, _ in calls) == 1
                 page.locator('#mitraKeyword').fill('Driver Fixture')
                 page.get_by_role('button', name='Cari Driver').click()
-                page.locator('#mitraSearchRows').get_by_role('button').click()
+                page.locator('#mitraSearchRows').get_by_role('button', name='Catat Kunjungan').click()
                 page.locator('#visitGuestCount').fill('3')
                 page.locator('#visitOrigin').fill('Asal')
                 page.locator('#visitAccommodation').fill('Hotel')
