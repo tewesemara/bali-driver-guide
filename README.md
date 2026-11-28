@@ -11,6 +11,8 @@ Aplikasi web statis untuk pengelolaan Driver, Mitra, kunjungan, dan komisi. GitH
 | Admin Mitra | Kelola profil Mitra sendiri. Setelah aktif, cari Driver, catat kunjungan beserta komisi, edit komisi, catat pembayaran, dan ajukan koreksi setelah pembayaran. Riwayat dan laporan mengikuti keanggotaan Mitra. |
 | Driver | Daftar dengan nomor WhatsApp Indonesia dan konfirmasi email. Jika nomor sudah tercatat, lihat status klaim setelah login. Akun yang tertaut dapat melihat komisi sendiri dan memutuskan koreksi pembayaran yang diterima. |
 
+Untuk sementara, verifikasi pendaftaran Driver hanya melalui tautan konfirmasi email. Nomor WhatsApp tetap wajib untuk kontak dan pencocokan klaim. OTP WhatsApp ditunda hingga pengembangan berikutnya.
+
 Untuk menautkan Admin Mitra ke profil yang sudah dibuat oleh staf, buka **Data Mitra**, pilih **Tautkan Admin**, lalu masukkan email akun khusus yang sudah terverifikasi. Staf memeriksa identitas pemohon klaim dengan menghubungi nomor pada data Driver sebelum menyetujui klaim.
 
 ## Impor dan laporan

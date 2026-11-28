@@ -38,6 +38,8 @@ with sync_playwright() as playwright:
                 record = {'id': uid, 'email': 'fixture@example.test'}
                 if path == 'token':
                     result = {'access_token': 'a.b.c', 'refresh_token': 'refresh', 'token_type': 'bearer', 'expires_in': 3600, 'user': record}
+                elif path == 'signup':
+                    result = record
                 elif path == 'user':
                     result = record
                 elif path == 'profiles':
@@ -82,6 +84,20 @@ with sync_playwright() as playwright:
                 route.fulfill(status=200, headers=headers, json=result)
             page.route('https://wssbbcygkikepyhzudvf.supabase.co/**', api)
             page.goto(app_url)
+            if role == 'driver':
+                page.locator('#showSignupButton').click()
+                expect(page.locator('#signupVerificationHelp')).to_contain_text('tautan di email')
+                page.locator('#email').fill('signup@example.test')
+                page.locator('#password').fill('fixture-password')
+                page.locator('#confirmPassword').fill('fixture-password')
+                page.locator('#signupName').fill('Driver Fixture')
+                page.locator('#signupWhatsApp').fill('0812-3456-7890')
+                page.locator('#signupButton').click()
+                expect(page.locator('#loginMessage')).to_contain_text('tautan konfirmasi')
+                registration = next(payload for name, payload in calls if name == 'signup')
+                assert registration['email'] == 'signup@example.test'
+                assert registration['data']['whatsapp'] == '6281234567890'
+                assert 'phone' not in registration
             page.locator('#email').fill('fixture@example.test')
             page.locator('#password').fill('example-password')
             page.locator('#loginButton').click()

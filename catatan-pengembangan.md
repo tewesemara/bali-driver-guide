@@ -32,6 +32,10 @@
 - GoTrue dan kotak email Mailpit lokal memverifikasi pendaftaran, konfirmasi, klaim untuk data yang sudah ada, pembuatan data Driver baru, login, dan pemulihan kata sandi. Chromium yang terhubung ke GoTrue dan PostgREST lokal juga memverifikasi status klaim, pemulihan sesi setelah muat ulang, dan logout.
 - Verifikasi email produksi dan integrasi pada URL GitHub Pages menunggu penerapan produksi. Penerapan migrasi produksi, perubahan konfigurasi Auth produksi, dan merge ke `main` membutuhkan persetujuan.
 
+## Verifikasi pendaftaran
+
+Pendaftaran Driver menggunakan tautan konfirmasi email. OTP WhatsApp ditunda. Nomor WhatsApp tetap divalidasi formatnya dan dipakai untuk kontak serta pencocokan klaim. Pemeriksaan konfigurasi Auth produksi mengonfirmasi bahwa pendaftaran email aktif, konfirmasi email wajib, dan autentikasi nomor telepon nonaktif.
+
 ## Rujukan
 
 - [Supabase RLS](https://supabase.com/docs/guides/database/postgres/row-level-security)

@@ -519,9 +519,12 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
   <input id="signupName" type="text"
     placeholder="Masukkan nama lengkap">
 
-  <label>Nomor WhatsApp</label>
-  <input id="signupWhatsApp" type="tel"
-    placeholder="Contoh: 081234567890">
+  <label for="signupWhatsApp">Nomor WhatsApp</label>
+  <input id="signupWhatsApp" type="tel" autocomplete="tel"
+    placeholder="Contoh: 081234567890" aria-describedby="signupVerificationHelp">
+  <p id="signupVerificationHelp" class="small">
+    Verifikasi pendaftaran melalui tautan di email. Nomor WhatsApp digunakan untuk kontak dan pencocokan data Driver.
+  </p>
 
 </div>
 
@@ -1229,7 +1232,7 @@ async function signup() {
       "loginMessage",
       data.session
         ? "Silakan login menggunakan akun Anda."
-        : "Jika email Anda belum terdaftar, silakan periksa email untuk melakukan konfirmasi akun. Jika sudah memiliki akun, silakan Login atau gunakan fitur Lupa Password.",
+        : "Jika email Anda belum terdaftar, buka tautan konfirmasi yang dikirim ke email Anda. Jika sudah memiliki akun, silakan Login atau gunakan fitur Lupa Password.",
       "success"
     );
 
