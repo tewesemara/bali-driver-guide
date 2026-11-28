@@ -136,3 +136,22 @@ Halaman Database Driver, Data Mitra, dan Data Admin Owner mengutamakan daftar se
 | 22–24 | Regresi pembatasan peran dan fitur utama di Chromium desktop, tablet, dan ponsel | LULUS |
 
 Uji browser menggunakan API simulasi pada lebar 1440, 768, dan 390 piksel. Regresi database menjalankan 101 pemeriksaan PostgreSQL dengan ROLLBACK. Pemeriksaan baca-saja produksi mengonfirmasi RLS Driver, RLS Mitra, dan RPC penunjukan Admin Owner.
+
+## Daftar Perbaikan No. 5
+
+Owner dapat memeriksa email seluruh akun, melihat akses dan Mitra terkait, serta mengundang alamat baru. Akun undangan muncul sebagai Menunggu Aktivasi, tidak membuat data Driver, dan hanya mendapat akses Admin Owner setelah konfirmasi email serta penetapan password. Kirim ulang dibatasi satu percobaan per menit per alamat. Audit mencatat Owner, akun, sumber, pengiriman, dan aktivasi.
+
+Aplikasi menyimpan satu role per akun. Penunjukan Driver atau Admin Mitra yang sudah ada ditahan sampai mekanisme mempertahankan akses disetujui. Pemeriksaan email dan profil akun-akun tersebut tetap tersedia.
+
+| No. | Pengujian | Hasil |
+| --- | --- | --- |
+| 1–6 | Email baru, undangan, pengiriman ke Mailpit lokal, konfirmasi, pembuatan password, dan login lewat GoTrue lokal | LULUS |
+| 7–8 | Penunjukan ulang role Driver atau Admin Mitra | BELUM DIUJI. Penunjukan ditahan dan blokir lama diuji |
+| 9–11 | Pemeriksaan Admin Owner, duplikasi email, dan perlindungan role Owner | LULUS |
+| 12–15 | Pembatasan Owner dan role publik Driver | LULUS |
+| 16–18 | Email campuran huruf, spasi, serta hasil saat koneksi gagal | LULUS |
+| 19–20 | Kirim ulang, pembatasan, dan hak akses menunggu aktivasi | LULUS |
+| 21–25 | Keutuhan data, audit, RLS dan izin fungsi | LULUS |
+| 26–27 | Pembaruan daftar dan regresi empat peran di Chromium serta 114 pemeriksaan SQL lokal | LULUS |
+
+Pengiriman email melalui SMTP produksi belum diuji ke penerima nyata. Uji email mengandalkan GoTrue, PostgREST, dan Mailpit lokal.
