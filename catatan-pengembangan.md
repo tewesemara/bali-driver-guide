@@ -48,3 +48,44 @@ Pendaftaran Driver menggunakan tautan konfirmasi email. OTP WhatsApp ditunda. No
 - [Supabase RLS](https://supabase.com/docs/guides/database/postgres/row-level-security)
 - [Advisor fungsi publik dengan hak pembuat](https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable)
 - [Proteksi kata sandi bocor](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection)
+
+## Daftar Perbaikan No. 2
+
+Admin Mitra aktif dapat menambahkan Driver ke tabel utama, dengan konfirmasi persetujuan Driver. Pencarian menyamakan kapitalisasi dan spasi nama serta format nomor WhatsApp. Formulir baru hanya tampil sesudah pencarian berhasil tanpa hasil. Data baru langsung dapat digunakan untuk kunjungan. Admin Mitra mengirim usulan koreksi melalui RPC tanpa akses langsung mengubah atau menghapus data Driver. Staf melihat sumber data, waktu, ID Mitra dan pengguna, serta usulan koreksi di Detail Driver. Penambahan dibatasi 20 data per jam per Mitra dan usulan koreksi 10 per jam per Mitra.
+
+Pengujian lokal menggunakan PostgreSQL dengan `ROLLBACK` untuk 87 pemeriksaan, PostgREST untuk pengiriman lintas Mitra bersamaan, dan Chromium pada lebar 1440 serta 390 piksel dengan API simulasi. Hasil berikut berlaku untuk lingkungan uji. Migrasi dan pengujian alur akun pada produksi menunggu persetujuan.
+
+| No. | Pemeriksaan | Hasil |
+| --- | --- | --- |
+| 1 | Huruf besar | LULUS |
+| 2 | Huruf kecil | LULUS |
+| 3 | Campuran huruf | LULUS |
+| 4 | Sebagian nama | LULUS |
+| 5 | Spasi berlebihan | LULUS |
+| 6 | Format 08, 62 dan +62 | LULUS |
+| 7 | Nomor berspasi dan bertanda hubung | LULUS |
+| 8 | Driver terdaftar ditemukan | LULUS |
+| 9 | Pencarian tanpa hasil | LULUS |
+| 10 | Koneksi gagal dan tombol Tambah tersembunyi | LULUS |
+| 11 | Tombol Tambah Driver Baru | LULUS |
+| 12 | Tombol Batal | LULUS |
+| 13 | Simpan Driver dari Mitra aktif | LULUS |
+| 14 | Formulir tersembunyi setelah simpan | LULUS |
+| 15 | Data dapat dilihat staf dan tampil pada Detail Driver | LULUS |
+| 16 | Mitra lain menemukan Driver yang sama | LULUS |
+| 17 | Mitra lain mencatat kunjungan untuk Driver tersebut | LULUS |
+| 18 | Nomor duplikat ditolak | LULUS |
+| 19 | Dua permintaan bersamaan menghasilkan satu baris | LULUS |
+| 20 | Nomor tidak valid ditolak | LULUS |
+| 21 | Pengiriman form berulang hanya memanggil RPC sekali | LULUS |
+| 22 | Akses penambahan Mitra pending dan suspended ditolak | LULUS |
+| 23 | Mitra tidak dapat menghapus Driver langsung | LULUS |
+| 24 | Mitra tidak dapat mengubah Driver langsung | LULUS |
+| 25 | Sumber penambahan tampil di Detail Driver | LULUS |
+| 26 | Simulasi pendaftaran dan konfirmasi email memicu klaim untuk Driver yang ditambahkan Mitra | LULUS |
+| 27 | Persetujuan staf menautkan klaim ke ID Driver semula | LULUS |
+| 28 | Konfirmasi email maupun keputusan oleh Driver sendiri tidak menautkan klaim | LULUS |
+| 29 | Audit merekam penambahan dan usulan koreksi | LULUS |
+| 30 | RLS membatasi akses langsung dan RPC memeriksa peran serta keanggotaan | LULUS |
+| 31 | Tampilan ponsel di Chromium | LULUS |
+| 32 | Regresi impor Excel, kunjungan, komisi, klaim dan laporan | LULUS |
