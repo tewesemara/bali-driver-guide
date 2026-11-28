@@ -277,8 +277,8 @@ function createReportPanel(id, partner) {
       const detailColumns = ["Periode", "Nama Driver", "No. WA", "Belum dibayar (Rp)", "Sudah dibayar (Rp)", "Koreksi disetujui (Rp)"];
       const rows = data.driver_series.map(r => [r.period,r.driver,r.driver_phone,Number(r.visits),Number(r.guests),Number(r.no_commission),Number(r.commission)]);
       const details = data.driver_series.map(r => [r.period,r.driver,r.driver_phone,Number(r.unpaid),Number(r.paid),Number(r.corrections)]);
-      const paymentColumns = ["Tanggal bayar (WITA)", "Mitra", "Driver", "Pembayaran asli (Rp)", "Koreksi disetujui (Rp)"];
-      const payments = data.payments.map(r => [r.date,r.partner,r.driver,Number(r.amount),Number(r.correction)]);
+      const paymentColumns = ["Tanggal bayar (WITA)", "Mitra", "Driver", "No. WA", "Pembayaran asli (Rp)", "Koreksi disetujui (Rp)"];
+      const payments = data.payments.map(r => [r.date,r.partner,r.driver,r.driver_phone,Number(r.amount),Number(r.correction)]);
       const section = operationNode("div");
       const controls = operationNode("div");
       controls.className = "actions";
@@ -301,7 +301,7 @@ function createReportPanel(id, partner) {
       controls.append(exportButton,toggle);
       section.append(controls,operationTable(columns,rows.map(r => [...r.slice(0,6),formatRupiah(r[6])])));
       detail.append(operationTable(detailColumns,details.map(r => [...r.slice(0,3),...r.slice(3).map(formatRupiah)])),
-        operationNode("h4","Riwayat pembayaran"),payments.length ? operationTable(paymentColumns,payments.map(r=>[...r.slice(0,3),...r.slice(3).map(formatRupiah)])) : operationNode("p","Belum ada pembayaran pada rentang ini."));
+        operationNode("h4","Riwayat pembayaran"),payments.length ? operationTable(paymentColumns,payments.map(r=>[...r.slice(0,4),...r.slice(4).map(formatRupiah)])) : operationNode("p","Belum ada pembayaran pada rentang ini."));
       section.append(detail);
       return section;
     }
