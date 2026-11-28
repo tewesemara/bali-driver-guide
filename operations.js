@@ -148,12 +148,12 @@ function createClaimPanel(id, staff) {
 }
 
 const commissionLabels = {
-  undetermined: "Belum Ditentukan", pending: "Menunggu Persetujuan", approved: "Belum Dibayar",
+  undetermined: "Perlu Input Komisi", pending: "Menunggu Persetujuan", approved: "Belum Dibayar",
   paid: "Sudah Dibayar", no_commission: "Tidak Ada Komisi", cancelled: "Dibatalkan"
 };
 
 function createVisitPanel(id, partner, today = false, undetermined = false) {
-  const title = undetermined ? "Komisi Belum Ditentukan" : today ? "Kunjungan hari ini" : "Riwayat kunjungan";
+  const title = undetermined ? "Input Komisi Kunjungan" : today ? "Kunjungan hari ini" : "Riwayat kunjungan";
   return operationPanel(id, title, async (reload, current, status) => {
     const partnerId = mitraId;
     let visits;
@@ -271,7 +271,7 @@ function createReportPanel(id, partner) {
     });
     if (error) throw error;
     if (!data.series.length && !data.payments.length) return operationNode("p", "Belum ada aktivitas pada periode tersebut.");
-    const columns = ["Periode", "Kunjungan", "Tamu", "Komisi belum ditentukan", "Tidak ada komisi",
+    const columns = ["Periode", "Kunjungan", "Tamu", "Perlu Input Komisi", "Tidak ada komisi",
       "Komisi ditentukan (Rp)", "Belum dibayar (Rp)", "Sudah dibayar (Rp)", "Koreksi disetujui (Rp)"];
     const rows = data.series.map(row => [row.period, Number(row.visits), Number(row.guests),
       Number(row.undetermined), Number(row.no_commission), Number(row.commission),
@@ -361,7 +361,7 @@ function createMitraSummary(id) {
     for (const [label, value] of [
       ["Kunjungan hari ini", visits.length],
       ["Tamu hari ini", visits.reduce((sum, row) => sum + Number(row.guest_count), 0)],
-      ["Kunjungan hari ini dengan komisi belum ditentukan", visits.filter(row => !recorded.has(row.id) && !row.no_commission_at).length],
+      ["Kunjungan hari ini yang perlu input komisi", visits.filter(row => !recorded.has(row.id) && !row.no_commission_at).length],
       ["Komisi belum dibayar", formatRupiah(total(["pending", "approved"]))],
       ["Komisi sudah dibayar", formatRupiah(total(["paid"]))],
       ["Pengajuan koreksi menunggu keputusan", commissions.filter(item =>
