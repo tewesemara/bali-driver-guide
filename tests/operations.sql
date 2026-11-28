@@ -142,8 +142,11 @@ select id as reject_id from public.driver_claims
 where user_id='00000000-0000-0000-0000-000000000009' \gset
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
-select public.owner_assign_admin_owner('00000000-0000-0000-0000-000000000007');
-select pg_temp.check_result((select role='admin_owner' from public.profiles where id='00000000-0000-0000-0000-000000000007'), 'Owner appoints Admin Owner');
+select pg_temp.denied($query$select public.owner_assign_admin_owner('00000000-0000-0000-0000-000000000007')$query$,'menunggu persetujuan');
+select pg_temp.check_result((select role='driver' from public.profiles where id='00000000-0000-0000-0000-000000000007'), 'Driver role preserved until approved role design');
+select pg_temp.denied($query$update public.profiles set role='admin_owner' where id='00000000-0000-0000-0000-000000000007'$query$,'permission denied');
+select pg_temp.check_result((public.admin_owner_account('  CANDIDATE@EXAMPLE.TEST  ')->>'role')='driver', 'Owner email lookup normalizes spelling');
+select pg_temp.check_result(public.admin_owner_account('missing@example.test') is null, 'unknown email result');
 select public.assign_partner_admin('00000000-0000-0000-0000-000000000008');
 select public.staff_register_partner('Created By Staff',null,null,null,null,null) as staff_partner_id \gset
 select public.owner_change_partner_status(:'staff_partner_id','rejected');
@@ -304,6 +307,34 @@ update auth.users set email_confirmed_at=now() where id='00000000-0000-0000-0000
 select pg_temp.check_result((select status='Tidak Aktif' from public.drivers
   where id='20000000-0000-0000-0000-000000000005'), 'repeat email confirmation preserves inactive status');
 
+reset role;
+select public.prepare_admin_owner_invite('00000000-0000-0000-0000-000000000001',
+  '  NEW-ADMIN@EXAMPLE.TEST  ','Fixture Admin','081234500087','',false)->>'attempt' as admin_attempt \gset
+select pg_temp.denied($query$insert into auth.users(id,email,raw_user_meta_data)
+  values('00000000-0000-0000-0000-000000000087','new-admin@example.test','{"whatsapp":"081234500087"}')$query$,'sedang diproses');
+insert into auth.users(id,email,raw_user_meta_data)
+values('00000000-0000-0000-0000-000000000087','new-admin@example.test',jsonb_build_object('bdg_admin_invitation',:'admin_attempt'));
+select pg_temp.check_result(public.finish_admin_owner_invite('00000000-0000-0000-0000-000000000001',
+  :'admin_attempt','00000000-0000-0000-0000-000000000087',true), 'delivery recorded');
+update auth.users set email_confirmed_at=now() where id='00000000-0000-0000-0000-000000000087';
+select pg_temp.check_result((select role='user' from public.profiles where id='00000000-0000-0000-0000-000000000087'),
+  'confirmation alone does not grant admin access');
+select pg_temp.check_result(not exists(select 1 from public.drivers where user_id='00000000-0000-0000-0000-000000000087'),
+  'invitation creates no Driver');
+update auth.users set encrypted_password='local-test-marker' where id='00000000-0000-0000-0000-000000000087';
+select pg_temp.check_result((select role='admin_owner' from public.profiles where id='00000000-0000-0000-0000-000000000087'),
+  'password activation grants role');
+insert into auth.users(id,email,raw_user_meta_data) values
+ ('00000000-0000-0000-0000-000000000088','public-role@example.test','{"whatsapp":"081234500088","role":"admin_owner"}');
+select pg_temp.check_result((select role='driver' from public.profiles where id='00000000-0000-0000-0000-000000000088'),
+  'public metadata cannot assign admin role');
+select pg_temp.check_result((select count(*)=2 from public.audit_logs where target_id='00000000-0000-0000-0000-000000000087'
+  and action in ('admin_owner_invitation','activate_admin_owner_invitation')), 'invitation and activation audited');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000087',true);
+select pg_temp.denied($query$select public.admin_owner_account('owner@example.test')$query$,'Hanya Owner');
+select pg_temp.denied($query$select public.prepare_admin_owner_invite(
+  '00000000-0000-0000-0000-000000000001','new@example.test','Name','081234500089',null,false)$query$,'permission denied');
 set local role anon;
 select set_config('request.jwt.claim.sub','',true);
 select pg_temp.denied($query$select * from public.activity_report(2026,'month')$query$, 'permission denied');
