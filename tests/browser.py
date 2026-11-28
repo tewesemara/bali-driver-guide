@@ -56,7 +56,7 @@ with sync_playwright() as playwright:
                 elif path == 'partner_users':
                     result = [{'partner_id':partner}]
                 elif path == 'partners':
-                    result = {'id':partner,'name':'Mitra Fixture','status':'approved'}
+                    result = {'id':partner,'name':'Mitra Fixture','status':'approved','kabupaten':'Kota Denpasar'}
                     if role in ['owner','admin_owner']:
                         result = [result]
                 elif path == 'staff_link_partner_admin':
@@ -84,6 +84,10 @@ with sync_playwright() as playwright:
                 route.fulfill(status=200, headers=headers, json=result)
             page.route('https://wssbbcygkikepyhzudvf.supabase.co/**', api)
             page.goto(app_url)
+            driver_districts = page.locator('#kabupaten option').all_text_contents()
+            assert len(driver_districts) == 10
+            for field in ('#partner_kabupaten', '#mitra_kabupaten'):
+                assert page.locator(field + ' option').all_text_contents() == driver_districts
             if role == 'driver':
                 page.locator('#showSignupButton').click()
                 expect(page.locator('#signupVerificationHelp')).to_contain_text('tautan di email')
@@ -108,6 +112,10 @@ with sync_playwright() as playwright:
                 else:
                     expect(page.locator('#adminOwnerNav')).to_be_hidden()
                 page.locator('[data-page="page-partners"]').click()
+                page.get_by_role('button', name='Detail / Edit').click()
+                expect(page.locator('#partner_kabupaten')).to_have_value('Kota Denpasar')
+                page.locator('#partnerForm').get_by_role('button', name='Batal').click()
+                expect(page.locator('#partner_kabupaten')).to_have_value('')
                 page.get_by_role('button', name='Tautkan Admin').click()
                 expect(page.locator('#partnerListMessage')).to_contain_text('berhasil ditautkan')
                 assert any(name == 'staff_link_partner_admin' and payload['p_partner_id'] == partner
@@ -135,6 +143,12 @@ with sync_playwright() as playwright:
                 page.locator('[data-page="page-reports"]').click()
             elif role == 'partner_admin':
                 expect(page.locator('#mitraVisits')).to_contain_text('Driver Fixture')
+                expect(page.locator('#mitra_kabupaten')).to_have_value('Kota Denpasar')
+                page.locator('#mitra_kabupaten').select_option('Denpasar')
+                page.locator('#mitraSave').click()
+                expect(page.locator('#mitraSave')).to_be_enabled()
+                assert any(name == 'update_partner_profile' and payload['p_kabupaten'] == 'Denpasar'
+                           for name, payload in calls)
                 expect(page.locator('#mitraCommissionList')).to_contain_text('Driver belum memiliki akun terhubung')
                 page.locator('#mitraKeyword').fill('Driver Fixture')
                 page.get_by_role('button', name='Cari Driver').click()
