@@ -35,7 +35,7 @@ with sync_playwright() as playwright:
                 calls.append((path, request.post_data_json if request.method == 'POST' else None))
                 headers = {'access-control-allow-origin': '*', 'content-range': '0-0/1'}
                 if request.method == 'OPTIONS':
-                    return route.fulfill(status=204, headers={**headers, 'access-control-allow-methods':'GET,POST,HEAD,OPTIONS', 'access-control-allow-headers':'*'})
+                    return route.fulfill(status=204, headers={**headers, 'access-control-allow-methods':'GET,POST,PATCH,HEAD,OPTIONS', 'access-control-allow-headers':'*'})
                 record = {'id': uid, 'email': 'fixture@example.test'}
                 if path == 'token':
                     result = {'access_token': 'a.b.c', 'refresh_token': 'refresh', 'token_type': 'bearer', 'expires_in': 3600, 'user': record}
@@ -52,8 +52,13 @@ with sync_playwright() as playwright:
                     result = None
                 elif path == 'driver_claims':
                     result = [claim]
+                elif path == 'drivers' and request.method == 'PATCH':
+                    assert role == 'owner'
+                    assert request.post_data_json == {'status':'Aktif'}
+                    assert 'status=eq.Menunggu' in request.url
+                    result = {'id':uid,'status':'Aktif'}
                 elif path == 'drivers':
-                    result = []
+                    result = [{'id':uid,'name':'Driver Menunggu','status':'Menunggu'}] if role in ['owner','admin_owner'] else []
                 elif path == 'partner_users':
                     result = [{'partner_id':partner}] if partner_profile['registered'] else []
                 elif path == 'partners':
@@ -141,6 +146,16 @@ with sync_playwright() as playwright:
                 page.locator('[data-page="page-reports"]').click()
                 report = '#ownerReport'
                 page.locator('[data-page="page-drivers"]').click()
+                pending_driver = page.locator('#driverRows').get_by_role('row').filter(has_text='Driver Menunggu')
+                expect(pending_driver.get_by_role('cell', name='Menunggu', exact=True)).to_be_visible()
+                activate = pending_driver.get_by_role('button', name='Aktifkan')
+                if role == 'owner':
+                    activate.click()
+                    expect(pending_driver.get_by_role('cell', name='Aktif', exact=True)).to_be_visible()
+                    expect(activate).to_have_count(0)
+                    expect(page.locator('#listMessage')).to_contain_text('berhasil diaktifkan')
+                else:
+                    expect(activate).to_have_count(0)
                 file = page.evaluate("""() => {
                   const wb = XLSX.utils.book_new();
                   const ws = XLSX.utils.aoa_to_sheet([['Nama Driver','WhatsApp'],['A',8123456789],['B','+62 812-3456-7890'],['Invalid','abc']]);
