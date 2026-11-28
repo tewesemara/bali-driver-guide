@@ -177,7 +177,7 @@ function createVisitPanel(id, partner, today = false, undetermined = false) {
     return operationTable(columns, visits.map(v => {
       let commission = commissionLabels[v.commission_status];
       if (partner && v.commission_status === "undetermined") {
-        commission = operationNode("div", commission);
+        commission = operationNode("div");
         const controls = operationNode("div");
         controls.className = "actions";
         async function setCommission(noCommission) {
@@ -208,6 +208,7 @@ function createVisitPanel(id, partner, today = false, undetermined = false) {
           }
         }
         const input = operationButton("Input Komisi", () => setCommission(false));
+        input.className = "primary";
         const none = operationButton("Tidak Ada Komisi", () => setCommission(true));
         controls.append(input, none);
         commission.append(controls);
