@@ -811,10 +811,10 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
           <button type="button" id="addAdminButton" class="primary">+ Tambah Admin Owner</button>
           <button type="button" id="adminReload" class="secondary">Muat Ulang</button>
         </div></div>
-        <p>Total Admin Owner <strong id="totalAdminOwners">0</strong></p>
+        <div id="adminOwnerCounts" class="stats-grid" aria-label="Ringkasan Admin Owner"></div>
         <label for="adminSearch">Cari Admin Owner</label><input id="adminSearch">
         <p id="adminListMessage" role="status"></p>
-        <div class="table-wrap"><table><thead><tr><th>Nama</th><th>Email</th><th>WhatsApp</th><th>Hak Akses</th><th>Aksi</th></tr></thead><tbody id="adminRows"></tbody></table></div>
+        <div class="table-wrap"><table><thead><tr><th>No.</th><th>Nama</th><th>Email</th><th>WhatsApp</th><th>Status</th><th>Tanggal</th><th>Sumber</th><th>Aksi</th></tr></thead><tbody id="adminRows"></tbody></table></div>
       </div>
     </section>
     <section id="page-claims" class="page-section hidden">
@@ -946,9 +946,17 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 <dialog id="adminEditor" class="data-dialog" aria-labelledby="adminEditorTitle">
  <div class="detail-header"><h3 id="adminEditorTitle">Tambah Admin Owner</h3><button type="button" class="secondary" data-close-dialog>Tutup</button></div>
  <form id="adminForm">
-  <label for="adminCandidate">Email akun Driver yang akan ditunjuk</label>
-  <input id="adminCandidate" type="email" required>
-  <div class="actions"><button id="assignAdminButton" class="primary" type="submit">Tunjuk Admin Owner</button><button class="secondary" type="button" data-close-dialog>Batal</button></div>
+  <label for="adminCandidate">Email calon Admin Owner</label>
+  <input id="adminCandidate" type="email" required autocomplete="email">
+  <p id="adminAccountResult" role="status"></p>
+  <div id="adminAccountActions" class="actions"></div>
+  <fieldset id="newAdminFields" class="hidden" disabled>
+   <legend>Daftarkan Admin Owner Baru</legend>
+   <label for="newAdminName">Nama lengkap</label><input id="newAdminName" maxlength="150" required>
+   <label for="newAdminPhone">Nomor WhatsApp</label><input id="newAdminPhone" type="tel" required>
+   <label for="newAdminAddress">Alamat (opsional)</label><textarea id="newAdminAddress" maxlength="300"></textarea>
+  </fieldset>
+  <div class="actions"><button id="assignAdminButton" class="primary" type="submit">Periksa Email</button><button class="secondary" type="button" data-close-dialog>Batal</button></div>
  </form>
  <p id="adminEditorMessage" class="message" role="status"></p>
 </dialog>
@@ -1078,7 +1086,7 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
   </div>
   <div id="mitraSummary"></div>
 </div><div class="card" id="mitraProfilePanel"><h2>Pengaturan Profil</h2><button id="mitraEditProfile" class="primary hidden" type="button">Edit Profil Objek Wisata</button><form id="mitraForm" class="hidden"><div class="grid"><div><label for="mitra_name">Nama objek wisata</label><input id="mitra_name" required ></div><div><label for="mitra_kabupaten">Kabupaten/Kota</label><select id="mitra_kabupaten"></select></div><div><label for="mitra_address">Alamat</label><input id="mitra_address"  ></div><div><label for="mitra_contact_name">Nama penanggung jawab</label><input id="mitra_contact_name"  ></div><div><label for="mitra_phone">WhatsApp</label><input id="mitra_phone"  ></div><div><label for="mitra_email">Email</label><input id="mitra_email"  type="email"></div></div><div class="actions"><button id="mitraSave" class="primary" type="submit" disabled>Simpan</button><button id="mitraCancelProfile" class="secondary" type="button">Batal</button></div></form></div><div class="card" id="mitraSearchPanel"><h3>Pencarian Driver</h3><p id="mitraServices">Pencarian driver tersedia setelah mitra disetujui.</p><form id="mitraSearchForm" class="hidden"><label for="mitraKeyword">Nama atau nomor WhatsApp driver</label><input id="mitraKeyword" required minlength="3" maxlength="100" placeholder="Minimal 3 karakter"><div class="actions"><button id="mitraSearchButton" class="primary" type="submit">Cari Driver</button></div></form><p id="mitraSearchMessage" role="status"></p><button id="mitraAddDriver" type="button" class="primary hidden">+ Tambah Driver Baru</button><div id="mitraDriverIntake"></div><div class="table-wrap"><table id="mitraSearchTable" class="hidden"><thead><tr><th>Nama</th><th>WhatsApp</th><th>Kabupaten</th><th>Kendaraan</th><th>Plat</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="mitraSearchRows"></tbody></table></div><form id="mitraVisitForm" class="hidden"><h3>Catat Kunjungan</h3><p>Driver: <strong id="visitDriverName"></strong></p><p>Kedatangan <time id="visitArrival"></time></p><div class="grid"><div><label for="visitGuestCount">Jumlah tamu</label><input id="visitGuestCount" type="number" min="1" max="2147483647" step="1" required></div><div><label for="visitOrigin">Asal tamu</label><input id="visitOrigin" required maxlength="200"></div><div><label for="visitAccommodation">Tempat menginap</label><input id="visitAccommodation" required maxlength="200"></div><div><label for="visitAmount">Komisi (Rp, opsional)</label><input id="visitAmount" type="number" min="0" max="999999999999" step="1"></div><div><label for="visitNotes">Catatan</label><input id="visitNotes" maxlength="500"></div></div><div class="actions"><button id="visitSave" type="submit" class="primary">Simpan Kunjungan</button><button id="visitCancel" type="button" class="secondary">Batal</button></div></form><p id="visitMessage" role="status"></p></div><div class="card" id="mitraCommissionPanel"><h3>Pengelolaan Komisi</h3><div id="mitraUndetermined"></div><button type="button" id="mitraCommissionReload" class="secondary">Muat ulang</button><p id="mitraCommissionMsg" role="status"></p><div id="mitraCommissionList"></div></div><div class="card" id="mitraToday"></div><div class="card" id="mitraVisits"></div><div class="card" id="mitraReport"></div></div>
-<script src="operations.js?v=4"></script>
+<script src="operations.js?v=5"></script>
 <script>
 "use strict";
 
@@ -1086,6 +1094,9 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 
 const SUPABASE_URL = "https://wssbbcygkikepyhzudvf.supabase.co";
 const SUPABASE_KEY = "sb_publishable_22gvj7q_JkIRTvCiUAUooQ_XSHdKUeq";
+
+const adminInvitationPage = new URLSearchParams(location.search).has("admin-invite")
+  || new URLSearchParams(location.hash.slice(1)).get("type") === "invite";
 
 const db = window.supabase.createClient(
   SUPABASE_URL,
@@ -1450,6 +1461,8 @@ async function saveNewPassword() {
     document.getElementById("recoveryPasswordConfirm").value = "";
 
     await db.auth.signOut();
+    window.passwordRecoveryMode = false;
+    if (adminInvitationPage) history.replaceState(null, "", location.pathname);
 
     showLoginForm();
 
@@ -1611,7 +1624,7 @@ async function logout() {
   drivers = [];
   partnerData = [];
   adminOwners = [];
-  elBDG("totalAdminOwners").textContent = "0";
+  elBDG("adminOwnerCounts").replaceChildren();
   elBDG("partnerRows").replaceChildren();
   elBDG("adminRows").replaceChildren();
   closeStaffEditors(true);
@@ -2094,6 +2107,11 @@ async function startApp() {
         .eq("id", user.id)
         .single();
 
+      if (adminInvitationPage && profile?.role === "user") {
+        showRecoveryForm();
+        return;
+      }
+
       if (profileError || !profile) {
         throw new Error("Data profil akun tidak ditemukan.");
       }
@@ -2282,39 +2300,124 @@ elBDG("partnerSearch").addEventListener("input",renderPartners);
 elBDG("partnerReload").onclick=loadPartners;
 
 let adminOwners = [];
+const adminRoleNames = {driver:"Driver",partner_admin:"Admin Mitra",admin_owner:"Admin Owner",owner:"Owner"};
+let checkedAdminEmail = "";
+let creatingAdmin = false;
+
+function adminOwnerDetail(admin) {
+  showStaffDataDetail("Detail Admin Owner", [
+    ["Nama lengkap",admin.full_name || admin.name],["Email",admin.email],["WhatsApp",admin.whatsapp],
+    ["Hak akses","Admin Owner"],["Status",admin.status || (admin.pending ? "Menunggu Aktivasi" : "Aktif")],
+    ["Tanggal",driverDate(admin.appointed_at)],["Sumber",admin.source],["Alamat",admin.address]
+  ]);
+}
+
 function renderAdminOwners() {
   if (window.currentRole !== "owner") return;
   const keyword = elBDG("adminSearch").value.trim().toLowerCase();
-  const rows = adminOwners.filter(admin => [admin.full_name,admin.email,admin.whatsapp]
+  const rows = adminOwners.filter(admin => [admin.full_name,admin.email,admin.whatsapp,admin.status]
     .some(value => String(value || "").toLowerCase().includes(keyword)));
   const body = elBDG("adminRows");
   body.replaceChildren();
-  for (const admin of rows) {
-    const fields = [["Nama lengkap",admin.full_name],["Email",admin.email],["WhatsApp",admin.whatsapp],["Hak akses","Admin Owner"]];
+  for (const [index,admin] of rows.entries()) {
     const row = body.insertRow();
-    for (const [,value] of fields) row.insertCell().textContent = value || "—";
-    row.insertCell().append(operationButton("Detail", () => showStaffDataDetail("Detail Admin Owner",fields)));
+    for (const value of [index+1,admin.full_name,admin.email,admin.whatsapp,admin.status,
+      driverDate(admin.appointed_at),admin.source]) row.insertCell().textContent = value || "—";
+    const actions = row.insertCell();
+    actions.append(operationButton("Detail", () => adminOwnerDetail(admin)));
+    if (admin.status === "Menunggu Aktivasi" && admin.source === "Pendaftaran Langsung oleh Owner") {
+      const resend = operationButton("Kirim Ulang Undangan", async () => {
+        if (window.currentRole !== "owner" || resend.disabled || !confirm("Kirim ulang undangan ke "+admin.email+"?")) return;
+        resend.disabled = true;
+        try {
+          await sendAdminInvitation({action:"resend",email:admin.email});
+          message("adminListMessage","Undangan berhasil dikirim ulang.","success");
+        } catch (error) {
+          message("adminListMessage",error.message,"error");
+        } finally {
+          resend.disabled = false;
+        }
+      });
+      actions.append(resend);
+    }
   }
   message("adminListMessage",rows.length ? rows.length+" Admin Owner" : "Belum ada Admin Owner yang cocok.");
 }
 async function loadAdminOwners() {
   if (window.currentRole !== "owner") return;
   try {
-    const data = await operationPages(() => db.from("profiles")
-      .select("id,full_name,email,whatsapp").eq("role","admin_owner").order("full_name").order("id"));
+    const data = await operationPages(() => db.rpc("list_admin_owner_accounts").order("full_name").order("id"));
     if (window.currentRole !== "owner") return;
     adminOwners = data;
-    elBDG("totalAdminOwners").textContent = data.length;
+    const active = data.filter(admin => admin.status === "Aktif").length;
+    staffCountCards(elBDG("adminOwnerCounts"), [["Total Admin Owner",data.length],["Aktif",active],["Menunggu Aktivasi",data.length-active]]);
     renderAdminOwners();
   } catch (error) {
     if (window.currentRole === "owner") message("adminListMessage",error.message,"error");
   }
 }
+async function sendAdminInvitation(payload) {
+  const {data,error} = await db.functions.invoke("admin-owner-invite",{body:payload});
+  if (error) {
+    const response = error.context;
+    if (response instanceof Response) {
+      const result = await response.json().catch(() => null);
+      if (result?.message) throw Error(result.message);
+    }
+    throw Error("Gagal menghubungi layanan undangan. Silakan coba kembali.");
+  }
+  return data;
+}
+function resetAdminCheck() {
+  checkedAdminEmail = "";
+  creatingAdmin = false;
+  elBDG("adminAccountResult").textContent = "";
+  elBDG("adminAccountActions").replaceChildren();
+  elBDG("newAdminFields").classList.add("hidden");
+  elBDG("newAdminFields").disabled = true;
+  elBDG("assignAdminButton").textContent = "Periksa Email";
+}
+function showCheckedAdminAccount(account) {
+  const result = elBDG("adminAccountResult");
+  const actions = elBDG("adminAccountActions");
+  if (!account) {
+    result.textContent = "Email ini belum terdaftar. Anda dapat mendaftarkannya sebagai Admin Owner baru.";
+    actions.append(operationButton("Daftarkan Admin Owner Baru", () => {
+      creatingAdmin = true;
+      elBDG("newAdminFields").classList.remove("hidden");
+      elBDG("newAdminFields").disabled = false;
+      elBDG("assignAdminButton").textContent = "Daftarkan Admin Owner";
+      actions.replaceChildren();
+      elBDG("newAdminName").focus();
+    }));
+    return;
+  }
+  const role = adminRoleNames[account.role];
+  if (account.role === "owner") {
+    result.textContent = "Email ini merupakan akun Owner dan tidak dapat diubah.";
+    return;
+  }
+  result.textContent = role ? "Email ini sudah terdaftar sebagai "+role+"." : "Email ini sudah terdaftar.";
+  actions.append(operationNode("p",[account.name,account.email,account.whatsapp,role].filter(Boolean).join(" · ")));
+  if (account.role === "admin_owner") {
+    actions.append(operationButton("Lihat Detail Admin Owner", () => {
+      if (staffEditors.admin.close(true)) adminOwnerDetail(adminOwners.find(row => row.id === account.id) || account);
+    }));
+  }
+  if (["driver","partner_admin"].includes(account.role)) {
+    if (account.partners?.length) actions.append(operationNode("p","Objek wisata yang dikelola "+account.partners.join(", ")));
+    const appoint = operationButton("Tunjuk sebagai Admin Owner");
+    appoint.disabled = true;
+    actions.append(appoint,operationNode("p","Penunjukan menunggu persetujuan cara mempertahankan akses "+role+"."));
+  }
+}
 elBDG("adminSearch").oninput = renderAdminOwners;
 elBDG("adminReload").onclick = loadAdminOwners;
+elBDG("adminCandidate").oninput = resetAdminCheck;
 elBDG("addAdminButton").onclick = () => {
   if (window.currentRole !== "owner") return;
   elBDG("adminForm").reset();
+  resetAdminCheck();
   message("adminEditorMessage","");
   staffEditors.admin.open();
 };
@@ -2322,23 +2425,39 @@ elBDG("adminForm").onsubmit = async event => {
   event.preventDefault();
   const editor = staffEditors.admin;
   if (window.currentRole !== "owner" || editor.saving) return;
-  const email = elBDG("adminCandidate").value.trim();
-  editor.setSaving(true);
-  message("adminEditorMessage","Memeriksa akun…");
-  try {
-    const {data,error} = await db.from("profiles").select("id,email").eq("email",email).eq("role","driver").single();
-    if (window.currentRole !== "owner") return;
-    if (error || !data) throw new Error("Akun Driver tidak ditemukan.");
-    if (!confirm("Berikan akses Admin Owner kepada "+data.email+"?")) {
+  const email = elBDG("adminCandidate").value.trim().toLowerCase();
+  if (!creatingAdmin || email !== checkedAdminEmail) {
+    resetAdminCheck();
+    editor.setSaving(true);
+    message("adminEditorMessage","Memeriksa email…");
+    try {
+      const {data,error} = await db.rpc("admin_owner_account",{p_email:email});
+      if (error) throw error;
+      if (window.currentRole !== "owner" || email !== elBDG("adminCandidate").value.trim().toLowerCase()) return;
+      checkedAdminEmail = email;
       message("adminEditorMessage","");
-      return;
+      showCheckedAdminAccount(data);
+    } catch {
+      message("adminEditorMessage","Gagal memeriksa email. Silakan coba kembali.","error");
+    } finally {
+      editor.setSaving(false);
     }
-    message("adminEditorMessage","Sedang menyimpan penunjukan…");
-    const result = await db.rpc("owner_assign_admin_owner",{p_user_id:data.id});
-    if (result.error) throw result.error;
+    return;
+  }
+  const phone = normalizeWhatsApp(elBDG("newAdminPhone").value);
+  if (!phone) {
+    message("adminEditorMessage","Masukkan nomor WhatsApp Indonesia yang valid.","error");
+    return;
+  }
+  if (!confirm("Kirim undangan Admin Owner ke "+email+"?")) return;
+  editor.setSaving(true);
+  message("adminEditorMessage","Mengirim undangan…");
+  try {
+    await sendAdminInvitation({action:"invite",email,whatsapp:phone,
+      name:elBDG("newAdminName").value.trim(),address:elBDG("newAdminAddress").value.trim()});
     editor.close(true);
     await loadAdminOwners();
-    if (window.currentRole === "owner") message("adminListMessage","Admin Owner berhasil ditunjuk.","success");
+    if (window.currentRole === "owner") message("adminListMessage","Undangan Admin Owner berhasil dikirim.","success");
   } catch (error) {
     message("adminEditorMessage",error.message,"error");
   } finally {

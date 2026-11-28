@@ -56,14 +56,28 @@ with sync_playwright() as playwright:
                     result = record
                 elif path == 'user':
                     result = record
-                elif path == 'profiles' and 'role=eq.admin_owner' in request.url:
+                elif path == 'list_admin_owner_accounts':
                     result = admin_list
-                elif path == 'profiles' and 'role=eq.driver' in request.url:
-                    result = {'id':uid,'email':'candidate@example.test'}
-                elif path == 'owner_assign_admin_owner':
+                elif path == 'admin_owner_account':
                     assert role == 'owner'
-                    admin_list.append({'id':uid,'full_name':'Admin Fixture','email':'candidate@example.test','whatsapp':'6281234500022'})
-                    result = None
+                    email = request.post_data_json['p_email']
+                    if email == 'network@example.test':
+                        return route.fulfill(status=503, headers=headers, json={'message':'Simulasi koneksi'})
+                    role_match = {'driver@example.test':'driver','mitra@example.test':'partner_admin',
+                                  'owner@example.test':'owner'}.get(email)
+                    existing = next((row for row in admin_list if row['email']==email), None)
+                    result = ({'id':uid,'role':role_match,'name':'Akun Fixture','email':email,
+                               'whatsapp':'6281234500022','partners':['Mitra Fixture'] if role_match=='partner_admin' else []}
+                              if role_match else {'id':uid,'role':'admin_owner','email':email,'pending':True}
+                              if existing else None)
+                elif path == 'admin-owner-invite':
+                    assert role == 'owner'
+                    body = request.post_data_json
+                    if body['action'] == 'invite':
+                        admin_list.append({'id':uid,'full_name':body['name'],'email':body['email'],
+                           'whatsapp':body['whatsapp'],'status':'Menunggu Aktivasi',
+                           'source':'Pendaftaran Langsung oleh Owner','appointed_at':'2026-11-28T05:00:00Z'})
+                    result = {'message':'Undangan dikirim'}
                 elif path == 'profiles':
                     result = {'role': role, 'full_name':'Akun Fixture','whatsapp':'628123456789'}
                 elif path == 'list_driver_claim_review':
@@ -210,13 +224,36 @@ with sync_playwright() as playwright:
                     page.locator('#adminOwnerNav').click()
                     expect(page.locator('#adminEditor')).to_be_hidden()
                     page.locator('#addAdminButton').click()
-                    page.locator('#adminCandidate').fill('candidate@example.test')
+                    for email, phrase in [(' DRIVER@EXAMPLE.TEST ','sebagai Driver'),('mitra@example.test','sebagai Admin Mitra'),
+                                          ('owner@example.test','merupakan akun Owner')]:
+                        page.locator('#adminCandidate').fill(email)
+                        page.locator('#assignAdminButton').click()
+                        expect(page.locator('#adminAccountResult')).to_contain_text(phrase)
+                        if 'sebagai' in phrase:
+                            expect(page.get_by_role('button',name='Tunjuk sebagai Admin Owner')).to_be_disabled()
+                    page.locator('#adminCandidate').fill('network@example.test')
+                    page.locator('#assignAdminButton').click()
+                    expect(page.locator('#adminEditorMessage')).to_contain_text('Gagal memeriksa email')
+                    expect(page.get_by_role('button',name='Daftarkan Admin Owner Baru')).to_have_count(0)
+                    page.locator('#adminCandidate').fill(' CANDIDATE@example.test ')
+                    page.locator('#assignAdminButton').click()
+                    page.get_by_role('button',name='Daftarkan Admin Owner Baru').click()
+                    page.locator('#newAdminName').fill('Admin Fixture')
+                    page.locator('#newAdminPhone').fill('081234500022')
                     page.locator('#assignAdminButton').click()
                     expect(page.locator('#adminEditor')).to_be_hidden()
-                    expect(page.locator('#totalAdminOwners')).to_have_text('1')
+                    expect(page.locator('#adminRows')).to_contain_text('Menunggu Aktivasi')
                     page.locator('#adminSearch').fill('candidate')
+                    page.locator('#adminRows').get_by_role('button',name='Kirim Ulang Undangan').click()
+                    expect(page.locator('#adminListMessage')).to_contain_text('berhasil dikirim ulang')
                     page.locator('#adminRows').get_by_role('button',name='Detail').click()
                     expect(page.locator('#staffDataDetailFields')).to_contain_text('Admin Owner')
+                    page.locator('#closeStaffDataDetail').click()
+                    page.locator('#addAdminButton').click()
+                    page.locator('#adminCandidate').fill('candidate@example.test')
+                    page.locator('#assignAdminButton').click()
+                    expect(page.locator('#adminAccountResult')).to_contain_text('sudah terdaftar sebagai Admin Owner')
+                    page.get_by_role('button',name='Lihat Detail Admin Owner').click()
                     page.locator('#closeStaffDataDetail').click()
                 page.get_by_role('button', name='Klaim Driver').click()
                 expect(page.locator('#staffClaims')).to_contain_text('driver@example.test')
