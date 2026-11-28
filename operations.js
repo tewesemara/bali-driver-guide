@@ -456,3 +456,226 @@ function editCommissionAmount(previous, paid) {
     dialog.showModal();
   });
 }
+
+function createDriverIntake() {
+  const form = operationNode("form");
+  form.className = "card hidden";
+  const source = document.getElementById("driverForm").querySelector(".grid");
+  const grid = source.cloneNode(true);
+  const mapping = {
+    name:"nama", phone:"whatsapp", kabupaten:"kabupaten", address:"alamat",
+    vehicle_type:"kendaraan", plate_no:"plat", license_no:"sim"
+  };
+  const fields = {};
+  for (const [key, id] of Object.entries(mapping)) {
+    const field = grid.querySelector("#" + id);
+    field.id = "mitraDriver_" + key;
+    field.previousElementSibling.htmlFor = field.id;
+    fields[key] = field;
+  }
+  fields.name.maxLength = 150;
+  fields.phone.type = "tel";
+  fields.address.maxLength = 300;
+  fields.vehicle_type.maxLength = 100;
+  fields.plate_no.maxLength = 30;
+  fields.license_no.maxLength = 50;
+  const consent = operationNode("input");
+  consent.type = "checkbox";
+  consent.required = true;
+  const consentLabel = operationNode("label");
+  consentLabel.className = "driver-consent";
+  consentLabel.append(consent, operationNode("span", "Driver sudah diberi tahu dan menyetujui pencatatan data ini."));
+  const save = operationNode("button", "Simpan Driver");
+  save.type = "submit";
+  save.className = "primary";
+  const cancel = operationButton("Batal");
+  const actions = operationNode("div");
+  actions.className = "actions";
+  const status = operationNode("p");
+  status.setAttribute("role", "status");
+  actions.append(save, cancel);
+  form.append(operationNode("h3", "Tambah Driver Baru"), grid, consentLabel, actions, status);
+  document.getElementById("mitraDriverIntake").append(form);
+  return {form, fields, consent, save, cancel, status};
+}
+
+async function suggestDriverCorrection(driver) {
+  if (!mitraApproved || window.currentRole !== "partner_admin") return;
+  const notes = prompt("Usulan koreksi data untuk " + driver.name + " (maksimal 500 karakter)")?.trim();
+  if (!notes) return;
+  if (notes.length > 500) {
+    message("mitraSearchMessage", "Isi usulan koreksi dengan maksimal 500 karakter.", "error");
+    return;
+  }
+  const partner = mitraId;
+  const {error} = await db.rpc("partner_suggest_driver_correction",
+    {p_partner_id:partner,p_driver_id:driver.driver_id,p_notes:notes});
+  if (partner === mitraId && window.currentRole === "partner_admin") {
+    message("mitraSearchMessage", error ? error.message : "Usulan koreksi dikirim ke administrasi.", error ? "error" : "success");
+  }
+}
+
+let driverProvenanceRequest = 0;
+async function loadDriverProvenance(id) {
+  const target = document.getElementById("driverProvenance");
+  const request = ++driverProvenanceRequest;
+  target.textContent = "Memuat sumber penambahan…";
+  const query = action => db.from("audit_logs")
+    .select("partner_id,actor_id,created_at,new_data")
+    .eq("target_table", "drivers").eq("target_id", id).eq("action", action)
+    .order("created_at", {ascending:false});
+  const [provenance, corrections] = await Promise.all([
+    query("partner_add_driver").limit(1),
+    query("partner_suggest_driver_correction").limit(50)
+  ]);
+  if (request !== driverProvenanceRequest || !staffBDG()) return;
+  if (provenance.error || corrections.error) {
+    target.textContent = "Sumber penambahan atau usulan koreksi gagal dimuat.";
+    return;
+  }
+  const entry = provenance.data[0];
+  const format = new Intl.DateTimeFormat("id-ID", {timeZone:"Asia/Makassar",dateStyle:"medium",timeStyle:"short"});
+  target.replaceChildren(operationNode("p", entry
+    ? "Ditambahkan oleh Admin Mitra " + entry.partner_id + " · Pengguna " + entry.actor_id + " · " + format.format(new Date(entry.created_at)) + " WITA"
+    : "Sumber penambahan belum tercatat."));
+  const suggestions = corrections.data;
+  if (suggestions.length) {
+    target.append(operationNode("h3", "Usulan koreksi dari Mitra"));
+    for (const row of suggestions) {
+      target.append(operationNode("p", row.new_data.notes + " · Mitra " + row.partner_id + " · " + format.format(new Date(row.created_at)) + " WITA"));
+    }
+  }
+}
+
+function driverDate(value) {
+  if (!value) return "—";
+  return new Intl.DateTimeFormat("id-ID", {timeZone:"Asia/Makassar",dateStyle:"medium",timeStyle:"short"})
+    .format(new Date(value)) + " WITA";
+}
+
+function refreshDriverCounts() {
+  const counts = {"Aktif":0, "Tidak Aktif":0, "Menunggu":0};
+  for (const driver of drivers) if (Object.hasOwn(counts, driver.status)) counts[driver.status]++;
+  elBDG("total").textContent = drivers.length;
+  elBDG("totalDriverActive").textContent = counts.Aktif;
+  elBDG("totalDriverInactive").textContent = counts["Tidak Aktif"];
+  elBDG("totalDriverPending").textContent = counts.Menunggu;
+}
+
+const driverStatusActions = {
+  "Menunggu": {label:"Aktifkan Driver", next:"Aktif", confirm:"Ya, Aktifkan", done:"Driver berhasil diaktifkan."},
+  "Aktif": {label:"Nonaktifkan Driver", next:"Tidak Aktif", confirm:"Ya, Nonaktifkan", done:"Driver berhasil dinonaktifkan."},
+  "Tidak Aktif": {label:"Aktifkan Kembali", next:"Aktif", confirm:"Ya, Aktifkan", done:"Driver berhasil diaktifkan kembali."}
+};
+const driverStatusAuditActions = ["activate_driver", "deactivate_driver", "reactivate_driver"];
+let statusDetailId = null;
+let statusHistoryRequest = 0;
+let statusSaving = false;
+
+function updateDriverStatusDetail(driver) {
+  const status = elBDG("detailStatus");
+  status.textContent = driver.status;
+  status.dataset.status = driver.status;
+  const action = driverStatusActions[driver.status];
+  const button = elBDG("driverStatusAction");
+  button.textContent = action?.label || "";
+  button.classList.toggle("hidden", window.currentRole !== "owner" || !action);
+  elBDG("driverStatusConfirmation").classList.add("hidden");
+}
+
+function openDriverStatus(driver) {
+  statusDetailId = driver.id;
+  elBDG("driverStatusMessage").textContent = "";
+  updateDriverStatusDetail(driver);
+  loadDriverStatusHistory(driver.id);
+}
+
+async function loadDriverStatusHistory(id) {
+  const target = elBDG("driverStatusHistory");
+  const request = ++statusHistoryRequest;
+  target.replaceChildren();
+  if (window.currentRole !== "owner") return;
+  target.textContent = "Memuat riwayat status…";
+  try {
+    const rows = await operationPages(() => db.from("audit_logs")
+      .select("id,created_at,actor_id,old_data,new_data")
+      .eq("target_table","drivers").eq("target_id",id).in("action",driverStatusAuditActions)
+      .order("created_at",{ascending:false}).order("id"));
+    if (request !== statusHistoryRequest || window.currentRole !== "owner") return;
+    target.replaceChildren(operationNode("h3","Riwayat Perubahan Status"));
+    if (!rows.length) {
+      target.append(operationNode("p","Belum ada perubahan status tercatat."));
+      return;
+    }
+    target.append(operationTable(["Waktu","Pengguna","Status sebelumnya","Status terbaru","Alasan"],
+      rows.map(row => [driverDate(row.created_at),row.actor_id,row.old_data.status,row.new_data.status,row.new_data.reason])));
+  } catch {
+    if (request === statusHistoryRequest && window.currentRole === "owner") target.textContent = "Riwayat status gagal dimuat.";
+  }
+}
+
+function bindDriverStatusControls() {
+  const form = elBDG("driverStatusConfirmation");
+  const reason = elBDG("driverStatusReason");
+  const submit = elBDG("driverStatusConfirm");
+  const cancel = elBDG("driverStatusCancel");
+  const actionButton = elBDG("driverStatusAction");
+  elBDG("driverStatusFilter").onchange = renderDrivers;
+  actionButton.onclick = () => {
+    if (window.currentRole !== "owner" || statusSaving) return;
+    const driver = drivers.find(item => item.id === statusDetailId);
+    const action = driverStatusActions[driver?.status];
+    if (!action) return;
+    form.reset();
+    reason.setCustomValidity("");
+    reason.required = action.next === "Tidak Aktif";
+    reason.classList.toggle("hidden", !reason.required);
+    elBDG("driverStatusReasonLabel").classList.toggle("hidden", !reason.required);
+    elBDG("driverStatusQuestion").textContent = action.label + " " + driver.name + "?";
+    submit.textContent = action.confirm;
+    form.classList.remove("hidden");
+    actionButton.classList.add("hidden");
+    (reason.required ? reason : submit).focus();
+  };
+  reason.oninput = () => reason.setCustomValidity("");
+  cancel.onclick = () => {
+    const driver = drivers.find(item => item.id === statusDetailId);
+    if (!statusSaving && driver) updateDriverStatusDetail(driver);
+  };
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (window.currentRole !== "owner" || statusSaving) return;
+    const driver = drivers.find(item => item.id === statusDetailId);
+    const action = driverStatusActions[driver?.status];
+    if (!action) return;
+    if (reason.required && !reason.value.trim()) {
+      reason.setCustomValidity("Alasan penonaktifan wajib diisi.");
+      reason.reportValidity();
+      return;
+    }
+    statusSaving = submit.disabled = cancel.disabled = true;
+    message("driverStatusMessage","Menyimpan status…");
+    try {
+      const {data,error} = await db.rpc("change_driver_status", {
+        p_driver_id:driver.id, p_expected_status:driver.status, p_new_status:action.next,
+        p_reason:reason.required ? reason.value.trim() : null
+      });
+      if (window.currentRole !== "owner") return;
+      if (error) throw error;
+      const updated = drivers.find(item => item.id === driver.id);
+      if (updated) updated.status = data;
+      refreshDriverCounts();
+      renderDrivers();
+      message("listMessage",action.done,"success");
+      if (statusDetailId === driver.id && updated) {
+        updateDriverStatusDetail(updated);
+        message("driverStatusMessage",action.done,"success");
+        loadDriverStatusHistory(driver.id);
+      }
+    } catch (error) {
+      if (window.currentRole === "owner" && statusDetailId === driver.id) message("driverStatusMessage",error.message,"error");
+    } finally {
+      statusSaving = submit.disabled = cancel.disabled = false;
+    }
+  };
+}

@@ -201,6 +201,109 @@ select pg_temp.check_result(not exists(select 1 from public.driver_visit_rows())
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
 select pg_temp.check_result((select count(distinct action)=4 from public.audit_logs where target_table='commission_corrections'), 'all correction actions audited');
 
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',true);
+select pg_temp.denied($query$select public.partner_add_driver('10000000-0000-0000-0000-000000000001',
+  'I Wayan Surya','081234500022','Denpasar',null,null,null,null,false)$query$, 'Persetujuan Driver');
+select pg_temp.denied($query$select public.partner_add_driver('10000000-0000-0000-0000-000000000001',
+  'I Wayan Surya','invalid','Denpasar',null,null,null,null,true)$query$, 'WhatsApp');
+select public.partner_add_driver('10000000-0000-0000-0000-000000000001',
+  'I Wayan  Surya','+62 812-3450-0022','Denpasar','Alamat privat','Avanza','DK 2 ZZ','SIM privat',true) as intake_driver \gset
+select pg_temp.check_result((select bool_and(exists(select 1 from public.search_drivers(
+  '10000000-0000-0000-0000-000000000001', sample) r where r.driver_id=:'intake_driver'))
+  from unnest(array['I WAYAN SURYA','i wayan surya','I Wayan Surya','wayan sur','Wayan  Surya',
+                    '081234500022','6281234500022','+62 812-3450-0022']) sample), 'name and phone search variants');
+select public.partner_suggest_driver_correction('10000000-0000-0000-0000-000000000001',:'intake_driver','Periksa plat');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',true);
+select pg_temp.check_result(exists(select 1 from public.search_drivers(
+  '10000000-0000-0000-0000-000000000002','wayan sur') where driver_id=:'intake_driver'), 'shared driver visibility');
+select public.record_partner_visit('10000000-0000-0000-0000-000000000002',:'intake_driver',
+  '30000000-0000-0000-0000-000000000020',2,'Asal','Hotel',null,null);
+select pg_temp.denied($query$select public.partner_add_driver('10000000-0000-0000-0000-000000000002',
+  'Nama berbeda','081234500022',null,null,null,null,null,true)$query$, 'sudah terdaftar');
+select pg_temp.check_result(not exists(select 1 from public.drivers where id=:'intake_driver'), 'direct partner reads deny private driver fields');
+with edited as (update public.drivers set name='Perubahan tidak sah' where id=:'intake_driver' returning id)
+select pg_temp.check_result(not exists(select 1 from edited), 'direct update denied');
+with removed as (delete from public.drivers where id=:'intake_driver' returning id)
+select pg_temp.check_result(not exists(select 1 from removed), 'direct delete denied');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+select pg_temp.check_result((select user_id is null and status='Aktif' and name='I Wayan  Surya'
+  from public.drivers where id=:'intake_driver'), 'intake preserves name and creates no account');
+select pg_temp.check_result((select count(*)=2 from public.audit_logs where target_id=:'intake_driver'
+  and action in ('partner_add_driver','partner_suggest_driver_correction')), 'auditable intake and correction');
+select public.owner_change_partner_status('10000000-0000-0000-0000-000000000002','suspended');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',true);
+select pg_temp.denied($query$select public.partner_add_driver('10000000-0000-0000-0000-000000000002',
+  'Tidak boleh','081234500023',null,null,null,null,null,true)$query$, 'Mitra belum aktif');
+reset role;
+insert into auth.users(id,email,raw_user_meta_data,email_confirmed_at)
+values ('00000000-0000-0000-0000-000000000011','new-intake@example.test',
+  '{"full_name":"I Wayan Surya","whatsapp":"081234500022"}',now());
+select pg_temp.check_result((select status='pending' from public.driver_claims
+  where user_id='00000000-0000-0000-0000-000000000011' and driver_id=:'intake_driver'), 'self-signup leaves claim pending');
+select pg_temp.check_result((select user_id is null from public.drivers where id=:'intake_driver'), 'email confirmation does not link existing Driver');
+select id as intake_claim from public.driver_claims
+where user_id='00000000-0000-0000-0000-000000000011' and driver_id=:'intake_driver' \gset
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000011',true);
+select pg_temp.denied(format('select public.approve_driver_claim(%L)',:'intake_claim'),'izin');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
+select public.approve_driver_claim(:'intake_claim');
+select pg_temp.check_result((select user_id='00000000-0000-0000-0000-000000000011'
+  from public.drivers where id=:'intake_driver'), 'staff-approved intake claim preserves driver id');
+reset role;
+insert into public.partners(id,name,status) values ('10000000-0000-0000-0000-000000000093','Pending fixture','pending');
+insert into public.partner_users(partner_id,user_id,role)
+values ('10000000-0000-0000-0000-000000000093','00000000-0000-0000-0000-000000000003','partner_admin');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',true);
+select pg_temp.denied($query$select public.partner_add_driver('10000000-0000-0000-0000-000000000093',
+  'Tidak boleh','081234500023',null,null,null,null,null,true)$query$, 'Mitra belum aktif');
+
+
+reset role;
+insert into public.drivers(id,name,phone,status) values
+ ('20000000-0000-0000-0000-000000000085','Fixture Status','081234500085','Menunggu');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+select pg_temp.denied($query$update public.drivers set status='Aktif'
+  where id='20000000-0000-0000-0000-000000000085'$query$,'Gunakan fungsi');
+select pg_temp.denied($query$select public.change_driver_status('20000000-0000-0000-0000-000000000085',
+  'Menunggu','Tidak Aktif',null)$query$,'tidak diizinkan');
+select pg_temp.check_result(public.change_driver_status('20000000-0000-0000-0000-000000000085','Menunggu','Aktif',null)='Aktif','owner activates pending');
+select pg_temp.denied($query$select public.change_driver_status('20000000-0000-0000-0000-000000000085',
+  'Menunggu','Aktif',null)$query$,'sudah berubah');
+select pg_temp.denied($query$select public.change_driver_status('20000000-0000-0000-0000-000000000085',
+  'Aktif','Tidak Aktif',' ')$query$,'wajib diisi');
+select public.change_driver_status('20000000-0000-0000-0000-000000000085','Aktif','Tidak Aktif','Dokumen belum lengkap');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
+select pg_temp.denied($query$select public.change_driver_status('20000000-0000-0000-0000-000000000085',
+  'Tidak Aktif','Aktif',null)$query$,'Hanya Owner');
+select pg_temp.denied($query$update public.drivers set status='Aktif'
+  where id='20000000-0000-0000-0000-000000000085'$query$,'Gunakan fungsi');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',true);
+select pg_temp.check_result((select status='Tidak Aktif' from public.search_drivers(
+  '10000000-0000-0000-0000-000000000001','Fixture Status')), 'inactive driver remains visible');
+select pg_temp.denied($query$select public.change_driver_status('20000000-0000-0000-0000-000000000085',
+  'Tidak Aktif','Aktif',null)$query$,'Hanya Owner');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000005',true);
+select pg_temp.denied($query$select public.change_driver_status('20000000-0000-0000-0000-000000000085',
+  'Tidak Aktif','Aktif',null)$query$,'Hanya Owner');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+select public.change_driver_status('20000000-0000-0000-0000-000000000085','Tidak Aktif','Aktif',null);
+select pg_temp.check_result((select count(*)=3 and bool_or(new_data->>'reason'='Dokumen belum lengkap')
+  from public.audit_logs where target_id='20000000-0000-0000-0000-000000000085'), 'all status changes and reason retained');
+select public.change_driver_status('20000000-0000-0000-0000-000000000005','Aktif','Tidak Aktif','Istirahat');
+select pg_temp.check_result((select user_id='00000000-0000-0000-0000-000000000005'
+  from public.drivers where id='20000000-0000-0000-0000-000000000005'), 'driver account retained');
+select pg_temp.check_result(exists(select 1 from public.visits where driver_id='20000000-0000-0000-0000-000000000005')
+  and exists(select 1 from public.commission_records where driver_id='20000000-0000-0000-0000-000000000005'
+    and status='pending'), 'visits and unpaid commission retained');
+reset role;
+update auth.users set email_confirmed_at=null where id='00000000-0000-0000-0000-000000000005';
+update auth.users set email_confirmed_at=now() where id='00000000-0000-0000-0000-000000000005';
+select pg_temp.check_result((select status='Tidak Aktif' from public.drivers
+  where id='20000000-0000-0000-0000-000000000005'), 'repeat email confirmation preserves inactive status');
+
 set local role anon;
 select set_config('request.jwt.claim.sub','',true);
 select pg_temp.denied($query$select * from public.activity_report(2026,'month')$query$, 'permission denied');

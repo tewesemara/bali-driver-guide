@@ -23,6 +23,8 @@ with sync_playwright() as playwright:
             page.on('pageerror', lambda error: errors.append(str(error)))
             page.on('dialog', lambda dialog: dialog.accept('admin@example.test') if dialog.type == 'prompt' else dialog.accept())
             calls = []
+            driver_state = {"status":"Menunggu"}
+            status_history = []
             partner_profile = {"registered": role != "partner_admin", "status": "pending"}
             for url in assets:
                 page.route(url, lambda route: route.fulfill(
@@ -53,7 +55,20 @@ with sync_playwright() as playwright:
                 elif path == 'driver_claims':
                     result = [claim]
                 elif path == 'drivers':
-                    result = []
+                    result = [{'id':uid,'name':'I Wayan  Surya','phone':'6281234500022','status':driver_state['status'],'created_at':'2026-11-28T05:00:00Z'}] if role in ['owner','admin_owner'] else []
+                elif path == 'change_driver_status':
+                    payload = request.post_data_json
+                    assert role == 'owner' and payload['p_expected_status'] == driver_state['status']
+                    driver_state['status'] = payload['p_new_status']
+                    status_history.append({'id':uid,'actor_id':uid,'created_at':'2026-11-28T05:00:00Z',
+                        'old_data':{'status':payload['p_expected_status']},
+                        'new_data':{'status':payload['p_new_status'],'reason':payload['p_reason']}})
+                    result = driver_state['status']
+                elif path == 'audit_logs' and 'deactivate_driver' in request.url:
+                    result = status_history
+                elif path == 'audit_logs':
+                    result = [{'partner_id':partner,'actor_id':uid,'created_at':'2026-11-28T05:00:00Z',
+                               'new_data':{'notes':'Periksa plat'}}]
                 elif path == 'partner_users':
                     result = [{'partner_id':partner}] if partner_profile['registered'] else []
                 elif path == 'partners':
@@ -65,6 +80,12 @@ with sync_playwright() as playwright:
                     result = partner
                 elif path == 'staff_link_partner_admin':
                     result = None
+                elif path == 'search_drivers' and request.post_data_json['p_keyword'] == 'gangguan':
+                    return route.fulfill(status=503, headers=headers, json={'message':'Koneksi gagal'})
+                elif path == 'search_drivers' and request.post_data_json['p_keyword'] in ['driver baru', '6281234500022']:
+                    result = []
+                elif path == 'partner_add_driver':
+                    result = uid
                 elif path == 'search_drivers':
                     result = [{'driver_id':uid,'name':'Driver Fixture','phone':'628123456789','status':'Aktif'}]
                 elif path == 'record_partner_visit':
@@ -141,6 +162,45 @@ with sync_playwright() as playwright:
                 page.locator('[data-page="page-reports"]').click()
                 report = '#ownerReport'
                 page.locator('[data-page="page-drivers"]').click()
+                for keyword in ['I WAYAN SURYA','i wayan surya','Wayan  Sur','081234500022','+62 812-3450-0022']:
+                    page.locator('#search').fill(keyword)
+                    expect(page.locator('#driverRows')).to_contain_text('Menunggu')
+                page.locator('#driverRows').get_by_role('button', name='Detail').click()
+                expect(page.locator('#detailAccount')).to_have_text('Belum Terhubung')
+                expect(page.locator('#driverProvenance')).to_contain_text('Ditambahkan oleh Admin Mitra')
+                expect(page.locator('#detailRegistered')).to_contain_text('WITA')
+                expect(page.locator('#detailStatus')).to_have_text('Menunggu')
+                if role == 'owner':
+                    page.get_by_role('button',name='Aktifkan Driver',exact=True).click()
+                    page.locator('#driverStatusCancel').click()
+                    expect(page.locator('#detailStatus')).to_have_text('Menunggu')
+                    page.get_by_role('button',name='Aktifkan Driver',exact=True).click()
+                    page.locator('#driverStatusConfirm').click()
+                    expect(page.locator('#detailStatus')).to_have_text('Aktif')
+                    expect(page.locator('#totalDriverActive')).to_have_text('1')
+                    page.get_by_role('button',name='Nonaktifkan Driver',exact=True).click()
+                    page.locator('#driverStatusConfirm').click()
+                    expect(page.locator('#detailStatus')).to_have_text('Aktif')
+                    page.locator('#driverStatusCancel').click()
+                    expect(page.locator('#detailStatus')).to_have_text('Aktif')
+                    page.get_by_role('button',name='Nonaktifkan Driver',exact=True).click()
+                    page.locator('#driverStatusReason').fill('Dokumen belum lengkap')
+                    page.locator('#driverStatusConfirm').click()
+                    expect(page.locator('#detailStatus')).to_have_text('Tidak Aktif')
+                    expect(page.locator('#driverStatusHistory')).to_contain_text('Dokumen belum lengkap')
+                    page.get_by_role('button',name='Aktifkan Kembali',exact=True).click()
+                    page.locator('#driverStatusConfirm').click()
+                    expect(page.locator('#detailStatus')).to_have_text('Aktif')
+                    expect(page.locator('#driverStatusHistory')).to_contain_text('Dokumen belum lengkap')
+                else:
+                    expect(page.locator('#driverStatusAction')).to_be_hidden()
+
+                page.locator('#driverDetailModal').get_by_role('button', name='TUTUP').click()
+                page.locator('#driverStatusFilter').select_option('Tidak Aktif')
+                expect(page.locator('#driverRows')).to_contain_text('Data tidak ditemukan')
+                page.locator('#driverStatusFilter').select_option(driver_state['status'])
+                expect(page.locator('#driverRows')).to_contain_text('I Wayan')
+                page.locator('#driverStatusFilter').select_option('')
                 file = page.evaluate("""() => {
                   const wb = XLSX.utils.book_new();
                   const ws = XLSX.utils.aoa_to_sheet([['Nama Driver','WhatsApp'],['A',8123456789],['B','+62 812-3456-7890'],['Invalid','abc']]);
@@ -180,9 +240,30 @@ with sync_playwright() as playwright:
                 page.locator('[data-mitra-page="mitraCommissionPanel"]').click()
                 expect(page.locator('#mitraCommissionList')).to_contain_text('belum memiliki akun Bali Driver & Guide yang terhubung')
                 page.locator('[data-mitra-page="mitraSearchPanel"]').click()
+                page.locator('#mitraKeyword').fill('gangguan')
+                page.get_by_role('button', name='Cari Driver').click()
+                expect(page.locator('#mitraSearchMessage')).to_contain_text('Koneksi gagal')
+                expect(page.locator('#mitraAddDriver')).to_be_hidden()
+                page.locator('#mitraKeyword').fill('Driver   Baru')
+                page.get_by_role('button', name='Cari Driver').click()
+                page.locator('#mitraAddDriver').click()
+                expect(page.locator('#mitraDriver_name')).to_have_value('Driver Baru')
+                page.locator('#mitraDriverIntake').get_by_role('button', name='Batal').click()
+                expect(page.locator('#mitraDriver_name')).to_be_hidden()
+                page.locator('#mitraKeyword').fill('+62 812-3450-0022')
+                page.get_by_role('button', name='Cari Driver').click()
+                page.locator('#mitraAddDriver').click()
+                expect(page.locator('#mitraDriver_phone')).to_have_value('6281234500022')
+                page.locator('#mitraDriver_name').fill('Driver Baru')
+                page.locator('#mitraDriver_kabupaten').select_option('Denpasar')
+                page.locator('#mitraDriverIntake input[type=checkbox]').check()
+                page.locator('#mitraDriverIntake form').evaluate('(form) => { form.requestSubmit(); form.requestSubmit(); }')
+                expect(page.locator('#visitDriverName')).to_contain_text('Driver Baru')
+                expect(page.locator('#mitraDriver_name')).to_be_hidden()
+                assert sum(name == 'partner_add_driver' for name, _ in calls) == 1
                 page.locator('#mitraKeyword').fill('Driver Fixture')
                 page.get_by_role('button', name='Cari Driver').click()
-                page.locator('#mitraSearchRows').get_by_role('button').click()
+                page.locator('#mitraSearchRows').get_by_role('button', name='Catat Kunjungan').click()
                 page.locator('#visitGuestCount').fill('3')
                 page.locator('#visitOrigin').fill('Asal')
                 page.locator('#visitAccommodation').fill('Hotel')
