@@ -469,6 +469,10 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 @media(max-width:350px) { .stats-grid { grid-template-columns:1fr; } }
 @media(prefers-reduced-motion:reduce) { button { transition:none; } }
 
+.data-dialog { width:min(720px, calc(100% - 2rem)); max-height:calc(100dvh - 2rem); overflow:auto; border:0; border-radius:14px; padding:clamp(1rem, 4vw, 2rem); color:inherit; }
+.data-dialog::backdrop { background:#0a1c17a6; }
+.data-dialog dt { font-weight:700; margin-top:.65rem; }
+.data-dialog dd { margin:0; overflow-wrap:anywhere; }
 .driver-status { display:inline-block; padding:.15rem .5rem; border-radius:1rem; font-weight:700; }
 .driver-status[data-status="Menunggu"] { background:#fff2c4; color:#694400; }
 .driver-status[data-status="Aktif"] { background:#d8f3e1; color:#14562b; }
@@ -704,77 +708,6 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 
       <!-- FORM DRIVER -->
 
-      <div class="card">
-        <h3 id="formTitle">Input Data Driver</h3>
-
-        <form id="driverForm">
-          <input type="hidden" id="driverId">
-
-          <div class="grid">
-
-            <div>
-              <label>Nama Driver *</label>
-              <input id="nama" required>
-            </div>
-
-            <div>
-              <label>Nomor WhatsApp *</label>
-              <input id="whatsapp" required placeholder="Contoh: 628123456789">
-            </div>
-
-            <div>
-              <label>Kabupaten / Kota</label>
-              <select id="kabupaten">
-                <option value="">Pilih Kabupaten / Kota</option>
-                <option value="Badung">Kabupaten Badung</option>
-                <option value="Bangli">Kabupaten Bangli</option>
-                <option value="Buleleng">Kabupaten Buleleng</option>
-                <option value="Gianyar">Kabupaten Gianyar</option>
-                <option value="Jembrana">Kabupaten Jembrana</option>
-                <option value="Karangasem">Kabupaten Karangasem</option>
-                <option value="Klungkung">Kabupaten Klungkung</option>
-                <option value="Tabanan">Kabupaten Tabanan</option>
-                <option value="Denpasar">Kota Denpasar</option>
-              </select>
-            </div>
-
-            <div>
-              <label>Alamat</label>
-              <input id="alamat">
-            </div>
-
-            <div>
-              <label>Jenis Kendaraan</label>
-              <input id="kendaraan" placeholder="Contoh: Avanza">
-            </div>
-
-            <div>
-              <label>Nomor Polisi</label>
-              <input id="plat" placeholder="Contoh: DK 1234 AB">
-            </div>
-
-            <div>
-              <label>Nomor SIM</label>
-              <input id="sim">
-            </div>
-
-
-          </div>
-
-          <div class="actions">
-            <button id="saveButton" type="submit" class="primary">
-              SIMPAN DATA
-            </button>
-
-            <button type="button" id="resetButton" class="secondary">
-              BATAL / KOSONGKAN
-            </button>
-          </div>
-        </form>
-
-        <div id="formMessage" class="message"></div>
-      </div>
-
       <!-- TABEL DRIVER -->
 
       <div class="card">
@@ -783,6 +716,7 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
           <h3>Daftar Driver</h3>
 
           <div class="actions" style="margin-top:0">
+            <button type="button" id="addDriverButton" class="primary">+ Tambah Driver</button>
             <button type="button" id="importButton" class="secondary">
               IMPORT EXCEL
             </button>
@@ -792,6 +726,8 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
             </button>
           </div>
         </div>
+
+        <div id="driverListCounts" class="stats-grid" aria-label="Ringkasan Driver"></div>
 
         <input
           type="file"
@@ -851,9 +787,36 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
         <p>Pengelolaan tempat wisata dan mitra Bali Driver & Guide.</p>
       </div>
 
-      <div class="card"><h3>Tambah / Edit Mitra</h3><form id="partnerForm"><input type="hidden" id="partnerEditId"><div class="grid"><div><label for="partner_name">Nama objek wisata</label><input id="partner_name" required ></div><div><label for="partner_kabupaten">Kabupaten/Kota</label><select id="partner_kabupaten"></select></div><div><label for="partner_address">Alamat</label><input id="partner_address"  ></div><div><label for="partner_contact_name">Nama kontak</label><input id="partner_contact_name"  ></div><div><label for="partner_phone">WhatsApp</label><input id="partner_phone"  ></div><div><label for="partner_email">Email</label><input id="partner_email"  type="email"></div></div><div class="actions"><button class="primary" type="submit">Simpan Mitra</button><button class="secondary" type="reset">Batal</button></div></form><div id="partnerMessage" class="message" role="status"></div></div><div class="card"><h3>Daftar Mitra</h3><label for="partnerSearch">Cari mitra</label><input id="partnerSearch"><div class="actions"><button id="partnerReload" class="secondary">Muat ulang</button></div><div id="partnerListMessage" role="status"></div><div class="table-wrap"><table><thead><tr><th>Nama</th><th>Kabupaten</th><th>WhatsApp</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="partnerRows"></tbody></table></div></div></section>
-<section id="page-admin-owners" class="page-section hidden"><div class="page-heading"><h2>Data Admin Owner</h2><p>Penunjukan akun yang sudah terdaftar.</p></div><div class="card"><label for="adminCandidate">Email akun Driver yang akan ditunjuk</label><input id="adminCandidate" type="email"><div class="actions"><button id="assignAdminButton" class="primary">Tunjuk Admin Owner</button><button id="adminReload" class="secondary">Muat ulang</button></div><div id="adminListMessage" role="status"></div><div class="table-wrap"><table><thead><tr><th>Nama</th><th>Email</th><th>WhatsApp</th></tr></thead><tbody id="adminRows"></tbody></table></div></div></section>
-
+      <div class="card">
+        <div class="topbar"><h3>Daftar Mitra</h3><div class="actions">
+          <button type="button" id="addPartnerButton" class="primary">+ Tambah Mitra</button>
+          <button type="button" id="partnerReload" class="secondary">Muat Ulang</button>
+        </div></div>
+        <div id="partnerCounts" class="stats-grid" aria-label="Ringkasan Mitra"></div>
+        <label for="partnerSearch">Cari Mitra</label><input id="partnerSearch">
+        <label for="partnerStatusFilter">Status Mitra</label>
+        <select id="partnerStatusFilter">
+          <option value="">Semua Status</option><option value="approved">Disetujui</option>
+          <option value="pending">Menunggu Persetujuan</option><option value="rejected">Ditolak</option>
+          <option value="suspended">Ditangguhkan</option>
+        </select>
+        <p id="partnerListMessage" role="status"></p>
+        <div class="table-wrap"><table><thead><tr><th>Nama</th><th>Kabupaten</th><th>WhatsApp</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="partnerRows"></tbody></table></div>
+      </div>
+    </section>
+    <section id="page-admin-owners" class="page-section hidden">
+      <div class="page-heading"><h2>Data Admin Owner</h2><p>Penunjukan akun yang sudah terdaftar.</p></div>
+      <div class="card">
+        <div class="topbar"><h3>Daftar Admin Owner</h3><div class="actions">
+          <button type="button" id="addAdminButton" class="primary">+ Tambah Admin Owner</button>
+          <button type="button" id="adminReload" class="secondary">Muat Ulang</button>
+        </div></div>
+        <p>Total Admin Owner <strong id="totalAdminOwners">0</strong></p>
+        <label for="adminSearch">Cari Admin Owner</label><input id="adminSearch">
+        <p id="adminListMessage" role="status"></p>
+        <div class="table-wrap"><table><thead><tr><th>Nama</th><th>Email</th><th>WhatsApp</th><th>Hak Akses</th><th>Aksi</th></tr></thead><tbody id="adminRows"></tbody></table></div>
+      </div>
+    </section>
     <section id="page-claims" class="page-section hidden">
       <div class="page-heading"><h2>Klaim Akun Driver</h2></div>
       <div class="card" id="staffClaims"></div>
@@ -903,6 +866,96 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 
 </main>
 </div>
+
+      <dialog id="driverEditor" class="data-dialog" aria-labelledby="formTitle">
+        <div class="detail-header"><h3 id="formTitle">Tambah Driver Baru</h3><button type="button" class="secondary" data-close-dialog>Tutup</button></div>
+
+        <form id="driverForm">
+          <input type="hidden" id="driverId">
+
+          <div class="grid">
+
+            <div>
+              <label for="nama">Nama Driver *</label>
+              <input id="nama" required>
+            </div>
+
+            <div>
+              <label for="whatsapp">Nomor WhatsApp *</label>
+              <input id="whatsapp" required placeholder="Contoh: 628123456789">
+            </div>
+
+            <div>
+              <label for="kabupaten">Kabupaten / Kota</label>
+              <select id="kabupaten">
+                <option value="">Pilih Kabupaten / Kota</option>
+                <option value="Badung">Kabupaten Badung</option>
+                <option value="Bangli">Kabupaten Bangli</option>
+                <option value="Buleleng">Kabupaten Buleleng</option>
+                <option value="Gianyar">Kabupaten Gianyar</option>
+                <option value="Jembrana">Kabupaten Jembrana</option>
+                <option value="Karangasem">Kabupaten Karangasem</option>
+                <option value="Klungkung">Kabupaten Klungkung</option>
+                <option value="Tabanan">Kabupaten Tabanan</option>
+                <option value="Denpasar">Kota Denpasar</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="alamat">Alamat</label>
+              <input id="alamat">
+            </div>
+
+            <div>
+              <label for="kendaraan">Jenis Kendaraan</label>
+              <input id="kendaraan" placeholder="Contoh: Avanza">
+            </div>
+
+            <div>
+              <label for="plat">Nomor Polisi</label>
+              <input id="plat" placeholder="Contoh: DK 1234 AB">
+            </div>
+
+            <div>
+              <label for="sim">Nomor SIM</label>
+              <input id="sim">
+            </div>
+
+
+          </div>
+
+          <div class="actions">
+            <button id="saveButton" type="submit" class="primary">
+              Simpan Driver
+            </button>
+
+            <button type="button" data-close-dialog class="secondary">
+              Batal
+            </button>
+          </div>
+        </form>
+
+        <div id="formMessage" class="message"></div>
+      </dialog>
+
+<dialog id="partnerEditor" class="data-dialog" aria-labelledby="partnerEditorTitle">
+ <div class="detail-header"><h3 id="partnerEditorTitle">Tambah Mitra</h3><button type="button" class="secondary" data-close-dialog>Tutup</button></div>
+ <form id="partnerForm"><input type="hidden" id="partnerEditId"><div class="grid"><div><label for="partner_name">Nama objek wisata</label><input id="partner_name" required ></div><div><label for="partner_kabupaten">Kabupaten/Kota</label><select id="partner_kabupaten"></select></div><div><label for="partner_address">Alamat</label><input id="partner_address"  ></div><div><label for="partner_contact_name">Nama kontak</label><input id="partner_contact_name"  ></div><div><label for="partner_phone">WhatsApp</label><input id="partner_phone"  ></div><div><label for="partner_email">Email</label><input id="partner_email"  type="email"></div></div><div class="actions"><button class="primary" type="submit">Simpan Mitra</button><button class="secondary" type="button" data-close-dialog>Batal</button></div></form>
+ <p id="partnerMessage" class="message" role="status"></p>
+</dialog>
+<dialog id="adminEditor" class="data-dialog" aria-labelledby="adminEditorTitle">
+ <div class="detail-header"><h3 id="adminEditorTitle">Tambah Admin Owner</h3><button type="button" class="secondary" data-close-dialog>Tutup</button></div>
+ <form id="adminForm">
+  <label for="adminCandidate">Email akun Driver yang akan ditunjuk</label>
+  <input id="adminCandidate" type="email" required>
+  <div class="actions"><button id="assignAdminButton" class="primary" type="submit">Tunjuk Admin Owner</button><button class="secondary" type="button" data-close-dialog>Batal</button></div>
+ </form>
+ <p id="adminEditorMessage" class="message" role="status"></p>
+</dialog>
+<dialog id="staffDataDetail" class="data-dialog" aria-labelledby="staffDataDetailTitle">
+ <div class="detail-header"><h3 id="staffDataDetailTitle">Detail</h3><button type="button" class="secondary" id="closeStaffDataDetail">Tutup</button></div>
+ <dl id="staffDataDetailFields"></dl>
+</dialog>
 
 <!-- POP-UP DETAIL DRIVER -->
 
@@ -1025,7 +1078,7 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
   </div>
   <div id="mitraSummary"></div>
 </div><div class="card" id="mitraProfilePanel"><h2>Pengaturan Profil</h2><button id="mitraEditProfile" class="primary hidden" type="button">Edit Profil Objek Wisata</button><form id="mitraForm" class="hidden"><div class="grid"><div><label for="mitra_name">Nama objek wisata</label><input id="mitra_name" required ></div><div><label for="mitra_kabupaten">Kabupaten/Kota</label><select id="mitra_kabupaten"></select></div><div><label for="mitra_address">Alamat</label><input id="mitra_address"  ></div><div><label for="mitra_contact_name">Nama penanggung jawab</label><input id="mitra_contact_name"  ></div><div><label for="mitra_phone">WhatsApp</label><input id="mitra_phone"  ></div><div><label for="mitra_email">Email</label><input id="mitra_email"  type="email"></div></div><div class="actions"><button id="mitraSave" class="primary" type="submit" disabled>Simpan</button><button id="mitraCancelProfile" class="secondary" type="button">Batal</button></div></form></div><div class="card" id="mitraSearchPanel"><h3>Pencarian Driver</h3><p id="mitraServices">Pencarian driver tersedia setelah mitra disetujui.</p><form id="mitraSearchForm" class="hidden"><label for="mitraKeyword">Nama atau nomor WhatsApp driver</label><input id="mitraKeyword" required minlength="3" maxlength="100" placeholder="Minimal 3 karakter"><div class="actions"><button id="mitraSearchButton" class="primary" type="submit">Cari Driver</button></div></form><p id="mitraSearchMessage" role="status"></p><button id="mitraAddDriver" type="button" class="primary hidden">+ Tambah Driver Baru</button><div id="mitraDriverIntake"></div><div class="table-wrap"><table id="mitraSearchTable" class="hidden"><thead><tr><th>Nama</th><th>WhatsApp</th><th>Kabupaten</th><th>Kendaraan</th><th>Plat</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="mitraSearchRows"></tbody></table></div><form id="mitraVisitForm" class="hidden"><h3>Catat Kunjungan</h3><p>Driver: <strong id="visitDriverName"></strong></p><p>Kedatangan <time id="visitArrival"></time></p><div class="grid"><div><label for="visitGuestCount">Jumlah tamu</label><input id="visitGuestCount" type="number" min="1" max="2147483647" step="1" required></div><div><label for="visitOrigin">Asal tamu</label><input id="visitOrigin" required maxlength="200"></div><div><label for="visitAccommodation">Tempat menginap</label><input id="visitAccommodation" required maxlength="200"></div><div><label for="visitAmount">Komisi (Rp, opsional)</label><input id="visitAmount" type="number" min="0" max="999999999999" step="1"></div><div><label for="visitNotes">Catatan</label><input id="visitNotes" maxlength="500"></div></div><div class="actions"><button id="visitSave" type="submit" class="primary">Simpan Kunjungan</button><button id="visitCancel" type="button" class="secondary">Batal</button></div></form><p id="visitMessage" role="status"></p></div><div class="card" id="mitraCommissionPanel"><h3>Pengelolaan Komisi</h3><div id="mitraUndetermined"></div><button type="button" id="mitraCommissionReload" class="secondary">Muat ulang</button><p id="mitraCommissionMsg" role="status"></p><div id="mitraCommissionList"></div></div><div class="card" id="mitraToday"></div><div class="card" id="mitraVisits"></div><div class="card" id="mitraReport"></div></div>
-<script src="operations.js"></script>
+<script src="operations.js?v=4"></script>
 <script>
 "use strict";
 
@@ -1053,7 +1106,7 @@ function message(id, text, type = "") {
 /* NAVIGASI HALAMAN */
 
 function showPage(pageId) {
-  if (!staffBDG()) return;
+  if (!staffBDG() || !closeStaffEditors()) return;
   if (pageId === "page-claims") staffClaims.reload();
   if (pageId === "page-visits") ownerVisits.reload();
   if (pageId === "page-reports") ownerReport.reload();
@@ -1557,8 +1610,11 @@ async function logout() {
   document.getElementById("mitraMessage").textContent="";
   drivers = [];
   partnerData = [];
+  adminOwners = [];
+  elBDG("totalAdminOwners").textContent = "0";
   elBDG("partnerRows").replaceChildren();
   elBDG("adminRows").replaceChildren();
+  closeStaffEditors(true);
   elBDG("partnerForm").reset();
   elBDG("adminCandidate").value="";
   window.currentRole = null;
@@ -1714,17 +1770,18 @@ async function saveDriver(event) {
   return;
 }
 
+  if (staffEditors.driver.saving) return;
   const record = getFormData();
   record.phone = normalizeWhatsApp(record.phone);
   const id = document.getElementById("driverId").value;
-  const button = document.getElementById("saveButton");
 
   if (!record.name || !record.phone) {
     message("formMessage", "Nama wajib diisi dan nomor WhatsApp Indonesia harus valid (08, 62 atau +62).", "error");
     return;
   }
 
-  button.disabled = true;
+  if (id && !confirm("Simpan perubahan data Driver ini?")) return;
+  staffEditors.driver.setSaving(true);
   message("formMessage", "Sedang menyimpan data...");
 
   try {
@@ -1743,14 +1800,14 @@ async function saveDriver(event) {
 
     if (result.error) throw result.error;
 
-    resetForm();
-    message("formMessage", "Data Driver berhasil disimpan.", "success");
+    staffEditors.driver.close(true);
     await loadDrivers();
+    if (staffBDG()) message("listMessage", "Data Driver berhasil disimpan.", "success");
 
   } catch (error) {
     message("formMessage", "Gagal menyimpan: " + error.message, "error");
   } finally {
-    button.disabled = false;
+    staffEditors.driver.setSaving(false);
   }
 }
 
@@ -1808,13 +1865,13 @@ function editDriver(id) {
 
   if (!d) return;
 
+  resetForm();
   document.getElementById("driverId").value = d.id;
 
   
 const fields = {
   nama: d.name,
   whatsapp: d.phone,
-  kabupaten: d.kabupaten,
   alamat: d.address,
   kendaraan: d.vehicle_type,
   plat: d.plate_no,
@@ -1825,13 +1882,10 @@ Object.entries(fields).forEach(function(entry) {
   document.getElementById(entry[0]).value = entry[1] ?? "";
 });
 
+  fillDistrict(elBDG("kabupaten"), d.kabupaten);
   document.getElementById("formTitle").textContent = "Edit Data Driver";
 
-  showPage("page-drivers");
-
-  message("formMessage", "Anda sedang mengedit data driver.");
-
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  staffEditors.driver.open();
 }
 
 /* HAPUS DRIVER */
@@ -1869,7 +1923,7 @@ async function deleteDriver(id) {
 function resetForm() {
   document.getElementById("driverForm").reset();
   document.getElementById("driverId").value = "";
-  document.getElementById("formTitle").textContent = "Input Data Driver";
+  document.getElementById("formTitle").textContent = "Tambah Driver Baru";
   document.getElementById("formMessage").textContent = "";
 }
 
@@ -1993,8 +2047,11 @@ document.getElementById("navLogoutButton")
 document.getElementById("driverForm")
   .addEventListener("submit", saveDriver);
 
-document.getElementById("resetButton")
-  .addEventListener("click", resetForm);
+document.getElementById("addDriverButton").onclick = () => {
+  if (!staffBDG()) return;
+  resetForm();
+  staffEditors.driver.open();
+};
 
 document.getElementById("refreshButton")
   .addEventListener("click", async function() {
@@ -2099,46 +2156,94 @@ for (const id of partnerDistricts) {
   select.form.addEventListener("reset", () => select.querySelector("[data-legacy]")?.remove());
 }
 
-function fillPartnerForm(prefix, partner) {
-  const district = elBDG(prefix + "_kabupaten");
+elBDG("driverForm").addEventListener("reset", () => elBDG("kabupaten").querySelector("[data-legacy]")?.remove());
+
+function fillDistrict(district, value) {
   district.querySelector("[data-legacy]")?.remove();
-  if (partner.kabupaten && !Array.from(district.options).some(option => option.value === partner.kabupaten)) {
-    const legacy = new Option(partner.kabupaten + " (data lama)", partner.kabupaten);
+  if (value && !Array.from(district.options).some(option => option.value === value)) {
+    const legacy = new Option(value + " (data lama)", value);
     legacy.dataset.legacy = "";
     district.add(legacy);
   }
-  for (const key of partnerKeys) elBDG(prefix + "_" + key).value = partner[key] || "";
+  district.value = value || "";
 }
 
-async function loadPartners(){
- if(!staffBDG())return;
- elBDG("partnerRows").replaceChildren();
- const {data,error}=await db.from("partners").select("id,name,kabupaten,address,contact_name,phone,email,status").order("name");
- if(!staffBDG())return;
- if(error){partnerData=[];message("partnerListMessage",error.message,"error");return;}
- partnerData=data||[];renderPartners();
+function fillPartnerForm(prefix, partner) {
+  for (const key of partnerKeys) {
+    const field = elBDG(prefix + "_" + key);
+    if (key === "kabupaten") fillDistrict(field, partner[key]);
+    else field.value = partner[key] || "";
+  }
 }
-function renderPartners(){
- if(!staffBDG())return;
- const q=elBDG("partnerSearch").value.toLowerCase();
- const rows=partnerData.filter(p=>[p.name,p.kabupaten,p.phone].some(v=>String(v||"").toLowerCase().includes(q)));
- const tbody=elBDG("partnerRows");tbody.replaceChildren();
- for(const p of rows){
- const tr=tbody.insertRow();
- for(const v of [p.name,p.kabupaten,p.phone,({pending:"Menunggu",approved:"Aktif",rejected:"Ditolak",suspended:"Nonaktif"})[p.status]||p.status])tr.insertCell().textContent=v||"-";
- const cell=tr.insertCell();
- const btn=(label,fn,cls="secondary")=>{const b=document.createElement("button");b.type="button";b.className=cls;b.textContent=label;b.onclick=fn;cell.append(b);};
- btn("Detail / Edit",()=>{elBDG("partnerEditId").value=p.id;fillPartnerForm("partner", p);elBDG("partnerForm").scrollIntoView();});
- if(p.status!=="rejected")btn("Tautkan Admin",()=>linkPartnerAdmin(p));
- if(p.status==="pending")btn("Setujui",()=>partnerAction("approve_partner",{p_partner_id:p.id}),"primary");
- if(window.currentRole==="owner"){
- if(p.status==="suspended")btn("Aktifkan kembali",()=>partnerAction("owner_reactivate_partner",{p_partner_id:p.id}));
- if(p.status==="approved")btn("Nonaktifkan",()=>partnerAction("owner_change_partner_status",{p_partner_id:p.id,p_new_status:"suspended"}));
- if(p.status==="pending")btn("Tolak",()=>partnerAction("owner_change_partner_status",{p_partner_id:p.id,p_new_status:"rejected"}));
- }
- }
- message("partnerListMessage",rows.length?rows.length+" mitra":"Belum ada mitra yang cocok.");
+
+const staffEditors = {
+  driver: staffEditor("driverEditor"),
+  partner: staffEditor("partnerEditor"),
+  admin: staffEditor("adminEditor")
+};
+function closeStaffEditors(force = false) {
+  if (!Object.values(staffEditors).every(editor => editor.close(force))) return false;
+  if (elBDG("staffDataDetail").open) elBDG("staffDataDetail").close();
+  return true;
 }
+elBDG("closeStaffDataDetail").onclick = () => elBDG("staffDataDetail").close();
+
+const partnerStatuses = {approved:"Disetujui",pending:"Menunggu Persetujuan",rejected:"Ditolak",suspended:"Ditangguhkan"};
+async function loadPartners() {
+  if (!staffBDG()) return;
+  try {
+    const data = await operationPages(() => db.from("partners")
+      .select("id,name,kabupaten,address,contact_name,phone,email,status").order("name").order("id"));
+    if (!staffBDG()) return;
+    partnerData = data;
+    staffCountCards(elBDG("partnerCounts"), [["Total Mitra",data.length],
+      ...Object.entries(partnerStatuses).map(([key,label]) => [label,data.filter(row => row.status === key).length])]);
+    renderPartners();
+  } catch (error) {
+    if (staffBDG()) message("partnerListMessage",error.message,"error");
+  }
+}
+function openPartnerEditor(partner) {
+  if (!staffBDG()) return;
+  elBDG("partnerForm").reset();
+  elBDG("partnerEditId").value = partner?.id || "";
+  if (partner) fillPartnerForm("partner",partner);
+  elBDG("partnerEditorTitle").textContent = partner ? "Edit Data Mitra" : "Tambah Mitra";
+  message("partnerMessage","");
+  staffEditors.partner.open();
+}
+elBDG("addPartnerButton").onclick = () => openPartnerEditor();
+
+function renderPartners() {
+  if (!staffBDG()) return;
+  const keyword = elBDG("partnerSearch").value.trim().toLowerCase();
+  const status = elBDG("partnerStatusFilter").value;
+  const rows = partnerData.filter(p => (!status || p.status === status)
+    && [p.name,p.kabupaten,p.phone].some(value => String(value || "").toLowerCase().includes(keyword)));
+  const tbody=elBDG("partnerRows");
+  tbody.replaceChildren();
+  for (const p of rows) {
+    const row = tbody.insertRow();
+    for (const value of [p.name,p.kabupaten,p.phone,partnerStatuses[p.status] || p.status]) row.insertCell().textContent = value || "—";
+    const actions = row.insertCell();
+    const add = (label, handler) => actions.append(operationButton(label,handler));
+    add("Detail", () => showStaffDataDetail("Detail Mitra", [
+      ["Nama objek wisata",p.name],["Kabupaten/Kota",p.kabupaten],["Alamat",p.address],
+      ["Nama kontak",p.contact_name],["WhatsApp",p.phone],["Email",p.email],["Status",partnerStatuses[p.status]]
+    ]));
+    add("Edit", () => openPartnerEditor(p));
+    if (p.status !== "rejected") add("Tautkan Admin", () => linkPartnerAdmin(p));
+    if (p.status === "pending") add("Setujui", () => partnerAction("approve_partner",{p_partner_id:p.id}));
+    if (window.currentRole === "owner") {
+      if (p.status === "suspended") add("Aktifkan kembali", () => partnerAction("owner_reactivate_partner",{p_partner_id:p.id}));
+      if (p.status === "approved") add("Nonaktifkan", () => partnerAction("owner_change_partner_status",{p_partner_id:p.id,p_new_status:"suspended"}));
+      if (p.status === "pending") add("Tolak", () => partnerAction("owner_change_partner_status",{p_partner_id:p.id,p_new_status:"rejected"}));
+    }
+  }
+  message("partnerListMessage",rows.length ? rows.length+" mitra" : "Belum ada mitra yang cocok.");
+}
+elBDG("partnerStatusFilter").onchange = renderPartners;
+
 async function linkPartnerAdmin(partner) {
   if (!staffBDG()) return;
   const email = prompt("Email akun terverifikasi untuk Admin Mitra " + partner.name)?.trim();
@@ -2151,35 +2256,94 @@ async function partnerAction(fn,args){
  if(!staffBDG()||!confirm("Lanjutkan perubahan status mitra?"))return;
  const {error}=await db.rpc(fn,args);if(!error){await loadPartners();await loadDashboardStats();}message("partnerListMessage",error?error.message:"Status Mitra diperbarui",error?"error":"success");
 }
-elBDG("partnerForm").addEventListener("submit",async e=>{
- e.preventDefault();if(!staffBDG())return;
- const b=e.submitter;b.disabled=true;
- try{const args={};for(const k of partnerKeys)args["p_"+k]=elBDG("partner_"+k).value.trim();const id=elBDG("partnerEditId").value;if(id)args.p_partner_id=id;
- const {error}=await db.rpc(id?"update_partner_profile":"staff_register_partner",args);if(error)throw error;
- e.target.reset();message("partnerMessage","Mitra berhasil disimpan","success");await loadPartners();await loadDashboardStats();
- }catch(error){message("partnerMessage",error.message,"error");}finally{b.disabled=false;}
+elBDG("partnerForm").addEventListener("submit",async event => {
+  event.preventDefault();
+  const editor = staffEditors.partner;
+  if (!staffBDG() || editor.saving) return;
+  const args = Object.fromEntries(partnerKeys.map(key => ["p_"+key,elBDG("partner_"+key).value.trim()]));
+  const id = elBDG("partnerEditId").value;
+  if (id) args.p_partner_id = id;
+  editor.setSaving(true);
+  message("partnerMessage","Sedang menyimpan Mitra…");
+  try {
+    const {error} = await db.rpc(id ? "update_partner_profile" : "staff_register_partner",args);
+    if (error) throw error;
+    editor.close(true);
+    await Promise.all([loadPartners(),loadDashboardStats()]);
+    if (staffBDG()) message("partnerListMessage","Mitra berhasil disimpan.","success");
+  } catch (error) {
+    message("partnerMessage",error.message,"error");
+  } finally {
+    editor.setSaving(false);
+  }
 });
 elBDG("partnerForm").addEventListener("reset",()=>{elBDG("partnerEditId").value="";});
 elBDG("partnerSearch").addEventListener("input",renderPartners);
 elBDG("partnerReload").onclick=loadPartners;
-async function loadAdminOwners(){
- if(window.currentRole!=="owner")return;
- elBDG("adminRows").replaceChildren();
- const {data,error}=await db.from("profiles").select("full_name,email,whatsapp").eq("role","admin_owner").order("full_name");
- if(window.currentRole!=="owner")return;
- if(error){message("adminListMessage",error.message,"error");return;}
- for(const a of data||[]){const tr=elBDG("adminRows").insertRow();for(const v of [a.full_name,a.email,a.whatsapp])tr.insertCell().textContent=v||"-";}
- message("adminListMessage",(data||[]).length+" Admin Owner");
+
+let adminOwners = [];
+function renderAdminOwners() {
+  if (window.currentRole !== "owner") return;
+  const keyword = elBDG("adminSearch").value.trim().toLowerCase();
+  const rows = adminOwners.filter(admin => [admin.full_name,admin.email,admin.whatsapp]
+    .some(value => String(value || "").toLowerCase().includes(keyword)));
+  const body = elBDG("adminRows");
+  body.replaceChildren();
+  for (const admin of rows) {
+    const fields = [["Nama lengkap",admin.full_name],["Email",admin.email],["WhatsApp",admin.whatsapp],["Hak akses","Admin Owner"]];
+    const row = body.insertRow();
+    for (const [,value] of fields) row.insertCell().textContent = value || "—";
+    row.insertCell().append(operationButton("Detail", () => showStaffDataDetail("Detail Admin Owner",fields)));
+  }
+  message("adminListMessage",rows.length ? rows.length+" Admin Owner" : "Belum ada Admin Owner yang cocok.");
 }
-elBDG("adminReload").onclick=loadAdminOwners;
-elBDG("assignAdminButton").onclick=async()=>{
- if(window.currentRole!=="owner")return;
- const input=elBDG("adminCandidate"),email=input.value.trim();if(!email||!input.checkValidity()){message("adminListMessage","Email tidak valid","error");return;}
- const b=elBDG("assignAdminButton");b.disabled=true;
- try{const {data,error}=await db.from("profiles").select("id,email").eq("email",email).eq("role","driver").single();if(error||!data)throw new Error("Akun Driver tidak ditemukan.");
- if(!confirm("Berikan akses Admin Owner kepada "+data.email+"?"))return;
- const result=await db.rpc("owner_assign_admin_owner",{p_user_id:data.id});if(result.error)throw result.error;input.value="";await loadAdminOwners();
- }catch(error){message("adminListMessage",error.message,"error");}finally{b.disabled=false;}
+async function loadAdminOwners() {
+  if (window.currentRole !== "owner") return;
+  try {
+    const data = await operationPages(() => db.from("profiles")
+      .select("id,full_name,email,whatsapp").eq("role","admin_owner").order("full_name").order("id"));
+    if (window.currentRole !== "owner") return;
+    adminOwners = data;
+    elBDG("totalAdminOwners").textContent = data.length;
+    renderAdminOwners();
+  } catch (error) {
+    if (window.currentRole === "owner") message("adminListMessage",error.message,"error");
+  }
+}
+elBDG("adminSearch").oninput = renderAdminOwners;
+elBDG("adminReload").onclick = loadAdminOwners;
+elBDG("addAdminButton").onclick = () => {
+  if (window.currentRole !== "owner") return;
+  elBDG("adminForm").reset();
+  message("adminEditorMessage","");
+  staffEditors.admin.open();
+};
+elBDG("adminForm").onsubmit = async event => {
+  event.preventDefault();
+  const editor = staffEditors.admin;
+  if (window.currentRole !== "owner" || editor.saving) return;
+  const email = elBDG("adminCandidate").value.trim();
+  editor.setSaving(true);
+  message("adminEditorMessage","Memeriksa akun…");
+  try {
+    const {data,error} = await db.from("profiles").select("id,email").eq("email",email).eq("role","driver").single();
+    if (window.currentRole !== "owner") return;
+    if (error || !data) throw new Error("Akun Driver tidak ditemukan.");
+    if (!confirm("Berikan akses Admin Owner kepada "+data.email+"?")) {
+      message("adminEditorMessage","");
+      return;
+    }
+    message("adminEditorMessage","Sedang menyimpan penunjukan…");
+    const result = await db.rpc("owner_assign_admin_owner",{p_user_id:data.id});
+    if (result.error) throw result.error;
+    editor.close(true);
+    await loadAdminOwners();
+    if (window.currentRole === "owner") message("adminListMessage","Admin Owner berhasil ditunjuk.","success");
+  } catch (error) {
+    message("adminEditorMessage",error.message,"error");
+  } finally {
+    editor.setSaving(false);
+  }
 };
 
 let mitraId=null;

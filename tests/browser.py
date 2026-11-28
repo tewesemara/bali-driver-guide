@@ -17,14 +17,25 @@ correction = '40000000-0000-0000-0000-000000000001'
 errors = []
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=os.environ.get('BDG_CHROMIUM'), args=['--no-sandbox'])
-    for viewport in [{'width': 1440, 'height': 900}, {'width': 390, 'height': 844}]:
+    for viewport in [{'width': 1440, 'height': 900}, {'width': 768, 'height': 1024}, {'width': 390, 'height': 844}]:
         for role in ['owner', 'admin_owner', 'partner_admin', 'driver']:
             page = browser.new_page(viewport=viewport, accept_downloads=True)
             page.on('pageerror', lambda error: errors.append(str(error)))
-            page.on('dialog', lambda dialog: dialog.accept('admin@example.test') if dialog.type == 'prompt' else dialog.accept())
+            dialog_choices = {'discard': True}
+            def answer(dialog):
+                if dialog.type == 'prompt':
+                    dialog.accept('admin@example.test')
+                elif dialog.message.startswith('Buang perubahan') and not dialog_choices['discard']:
+                    dialog.dismiss()
+                else:
+                    dialog.accept()
+            page.on('dialog', answer)
             calls = []
             driver_state = {"status":"Menunggu"}
             status_history = []
+            added_drivers = []
+            added_partners = []
+            admin_list = []
             partner_profile = {"registered": role != "partner_admin", "status": "pending"}
             for url in assets:
                 page.route(url, lambda route: route.fulfill(
@@ -37,7 +48,7 @@ with sync_playwright() as playwright:
                 calls.append((path, request.post_data_json if request.method == 'POST' else None))
                 headers = {'access-control-allow-origin': '*', 'content-range': '0-0/1'}
                 if request.method == 'OPTIONS':
-                    return route.fulfill(status=204, headers={**headers, 'access-control-allow-methods':'GET,POST,HEAD,OPTIONS', 'access-control-allow-headers':'*'})
+                    return route.fulfill(status=204, headers={**headers, 'access-control-allow-methods':'GET,POST,PATCH,HEAD,OPTIONS', 'access-control-allow-headers':'*'})
                 record = {'id': uid, 'email': 'fixture@example.test'}
                 if path == 'token':
                     result = {'access_token': 'a.b.c', 'refresh_token': 'refresh', 'token_type': 'bearer', 'expires_in': 3600, 'user': record}
@@ -45,6 +56,14 @@ with sync_playwright() as playwright:
                     result = record
                 elif path == 'user':
                     result = record
+                elif path == 'profiles' and 'role=eq.admin_owner' in request.url:
+                    result = admin_list
+                elif path == 'profiles' and 'role=eq.driver' in request.url:
+                    result = {'id':uid,'email':'candidate@example.test'}
+                elif path == 'owner_assign_admin_owner':
+                    assert role == 'owner'
+                    admin_list.append({'id':uid,'full_name':'Admin Fixture','email':'candidate@example.test','whatsapp':'6281234500022'})
+                    result = None
                 elif path == 'profiles':
                     result = {'role': role, 'full_name':'Akun Fixture','whatsapp':'628123456789'}
                 elif path == 'list_driver_claim_review':
@@ -54,8 +73,18 @@ with sync_playwright() as playwright:
                     result = None
                 elif path == 'driver_claims':
                     result = [claim]
+                elif path == 'drivers' and request.method == 'POST':
+                    record = request.post_data_json[0]
+                    assert 'id' not in record
+                    if record['name']=='Gagal Fixture':
+                        return route.fulfill(status=400, headers=headers, json={'message':'Simulasi gagal simpan'})
+                    added_drivers.append({'id':visit,'status':'Aktif',**record})
+                    result = None
+                elif path == 'drivers' and request.method == 'PATCH':
+                    assert 'id=eq.'+uid in request.url
+                    result = {'id':uid}
                 elif path == 'drivers':
-                    result = [{'id':uid,'name':'I Wayan  Surya','phone':'6281234500022','status':driver_state['status'],'created_at':'2026-11-28T05:00:00Z'}] if role in ['owner','admin_owner'] else []
+                    result = [{'id':uid,'name':'I Wayan  Surya','phone':'6281234500022','status':driver_state['status'],'kabupaten':'Kota Denpasar','created_at':'2026-11-28T05:00:00Z'}] + added_drivers if role in ['owner','admin_owner'] else []
                 elif path == 'change_driver_status':
                     payload = request.post_data_json
                     assert role == 'owner' and payload['p_expected_status'] == driver_state['status']
@@ -74,7 +103,15 @@ with sync_playwright() as playwright:
                 elif path == 'partners':
                     result = {'id':partner,'name':'Mitra Fixture','status':partner_profile['status'] if role == 'partner_admin' else 'approved','kabupaten':'Kota Denpasar'}
                     if role in ['owner','admin_owner']:
-                        result = [result]
+                        result = [result,*added_partners]
+                elif path == 'staff_register_partner':
+                    payload = request.post_data_json
+                    added_partners.append({'id':visit,'name':payload['p_name'],'kabupaten':payload['p_kabupaten'],'status':'pending'})
+                    result = visit
+                elif path == 'approve_partner':
+                    match = next(row for row in added_partners if row['id'] == request.post_data_json['p_partner_id'])
+                    match['status'] = 'approved'
+                    result = None
                 elif path == 'register_partner':
                     partner_profile['registered'] = True
                     result = partner
@@ -145,14 +182,42 @@ with sync_playwright() as playwright:
                 else:
                     expect(page.locator('#adminOwnerNav')).to_be_hidden()
                 page.locator('[data-page="page-partners"]').click()
-                page.get_by_role('button', name='Detail / Edit').click()
+                expect(page.locator('#partnerEditor')).to_be_hidden()
+                page.locator('#partnerRows').get_by_role('button', name='Detail', exact=True).click()
+                expect(page.locator('#staffDataDetailFields')).to_contain_text('Mitra Fixture')
+                page.locator('#closeStaffDataDetail').click()
+                page.locator('#partnerRows').get_by_role('button', name='Edit', exact=True).click()
                 expect(page.locator('#partner_kabupaten')).to_have_value('Kota Denpasar')
                 page.locator('#partnerForm').get_by_role('button', name='Batal').click()
-                expect(page.locator('#partner_kabupaten')).to_have_value('')
-                page.get_by_role('button', name='Tautkan Admin').click()
+                expect(page.locator('#partnerEditor')).to_be_hidden()
+                page.locator('#addPartnerButton').click()
+                page.locator('#partner_name').fill('Mitra Modal')
+                page.locator('#partner_kabupaten').select_option('Denpasar')
+                page.locator('#partnerEditor').get_by_role('button',name='Simpan Mitra').click()
+                expect(page.locator('#partnerEditor')).to_be_hidden()
+                expect(page.locator('#partnerRows')).to_contain_text('Mitra Modal')
+                page.locator('#partnerStatusFilter').select_option('pending')
+                expect(page.locator('#partnerRows')).not_to_contain_text('Mitra Fixture')
+                page.locator('#partnerStatusFilter').select_option('')
+                recent_partner = page.locator('#partnerRows tr').filter(has_text='Mitra Modal')
+                recent_partner.get_by_role('button',name='Setujui').click()
+                expect(recent_partner).to_contain_text('Disetujui')
+                page.locator('#partnerRows tr').filter(has_text='Mitra Fixture').get_by_role('button', name='Tautkan Admin').click()
                 expect(page.locator('#partnerListMessage')).to_contain_text('berhasil ditautkan')
                 assert any(name == 'staff_link_partner_admin' and payload['p_partner_id'] == partner
                            for name, payload in calls)
+                if role == 'owner':
+                    page.locator('#adminOwnerNav').click()
+                    expect(page.locator('#adminEditor')).to_be_hidden()
+                    page.locator('#addAdminButton').click()
+                    page.locator('#adminCandidate').fill('candidate@example.test')
+                    page.locator('#assignAdminButton').click()
+                    expect(page.locator('#adminEditor')).to_be_hidden()
+                    expect(page.locator('#totalAdminOwners')).to_have_text('1')
+                    page.locator('#adminSearch').fill('candidate')
+                    page.locator('#adminRows').get_by_role('button',name='Detail').click()
+                    expect(page.locator('#staffDataDetailFields')).to_contain_text('Admin Owner')
+                    page.locator('#closeStaffDataDetail').click()
                 page.get_by_role('button', name='Klaim Driver').click()
                 expect(page.locator('#staffClaims')).to_contain_text('driver@example.test')
                 page.get_by_role('button', name='Setujui klaim').click()
@@ -201,6 +266,44 @@ with sync_playwright() as playwright:
                 page.locator('#driverStatusFilter').select_option(driver_state['status'])
                 expect(page.locator('#driverRows')).to_contain_text('I Wayan')
                 page.locator('#driverStatusFilter').select_option('')
+                expect(page.locator('#driverEditor')).to_be_hidden()
+                page.locator('#driverRows').get_by_role('button',name='Edit').click()
+                expect(page.locator('#formTitle')).to_have_text('Edit Data Driver')
+                expect(page.locator('#nama')).to_have_value('I Wayan  Surya')
+                expect(page.locator('#kabupaten')).to_have_value('Kota Denpasar')
+                page.locator('#alamat').fill('Perubahan sementara')
+                dialog_choices['discard'] = False
+                page.locator('#driverEditor').get_by_role('button',name='Tutup').click()
+                expect(page.locator('#driverEditor')).to_be_visible()
+                dialog_choices['discard'] = True
+                page.keyboard.press('Escape')
+                expect(page.locator('#driverEditor')).to_be_hidden()
+                page.locator('#driverRows').get_by_role('button',name='Edit').click()
+                page.locator('#alamat').fill('Alamat disimpan')
+                page.locator('#saveButton').click()
+                expect(page.locator('#driverEditor')).to_be_hidden()
+                page.locator('#addDriverButton').click()
+                expect(page.locator('#driverId')).to_have_value('')
+                expect(page.locator('#formTitle')).to_have_text('Tambah Driver Baru')
+                page.locator('#nama').fill('Gagal Fixture')
+                page.locator('#whatsapp').fill('081234500025')
+                page.locator('#saveButton').click()
+                expect(page.locator('#formMessage')).to_contain_text('Simulasi gagal simpan')
+                expect(page.locator('#nama')).to_have_value('Gagal Fixture')
+                page.locator('#nama').fill('Driver Modal')
+                page.locator('#driverForm').evaluate('(form) => { form.requestSubmit(); form.requestSubmit(); }')
+                expect(page.locator('#driverEditor')).to_be_hidden()
+                page.locator('#search').fill('Driver Modal')
+                expect(page.locator('#driverRows')).to_contain_text('Driver Modal')
+                assert sum(name == 'drivers' and isinstance(payload,list) and payload[0]['name'] == 'Driver Modal'
+                           for name,payload in calls) == 1
+                page.locator('#addDriverButton').click()
+                page.locator('#nama').fill('Draft pindah halaman')
+                page.evaluate("showPage('page-dashboard')")
+                expect(page.locator('#driverEditor')).to_be_hidden()
+                expect(page.locator('#page-dashboard')).to_be_visible()
+                page.locator('[data-page="page-drivers"]').click()
+                expect(page.locator('#driverEditor')).to_be_hidden()
                 file = page.evaluate("""() => {
                   const wb = XLSX.utils.book_new();
                   const ws = XLSX.utils.aoa_to_sheet([['Nama Driver','WhatsApp'],['A',8123456789],['B','+62 812-3456-7890'],['Invalid','abc']]);

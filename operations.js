@@ -560,6 +560,10 @@ function refreshDriverCounts() {
   elBDG("totalDriverActive").textContent = counts.Aktif;
   elBDG("totalDriverInactive").textContent = counts["Tidak Aktif"];
   elBDG("totalDriverPending").textContent = counts.Menunggu;
+  staffCountCards(elBDG("driverListCounts"), [
+    ["Total Driver", drivers.length], ["Aktif", counts.Aktif],
+    ["Tidak Aktif", counts["Tidak Aktif"]], ["Menunggu", counts.Menunggu]
+  ]);
 }
 
 const driverStatusActions = {
@@ -678,4 +682,65 @@ function bindDriverStatusControls() {
       statusSaving = submit.disabled = cancel.disabled = false;
     }
   };
+}
+
+function staffEditor(id) {
+  const dialog = document.getElementById(id);
+  const form = dialog.querySelector("form");
+  const buttons = dialog.querySelectorAll("button");
+  const read = () => JSON.stringify([...form.elements].filter(field => field.matches("input, select, textarea"))
+    .map(field => field.value));
+  let baseline;
+  let saving = false;
+
+  function close(force = false) {
+    if (!dialog.open) return true;
+    if (!force && (saving || (read() !== baseline && !confirm("Buang perubahan yang belum disimpan?")))) return false;
+    dialog.close();
+    form.reset();
+    return true;
+  }
+
+  dialog.addEventListener("cancel", event => {
+    event.preventDefault();
+    close();
+  });
+  dialog.querySelectorAll("[data-close-dialog]").forEach(button => {
+    button.onclick = () => close();
+  });
+  return {
+    get saving() { return saving; },
+    open() {
+      baseline = read();
+      if (!dialog.open) dialog.showModal();
+    },
+    close,
+    setSaving(value) {
+      saving = value;
+      for (const button of buttons) button.disabled = value;
+      form.setAttribute("aria-busy", String(value));
+    }
+  };
+}
+
+function staffCountCards(target, counts) {
+  target.replaceChildren(...counts.map(([label, count]) => {
+    const card = operationNode("div");
+    card.className = "stat-card";
+    const title = operationNode("div", label);
+    title.className = "stat-label";
+    const value = operationNode("div", count);
+    value.className = "stat-value";
+    card.append(title, value);
+    return card;
+  }));
+}
+
+function showStaffDataDetail(title, fields) {
+  elBDG("staffDataDetailTitle").textContent = title;
+  const list = elBDG("staffDataDetailFields");
+  list.replaceChildren(...fields.flatMap(([label, value]) => [
+    operationNode("dt", label), operationNode("dd", value || "—")
+  ]));
+  elBDG("staffDataDetail").showModal();
 }

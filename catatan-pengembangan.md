@@ -119,3 +119,20 @@ Tiga migrasi diterapkan melalui Supabase. Supabase menetapkan versi riwayat beri
 Ketiganya sudah tercatat sebagai diterapkan. Verifikasi produksi berjalan dalam transaksi baca-saja dan memeriksa RLS, izin RPC, trigger, serta respons laporan Owner.
 
 Rilis Daftar Perbaikan No. 2 dan 3 menerapkan `20261128143931_partner_driver_intake.sql` sebagai versi produksi `20261128150940` dan `20261128150525_owner_driver_status.sql` sebagai versi `20261128150947`. Pemeriksaan produksi mengonfirmasi RLS Driver, izin RPC, dan trigger pelindung status.
+
+## Daftar Perbaikan No. 4
+
+Halaman Database Driver, Data Mitra, dan Data Admin Owner mengutamakan daftar serta menampilkan formulir dalam dialog. Pengguna dapat membatalkan perubahan, menyetujui pembuangan isian, atau memperbaiki isian jika penyimpanan gagal. Statistik, pencarian, filter, status, dan tindakan memakai data serta aturan yang sudah ada. Perbaikan ini tidak memerlukan migrasi database.
+
+| No. | Pengujian | Hasil |
+| --- | --- | --- |
+| 1–3 | Halaman Driver, Mitra, dan Admin Owner dibuka dengan formulir tersembunyi | LULUS |
+| 4–6 | Tombol tambah Driver, Mitra, dan Admin Owner membuka dialog | LULUS |
+| 7–9 | Edit menampilkan data yang dipilih, Detail tersedia, Batal dan Tutup bekerja | LULUS |
+| 10–12 | Simpan menutup dialog dan memuat ulang daftar. Simulasi kegagalan mempertahankan isian | LULUS |
+| 13–15 | Tambah Driver mengirim data tanpa ID lama, konfirmasi edit, dan pengiriman ganda dicegah | LULUS |
+| 16–17 | Perpindahan halaman menutup dialog. Pencarian dan filter berfungsi | LULUS |
+| 18–21 | Impor Excel, status Driver, status Mitra, dan penunjukan Admin Owner | LULUS |
+| 22–24 | Regresi pembatasan peran dan fitur utama di Chromium desktop, tablet, dan ponsel | LULUS |
+
+Uji browser menggunakan API simulasi pada lebar 1440, 768, dan 390 piksel. Regresi database menjalankan 101 pemeriksaan PostgreSQL dengan ROLLBACK. Pemeriksaan baca-saja produksi mengonfirmasi RLS Driver, RLS Mitra, dan RPC penunjukan Admin Owner.
