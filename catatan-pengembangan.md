@@ -36,6 +36,13 @@
 
 Pendaftaran Driver menggunakan tautan konfirmasi email. OTP WhatsApp ditunda. Nomor WhatsApp tetap divalidasi formatnya dan dipakai untuk kontak serta pencocokan klaim. Pemeriksaan konfigurasi Auth produksi mengonfirmasi bahwa pendaftaran email aktif, konfirmasi email wajib, dan autentikasi nomor telepon nonaktif.
 
+## Daftar Perbaikan No. 1
+
+- Formulir pendaftaran dan pengaturan profil Mitra dibuka sesuai tindakan pengguna. Menu operasional tampil setelah persetujuan. Formulir Driver, pendaftaran Mitra, dan edit Mitra memakai daftar Kabupaten/Kota yang sama dan mempertahankan nilai profil lama.
+- Migrasi `20261128141042` menambahkan penanda kunjungan tanpa komisi dan ID permintaan unik. Kunjungan, komisi, dan tindakan koreksi diaudit. Kunjungan dengan nominal belum ditentukan atau tanpa komisi dapat dibedakan dari nominal Rp0.
+- Driver mendapat riwayat kunjungan sendiri. Laporan Owner, Admin Owner dan Mitra mendukung preset tanggal dan rentang pilihan, agregasi, serta riwayat pembayaran dalam tab Excel terpisah.
+- Migrasi dan pengujian SQL dengan ROLLBACK dijalankan pada PostgreSQL lokal. Pengujian Chromium menggunakan respons API sintetis untuk empat peran pada 1440 dan 390 piksel. Verifikasi konfigurasi produksi dan penerapan rilis tetap bergantung pada persetujuan.
+
 ## Rujukan
 
 - [Supabase RLS](https://supabase.com/docs/guides/database/postgres/row-level-security)

@@ -67,16 +67,24 @@ with sync_playwright() as playwright:
                     result = None
                 elif path == 'search_drivers':
                     result = [{'driver_id':uid,'name':'Driver Fixture','phone':'628123456789','status':'Aktif'}]
-                elif path == 'record_visit_and_commission':
-                    result = [{'visit_id':visit,'commission_id':commission}]
+                elif path == 'record_partner_visit':
+                    result = visit
+                elif path == 'partner_visit_rows':
+                    result = [{'id':visit,'driver_name':'Driver Fixture','guest_count':3,
+                               'visit_date':'2026-11-28','commission_status':'undetermined'}]
+                elif path == 'set_visit_commission':
+                    result = None
                 elif path == 'visits':
                     result = [{'id':visit,'visit_date':'2026-11-28','partners':{'name':'Mitra Fixture'},'drivers':{'name':'Driver Fixture'},'guest_count':3}]
                 elif path == 'list_commission_management':
                     result = [{'id':commission,'visit_id':visit,'driver':'Driver Fixture','linked':role=='driver',
                                'partner':'Mitra Fixture','status':'paid','amount':100000,
                                'corrections':[{'id':correction,'old_amount':100000,'new_amount':120000,'status':'pending','reason':'Fixture'}]}]
-                elif path == 'activity_report':
-                    result = [{'period':'2026-11','visits':1,'guests':3,'commission':120000,'paid':100000}]
+                elif path == 'operational_report':
+                    result = {'series':[{'period':'2026-11','visits':1,'guests':3,'undetermined':1,'no_commission':0,
+                                        'commission':120000,'unpaid':0,'paid':100000,'corrections':20000}],
+                              'payments':[{'date':'2026-11-28','partner':'Mitra Fixture','driver':'Driver Fixture',
+                                           'amount':100000,'correction':20000}]}
                 elif path == 'import_drivers':
                     result = [{'inserted':2,'updated':0,'skipped':0}]
                 elif path == 'logout':
@@ -170,7 +178,7 @@ with sync_playwright() as playwright:
                 assert any(name == 'update_partner_profile' and payload['p_kabupaten'] == 'Denpasar'
                            for name, payload in calls)
                 page.locator('[data-mitra-page="mitraCommissionPanel"]').click()
-                expect(page.locator('#mitraCommissionList')).to_contain_text('Driver belum memiliki akun terhubung')
+                expect(page.locator('#mitraCommissionList')).to_contain_text('belum memiliki akun Bali Driver & Guide yang terhubung')
                 page.locator('[data-mitra-page="mitraSearchPanel"]').click()
                 page.locator('#mitraKeyword').fill('Driver Fixture')
                 page.get_by_role('button', name='Cari Driver').click()
@@ -178,14 +186,19 @@ with sync_playwright() as playwright:
                 page.locator('#visitGuestCount').fill('3')
                 page.locator('#visitOrigin').fill('Asal')
                 page.locator('#visitAccommodation').fill('Hotel')
-                page.locator('#visitAmount').fill('120000')
                 page.locator('#visitSave').click()
-                expect(page.locator('#visitMessage')).to_contain_text('berhasil disimpan')
-                assert any(name == 'record_visit_and_commission' and payload['p_partner_id'] == partner
+                expect(page.locator('#mitraMessage')).to_contain_text('Komisi belum ditentukan')
+                assert any(name == 'record_partner_visit' and payload['p_partner_id'] == partner and payload['p_amount'] is None
+                           for name, payload in calls)
+                expect(page.locator('#mitraToday')).to_be_visible()
+                page.locator('#mitraToday').get_by_role('button', name='Tidak Ada Komisi').click()
+                expect(page.locator('#mitraMessage')).to_contain_text('Status komisi berhasil diperbarui')
+                assert any(name == 'set_visit_commission' and payload['p_no_commission'] is True
                            for name, payload in calls)
                 page.locator('[data-mitra-page="mitraReport"]').click()
                 report = '#mitraReport'
-                assert any(name == 'activity_report' and payload['p_partner_id'] == partner for name,payload in calls)
+                expect(page.locator(report)).to_contain_text('Riwayat pembayaran')
+                assert any(name == 'operational_report' and payload['p_partner_id'] == partner for name,payload in calls)
             else:
                 expect(page.locator('#driverClaims')).to_contain_text('Menunggu verifikasi')
                 page.get_by_role('button', name='Setujui koreksi').click()
@@ -193,7 +206,7 @@ with sync_playwright() as playwright:
                 assert any(name == 'decide_commission_correction' and payload['p_accept'] for name,payload in calls)
                 report = None
             if report:
-                page.locator(report+' select').select_option('day')
+                page.locator(report).get_by_label('Periode').select_option('day')
                 expect(page.locator(report)).to_contain_text('120.000')
                 with page.expect_download() as info:
                     page.locator(report).get_by_role('button',name='Ekspor Excel').click()
@@ -202,7 +215,7 @@ with sync_playwright() as playwright:
                     const workbook = XLSX.read(new Uint8Array(values), {type:'array'});
                     return XLSX.utils.sheet_to_json(workbook.Sheets.Aktivitas,{header:1});
                 }""", list(Path(info.value.path()).read_bytes()))
-                assert exported[1] == ['2026-11',1,3,120000,100000], exported
+                assert exported[1] == ['2026-11',1,3,1,0,120000,0,100000,20000], exported
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (role,viewport)
             print(role, viewport['width'], 'OK')
             page.close()

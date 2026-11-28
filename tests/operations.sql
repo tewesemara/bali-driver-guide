@@ -149,6 +149,8 @@ select public.staff_register_partner('Created By Staff',null,null,null,null,null
 select public.owner_change_partner_status(:'staff_partner_id','rejected');
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000008',true);
 select public.register_partner('Pendaftaran Mitra') as self_partner_id \gset
+select pg_temp.denied($query$select public.register_partner('Pendaftaran Ganda')$query$, 'sudah terhubung');
+
 select pg_temp.check_result(public.is_partner_member(:'self_partner_id'), 'self-registration creates membership');
 select public.update_partner_profile(:'self_partner_id','Profil diperbarui',null,null,null,null,null);
 select pg_temp.check_result((select name='Profil diperbarui' from public.partners where id=:'self_partner_id'), 'own partner edit');
@@ -161,6 +163,43 @@ select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000009'
 select pg_temp.check_result((select notes='Verifikasi identitas gagal' from public.driver_claims), 'Driver sees rejection reason');
 select pg_temp.check_result(public.normalize_whatsapp('+62 812-3450-0013')='6281234500013', 'canonical WhatsApp');
 select pg_temp.denied($query$select public.normalize_whatsapp('abc081234500013')$query$, 'tidak valid');
+
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',true);
+select public.record_partner_visit('10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000005',
+  '30000000-0000-0000-0000-000000000001',2,'Asal','Hotel',null,null) as visit_pending \gset
+select pg_temp.check_result(public.record_partner_visit(
+  '10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000005',
+  '30000000-0000-0000-0000-000000000001',2,'Asal','Hotel',null,null)=:'visit_pending', 'idempotent visit');
+select pg_temp.check_result(not exists(select 1 from public.commission_records where visit_id=:'visit_pending'), 'no nominal creates no commission record');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',true);
+select pg_temp.denied(format('select public.set_visit_commission(%L,0,false)', :'visit_pending'), 'tidak tersedia');
+select pg_temp.check_result(not exists(select 1 from public.partner_visit_rows('10000000-0000-0000-0000-000000000001')), 'partner visit list isolation');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',true);
+select public.set_visit_commission(:'visit_pending',0,false);
+select pg_temp.check_result((select amount=0 and status='pending' from public.commission_records where visit_id=:'visit_pending'), 'explicit zero is a determined amount');
+select public.record_partner_visit('10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000005',
+  '30000000-0000-0000-0000-000000000002',1,'Asal','Hotel',null,null) as visit_none \gset
+select public.set_visit_commission(:'visit_none',null,true);
+select pg_temp.check_result((select commission_status='no_commission'
+  from public.partner_visit_rows('10000000-0000-0000-0000-000000000001') where id=:'visit_none'), 'no commission is distinct');
+select pg_temp.denied(format('select public.set_visit_commission(%L,1,false)', :'visit_none'), 'sudah ditentukan');
+
+select (now() at time zone 'Asia/Makassar')::date as today_wita \gset
+select pg_temp.check_result((public.operational_report(:'today_wita',:'today_wita','day',
+  '10000000-0000-0000-0000-000000000001')->'series'->0->>'no_commission')::integer=1,
+  'report counts explicit no commission separately');
+select pg_temp.check_result((public.operational_report(:'today_wita',:'today_wita','day',
+  '10000000-0000-0000-0000-000000000001')->'payments'->0->>'correction')::numeric=10000,
+  'payment history preserves approved delta');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',true);
+select pg_temp.denied(format($query$select public.operational_report(%L,%L,'day',
+  '10000000-0000-0000-0000-000000000001')$query$, :'today_wita', :'today_wita'), 'Akses ditolak');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000005',true);
+select pg_temp.check_result((select count(*)=3 from public.driver_visit_rows()), 'driver receives own visit history');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000009',true);
+select pg_temp.check_result(not exists(select 1 from public.driver_visit_rows()), 'unlinked driver cannot see other visits');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+select pg_temp.check_result((select count(distinct action)=4 from public.audit_logs where target_table='commission_corrections'), 'all correction actions audited');
 
 set local role anon;
 select set_config('request.jwt.claim.sub','',true);
