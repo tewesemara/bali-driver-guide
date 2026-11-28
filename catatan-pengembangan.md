@@ -89,3 +89,19 @@ Pengujian lokal menggunakan PostgreSQL dengan `ROLLBACK` untuk 87 pemeriksaan, P
 | 30 | RLS membatasi akses langsung dan RPC memeriksa peran serta keanggotaan | LULUS |
 | 31 | Tampilan ponsel di Chromium | LULUS |
 | 32 | Regresi impor Excel, kunjungan, komisi, klaim dan laporan | LULUS |
+
+## Daftar Perbaikan No. 3
+
+Dashboard Owner menyediakan status dan riwayat Driver di jendela Detail, konfirmasi perubahan status, alasan wajib saat menonaktifkan, serta filter dan statistik. RPC memvalidasi peran dan status sebelumnya, kemudian mencatat audit dalam transaksi yang sama. Trigger mencegah perubahan status melalui UPDATE langsung dari akun aplikasi. Penautan akun, kunjungan, dan komisi mengikuti data dan aturan yang sudah ada.
+
+| No. | Pemeriksaan | Hasil uji lokal |
+| --- | --- | --- |
+| 1–5 | Detail, badge Menunggu, aktivasi, batal, dan tampilan Aktif | LULUS |
+| 6–10 | Nonaktifkan, alasan wajib, batal, tampilan Tidak Aktif, dan aktifkan kembali | LULUS |
+| 11–15 | RPC, pembaruan tampilan dan statistik, serta gabungan filter dan pencarian | LULUS |
+| 16–17 | Pencarian Mitra untuk Driver Aktif dan Tidak Aktif | LULUS |
+| 18–21 | Penolakan perubahan oleh Admin Owner, Mitra, Driver, dan UPDATE langsung tanpa jalur RPC | LULUS |
+| 22–25 | Audit, riwayat, kunjungan, komisi belum dibayar, dan tautan akun | LULUS |
+| 26–28 | Regresi klaim, aktivasi otomatis akun baru, dan konfirmasi email ulang untuk Driver Tidak Aktif | LULUS |
+| 29 | Dua permintaan bersamaan. Satu diterapkan dan satu ditolak karena status berubah | LULUS |
+| 30 | Regresi empat peran pada Chromium desktop dan ponsel serta 101 pemeriksaan SQL | LULUS |

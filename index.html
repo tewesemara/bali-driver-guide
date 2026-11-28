@@ -469,6 +469,10 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 @media(max-width:350px) { .stats-grid { grid-template-columns:1fr; } }
 @media(prefers-reduced-motion:reduce) { button { transition:none; } }
 
+.driver-status { display:inline-block; padding:.15rem .5rem; border-radius:1rem; font-weight:700; }
+.driver-status[data-status="Menunggu"] { background:#fff2c4; color:#694400; }
+.driver-status[data-status="Aktif"] { background:#d8f3e1; color:#14562b; }
+.driver-status[data-status="Tidak Aktif"] { background:#fbe1df; color:#812323; }
 .driver-consent { display:flex; align-items:center; gap:.6rem; }
 .driver-consent input { width:auto; }
 .mitra-menu { flex-wrap: wrap; }
@@ -654,6 +658,21 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
         </div>
 
         <div class="stat-card">
+          <div class="stat-label">DRIVER AKTIF</div>
+          <div id="totalDriverActive" class="stat-value">0</div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-label">DRIVER TIDAK AKTIF</div>
+          <div id="totalDriverInactive" class="stat-value">0</div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-label">DRIVER MENUNGGU</div>
+          <div id="totalDriverPending" class="stat-value">0</div>
+        </div>
+
+        <div class="stat-card">
           <div class="stat-label">TOTAL MITRA</div>
           <div id="totalPartners" class="stat-value">0</div>
         </div>
@@ -790,6 +809,13 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
           placeholder="Cari nama, WhatsApp, kabupaten, kendaraan, plat..."
         >
 
+        <label for="driverStatusFilter">Status Driver</label>
+        <select id="driverStatusFilter">
+          <option value="">Semua Status</option>
+          <option>Aktif</option>
+          <option>Tidak Aktif</option>
+          <option>Menunggu</option>
+        </select>
         <div id="listMessage" class="small" style="margin:12px 0"></div>
 
         <div class="table-wrap">
@@ -922,13 +948,28 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
     </p>
 
     <p><strong>Status Driver</strong>
-      <span id="detailStatus"></span>
+      <span id="detailStatus" class="driver-status"></span>
     </p>
 
   </div>
 
   <p><strong>Status akun</strong> <span id="detailAccount"></span></p>
+  <p><strong>Tanggal pendaftaran</strong> <span id="detailRegistered"></span></p>
   <div id="driverProvenance" role="status"></div>
+  <div id="driverStatusHistory"></div>
+  <p id="driverStatusMessage" role="status"></p>
+  <div class="actions">
+    <button type="button" id="driverStatusAction" class="primary hidden"></button>
+  </div>
+  <form id="driverStatusConfirmation" class="hidden">
+    <p id="driverStatusQuestion"></p>
+    <label id="driverStatusReasonLabel" for="driverStatusReason">Alasan Penonaktifan</label>
+    <textarea id="driverStatusReason" maxlength="500"></textarea>
+    <div class="actions">
+      <button type="submit" id="driverStatusConfirm" class="primary"></button>
+      <button type="button" id="driverStatusCancel" class="secondary">Batal</button>
+    </div>
+  </form>
   <button type="button" class="primary"
     onclick="closeDriverDetail()">
     TUTUP
@@ -1551,7 +1592,7 @@ async function loadDrivers() {
       .order("created_at", { ascending: false }).order("id"));
     if (window.currentRole !== role) return;
     drivers = data;
-    elBDG("total").textContent = drivers.length;
+    refreshDriverCounts();
     renderDrivers();
   } catch (error) {
     if (window.currentRole === role) message("listMessage", "Gagal memuat data. " + error.message, "error");
@@ -1587,7 +1628,9 @@ function renderDrivers() {
   const keyword = normalizeDriverSearch(document.getElementById("search").value);
   const searchPhone = driverSearchPhone(keyword);
 
+  const status = elBDG("driverStatusFilter").value;
   const filtered = drivers.filter(function(d) {
+    if (status && d.status !== status) return false;
     return (searchPhone && driverSearchPhone(d.phone).includes(searchPhone)) || [
       d.name,
       d.phone,
@@ -1621,7 +1664,7 @@ function renderDrivers() {
         <td>${escapeHTML(d.kabupaten)}</td>
         <td>${escapeHTML(d.vehicle_type)}</td>
         <td>${escapeHTML(d.plate_no)}</td>
-        <td>${escapeHTML(d.status)}</td>
+        <td><span class="driver-status" data-status="${escapeHTML(d.status)}">${escapeHTML(d.status)}</span></td>
         <td>
   <button class="primary" onclick="showDriverDetail('${d.id}')">
     Detail
@@ -1734,6 +1777,7 @@ function showDriverDetail(id) {
     detailPlate: d.plate_no,
     detailLicense: d.license_no,
     detailAccount: d.user_id ? "Terhubung" : "Belum Terhubung",
+    detailRegistered: driverDate(d.created_at),
     detailStatus: d.status
   };
 
@@ -1742,6 +1786,7 @@ function showDriverDetail(id) {
       entry[1] || "-";
   });
 
+  openDriverStatus(d);
   document.getElementById("driverDetailModal").showModal();
   loadDriverProvenance(d.id);
 }
@@ -2242,9 +2287,13 @@ elBDG("mitraSearchForm").onsubmit=async e=>{
  if(error)throw error;
  for (const driver of data || []) {
    const row = elBDG("mitraSearchRows").insertRow();
-   for (const value of [driver.name,driver.phone,driver.kabupaten,driver.vehicle_type,driver.plate_no,driver.status]) {
+   for (const value of [driver.name,driver.phone,driver.kabupaten,driver.vehicle_type,driver.plate_no]) {
      row.insertCell().textContent = value || "—";
    }
+   const status = operationNode("span", driver.status);
+   status.className = "driver-status";
+   status.dataset.status = driver.status;
+   row.insertCell().append(status);
    row.insertCell().append(
      operationButton("Catat Kunjungan", () => selectVisitDriver(driver)),
      operationButton("Ajukan Koreksi Data", () => suggestDriverCorrection(driver))
@@ -2407,6 +2456,7 @@ async function loadCommissionPanel(id){
  }catch(e){if(epoch===commissionEpoch)msg.textContent="Gagal memuat: "+e.message;}
 }
 for(const id of commissionPanels)elBDG(id+"Reload").onclick=()=>loadCommissionPanel(id);
+bindDriverStatusControls();
 const staffClaims = createClaimPanel("staffClaims", true);
 const driverClaims = createClaimPanel("driverClaims", false);
 const driverHistory = createDriverHistory("driverHistory");
