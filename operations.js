@@ -147,8 +147,8 @@ function createClaimPanel(id, staff) {
   });
 }
 
-function createVisitPanel(id, partner) {
-  return operationPanel(id, "Riwayat kunjungan", async () => {
+function createVisitPanel(id, partner, today = false) {
+  return operationPanel(id, today ? "Kunjungan hari ini" : "Riwayat kunjungan", async () => {
     const partnerId = partner ? mitraId : null;
     if (partner && !partnerId) return operationNode("p", "Riwayat tersedia setelah Mitra terdaftar.");
     const visits = await operationPages(() => {
@@ -156,6 +156,7 @@ function createVisitPanel(id, partner) {
         .select("id,visit_date,driver_id,guest_count,guest_origin,accommodation,notes,partners(name)" + (partner ? "" : ",drivers(name)"))
         .order("visit_date", { ascending: false }).order("id");
       if (partner) query = query.eq("partner_id", partnerId);
+      if (today) query = query.eq("visit_date", baliDate());
       return query;
     });
     if (!visits.length) return operationNode("p", "Belum ada kunjungan.");
@@ -236,4 +237,48 @@ function createReportPanel(id, partner) {
   period.onchange = year.onchange = panel.reload;
   panel.controls.prepend(periodLabel, yearLabel);
   return panel;
+}
+
+function baliDate() {
+  const parts = new Intl.DateTimeFormat("en", {
+    timeZone: "Asia/Makassar", year: "numeric", month: "2-digit", day: "2-digit"
+  }).formatToParts(new Date());
+  return ["year", "month", "day"].map(type => parts.find(part => part.type === type).value).join("-");
+}
+
+function createMitraSummary(id) {
+  return operationPanel(id, "Ringkasan operasional", async () => {
+    const partnerId = mitraId;
+    const [visits, result] = await Promise.all([
+      operationPages(() => db.from("visits").select("id,guest_count")
+        .eq("partner_id", partnerId).eq("visit_date", baliDate()).order("id")),
+      db.rpc("list_commission_management")
+    ]);
+    if (result.error) throw result.error;
+    const commissions = result.data;
+    const recorded = new Set(commissions.map(item => item.visit_id));
+    const cards = operationNode("div");
+    cards.className = "stats-grid";
+    const total = statuses => commissions.filter(item => statuses.includes(item.status))
+      .reduce((sum, item) => sum + Number(item.amount), 0);
+    for (const [label, value] of [
+      ["Kunjungan hari ini", visits.length],
+      ["Tamu hari ini", visits.reduce((sum, row) => sum + Number(row.guest_count), 0)],
+      ["Kunjungan hari ini dengan komisi belum ditentukan", visits.filter(row => !recorded.has(row.id)).length],
+      ["Komisi belum dibayar", formatRupiah(total(["pending", "approved"]))],
+      ["Komisi sudah dibayar", formatRupiah(total(["paid"]))],
+      ["Pengajuan koreksi menunggu keputusan", commissions.filter(item =>
+        item.corrections?.some(correction => correction.status === "pending")).length]
+    ]) {
+      const card = operationNode("div");
+      const title = operationNode("div", label);
+      const amount = operationNode("div", value);
+      card.className = "stat-card";
+      title.className = "stat-label";
+      amount.className = "stat-value";
+      card.append(title, amount);
+      cards.append(card);
+    }
+    return cards;
+  });
 }

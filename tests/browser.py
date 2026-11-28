@@ -23,6 +23,7 @@ with sync_playwright() as playwright:
             page.on('pageerror', lambda error: errors.append(str(error)))
             page.on('dialog', lambda dialog: dialog.accept('admin@example.test') if dialog.type == 'prompt' else dialog.accept())
             calls = []
+            partner_profile = {"registered": role != "partner_admin", "status": "pending"}
             for url in assets:
                 page.route(url, lambda route: route.fulfill(
                     body=assets[route.request.url], headers={'access-control-allow-origin':'*'}, content_type='application/javascript'))
@@ -54,11 +55,14 @@ with sync_playwright() as playwright:
                 elif path == 'drivers':
                     result = []
                 elif path == 'partner_users':
-                    result = [{'partner_id':partner}]
+                    result = [{'partner_id':partner}] if partner_profile['registered'] else []
                 elif path == 'partners':
-                    result = {'id':partner,'name':'Mitra Fixture','status':'approved','kabupaten':'Kota Denpasar'}
+                    result = {'id':partner,'name':'Mitra Fixture','status':partner_profile['status'] if role == 'partner_admin' else 'approved','kabupaten':'Kota Denpasar'}
                     if role in ['owner','admin_owner']:
                         result = [result]
+                elif path == 'register_partner':
+                    partner_profile['registered'] = True
+                    result = partner
                 elif path == 'staff_link_partner_admin':
                     result = None
                 elif path == 'search_drivers':
@@ -142,14 +146,32 @@ with sync_playwright() as playwright:
                 assert any(name == 'import_drivers' and payload['p_rows'][0]['phone'] == '628123456789' for name,payload in calls)
                 page.locator('[data-page="page-reports"]').click()
             elif role == 'partner_admin':
+                expect(page.locator('#mitraCreateProfile')).to_be_visible()
+                expect(page.locator('#mitraForm')).to_be_hidden()
+                page.locator('#mitraCreateProfile').click()
+                page.locator('#mitra_name').fill('Mitra Fixture')
+                page.locator('#mitra_kabupaten').select_option('Denpasar')
+                page.locator('#mitraSave').click()
+                expect(page.locator('#mitraStatus')).to_contain_text('Menunggu persetujuan')
+                expect(page.locator('#mitraCreateProfile')).to_be_hidden()
+                expect(page.locator('#mitraForm')).to_be_hidden()
+                expect(page.locator('[data-mitra-page="mitraSearchPanel"]')).to_be_hidden()
+                partner_profile['status'] = 'approved'
+                page.locator('#mitraReload').click()
+                expect(page.locator('#mitraSummary')).to_contain_text('Kunjungan hari ini')
+                page.locator('[data-mitra-page="mitraVisits"]').click()
                 expect(page.locator('#mitraVisits')).to_contain_text('Driver Fixture')
+                page.locator('[data-mitra-page="mitraProfilePanel"]').click()
+                page.locator('#mitraEditProfile').click()
                 expect(page.locator('#mitra_kabupaten')).to_have_value('Kota Denpasar')
                 page.locator('#mitra_kabupaten').select_option('Denpasar')
                 page.locator('#mitraSave').click()
-                expect(page.locator('#mitraSave')).to_be_enabled()
+                expect(page.locator('#mitraForm')).to_be_hidden()
                 assert any(name == 'update_partner_profile' and payload['p_kabupaten'] == 'Denpasar'
                            for name, payload in calls)
+                page.locator('[data-mitra-page="mitraCommissionPanel"]').click()
                 expect(page.locator('#mitraCommissionList')).to_contain_text('Driver belum memiliki akun terhubung')
+                page.locator('[data-mitra-page="mitraSearchPanel"]').click()
                 page.locator('#mitraKeyword').fill('Driver Fixture')
                 page.get_by_role('button', name='Cari Driver').click()
                 page.locator('#mitraSearchRows').get_by_role('button').click()
@@ -161,6 +183,7 @@ with sync_playwright() as playwright:
                 expect(page.locator('#visitMessage')).to_contain_text('berhasil disimpan')
                 assert any(name == 'record_visit_and_commission' and payload['p_partner_id'] == partner
                            for name, payload in calls)
+                page.locator('[data-mitra-page="mitraReport"]').click()
                 report = '#mitraReport'
                 assert any(name == 'activity_report' and payload['p_partner_id'] == partner for name,payload in calls)
             else:
