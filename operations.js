@@ -271,6 +271,40 @@ function createReportPanel(id, partner) {
     });
     if (error) throw error;
     if (!data.series.length && !data.payments.length) return operationNode("p", "Belum ada aktivitas pada periode tersebut.");
+    if (partner) {
+      if (!Array.isArray(data.driver_series)) throw Error("Backend laporan Driver belum diperbarui.");
+      const columns = ["Periode", "Nama Driver", "No. WA", "Kunjungan", "Tamu", "Tidak Ada Komisi", "Komisi (Rp)"];
+      const detailColumns = ["Periode", "Nama Driver", "No. WA", "Belum dibayar (Rp)", "Sudah dibayar (Rp)", "Koreksi disetujui (Rp)"];
+      const rows = data.driver_series.map(r => [r.period,r.driver,r.driver_phone,Number(r.visits),Number(r.guests),Number(r.no_commission),Number(r.commission)]);
+      const details = data.driver_series.map(r => [r.period,r.driver,r.driver_phone,Number(r.unpaid),Number(r.paid),Number(r.corrections)]);
+      const paymentColumns = ["Tanggal bayar (WITA)", "Mitra", "Driver", "Pembayaran asli (Rp)", "Koreksi disetujui (Rp)"];
+      const payments = data.payments.map(r => [r.date,r.partner,r.driver,Number(r.amount),Number(r.correction)]);
+      const section = operationNode("div");
+      const controls = operationNode("div");
+      controls.className = "actions";
+      const detail = operationNode("div");
+      detail.classList.add("hidden");
+      const toggle = operationButton("Detail Komisi", () => {
+        const hidden = detail.classList.toggle("hidden");
+        toggle.setAttribute("aria-expanded", String(!hidden));
+      });
+      toggle.setAttribute("aria-expanded","false");
+      const exportButton = operationButton("Ekspor Excel", () => {
+        if (!current()) return;
+        if (typeof XLSX === "undefined") { status.textContent = "Pustaka Excel gagal dimuat."; return; }
+        const workbook = XLSX.utils.book_new();
+        for (const [name,headers,values] of [["Aktivitas Driver",columns,rows],["Detail Komisi",detailColumns,details],["Pembayaran",paymentColumns,payments]]) {
+          XLSX.utils.book_append_sheet(workbook,XLSX.utils.aoa_to_sheet([headers,...values]),name);
+        }
+        XLSX.writeFile(workbook,"laporan-driver-"+from+".xlsx");
+      });
+      controls.append(exportButton,toggle);
+      section.append(controls,operationTable(columns,rows.map(r => [...r.slice(0,6),formatRupiah(r[6])])));
+      detail.append(operationTable(detailColumns,details.map(r => [...r.slice(0,3),...r.slice(3).map(formatRupiah)])),
+        operationNode("h4","Riwayat pembayaran"),payments.length ? operationTable(paymentColumns,payments.map(r=>[...r.slice(0,3),...r.slice(3).map(formatRupiah)])) : operationNode("p","Belum ada pembayaran pada rentang ini."));
+      section.append(detail);
+      return section;
+    }
     const columns = ["Periode", "Kunjungan", "Tamu", "Perlu Input Komisi", "Tidak ada komisi",
       "Komisi ditentukan (Rp)", "Belum dibayar (Rp)", "Sudah dibayar (Rp)", "Koreksi disetujui (Rp)"];
     const rows = data.series.map(row => [row.period, Number(row.visits), Number(row.guests),
