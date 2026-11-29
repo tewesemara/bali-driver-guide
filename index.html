@@ -1086,7 +1086,7 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
   </div>
   <div id="mitraSummary"></div>
 </div><div class="card" id="mitraProfilePanel"><h2>Pengaturan Profil</h2><button id="mitraEditProfile" class="primary hidden" type="button">Edit Profil Objek Wisata</button><form id="mitraForm" class="hidden"><div class="grid"><div><label for="mitra_name">Nama objek wisata</label><input id="mitra_name" required ></div><div><label for="mitra_kabupaten">Kabupaten/Kota</label><select id="mitra_kabupaten"></select></div><div><label for="mitra_address">Alamat</label><input id="mitra_address"  ></div><div><label for="mitra_contact_name">Nama penanggung jawab</label><input id="mitra_contact_name"  ></div><div><label for="mitra_phone">WhatsApp</label><input id="mitra_phone"  ></div><div><label for="mitra_email">Email</label><input id="mitra_email"  type="email"></div></div><div class="actions"><button id="mitraSave" class="primary" type="submit" disabled>Simpan</button><button id="mitraCancelProfile" class="secondary" type="button">Batal</button></div></form></div><div class="card" id="mitraSearchPanel"><h3>Pencarian Driver</h3><p id="mitraServices">Pencarian driver tersedia setelah mitra disetujui.</p><form id="mitraSearchForm" class="hidden"><label for="mitraKeyword">Nama atau nomor WhatsApp driver</label><input id="mitraKeyword" required minlength="3" maxlength="100" placeholder="Minimal 3 karakter"><div class="actions"><button id="mitraSearchButton" class="primary" type="submit">Cari Driver</button></div></form><p id="mitraSearchMessage" role="status"></p><button id="mitraAddDriver" type="button" class="primary hidden">+ Tambah Driver Baru</button><div id="mitraDriverIntake"></div><div class="table-wrap"><table id="mitraSearchTable" class="hidden"><thead><tr><th>No.</th><th>Nama</th><th>WhatsApp</th><th>Kabupaten</th><th>Kendaraan</th><th>Plat</th><th>Registrasi / Aksi</th></tr></thead><tbody id="mitraSearchRows"></tbody></table></div><form id="mitraVisitForm" class="hidden"><h3>Registrasi Kedatangan Driver</h3><p>Driver: <strong id="visitDriverName"></strong></p><p>Kedatangan <time id="visitArrival"></time></p><div class="grid"><div><label for="visitGuestCount">Jumlah tamu</label><input id="visitGuestCount" type="number" min="1" max="2147483647" step="1" required></div><div><label for="visitOrigin">Asal tamu</label><input id="visitOrigin" required maxlength="200"></div><div><label for="visitAccommodation">Tempat menginap</label><input id="visitAccommodation" required maxlength="200"></div><div><label for="visitAmount">Komisi (Rp, opsional)</label><input id="visitAmount" type="number" min="0" max="999999999999" step="1"></div><div><label for="visitNotes">Catatan</label><input id="visitNotes" maxlength="500"></div></div><div class="actions"><button id="visitSave" type="submit" class="primary">Simpan Registrasi</button><button id="visitCancel" type="button" class="secondary">Batal</button></div></form><p id="visitMessage" role="status"></p></div><div class="card" id="mitraCommissionPanel"><h3>Pengelolaan Komisi</h3><div id="mitraUndetermined"></div><button type="button" id="mitraCommissionReload" class="secondary">Muat ulang</button><p id="mitraCommissionMsg" role="status"></p><div id="mitraCommissionList"></div></div><div class="card" id="mitraToday"></div><div class="card" id="mitraVisits"></div><div class="card" id="mitraReport"></div></div>
-<script src="operations.js?v=9"></script>
+<script src="operations.js?v=10"></script>
 <script>
 "use strict";
 
@@ -1627,6 +1627,7 @@ async function logout() {
   elBDG("adminOwnerCounts").replaceChildren();
   elBDG("partnerRows").replaceChildren();
   elBDG("adminRows").replaceChildren();
+  document.getElementById("ownerPreviewDialog")?.close();
   closeStaffEditors(true);
   elBDG("partnerForm").reset();
   elBDG("adminCandidate").value="";
@@ -1743,6 +1744,7 @@ function renderDrivers() {
     Edit
   </button>
           ${window.currentRole === "owner" ? `
+  <button class="secondary" onclick="openOwnerPreview('driver','${d.id}')">Lihat Dashboard Driver</button>
   <button class="danger" onclick="deleteDriver('${d.id}')">
     Hapus
   </button>
@@ -2253,6 +2255,7 @@ function renderPartners() {
     if (p.status !== "rejected") add("Tautkan Admin", () => linkPartnerAdmin(p));
     if (p.status === "pending") add("Setujui", () => partnerAction("approve_partner",{p_partner_id:p.id}));
     if (window.currentRole === "owner") {
+      add("Lihat Dashboard Mitra", () => openOwnerPreview("partner",p.id));
       if (p.status === "suspended") add("Aktifkan kembali", () => partnerAction("owner_reactivate_partner",{p_partner_id:p.id}));
       if (p.status === "approved") add("Nonaktifkan", () => partnerAction("owner_change_partner_status",{p_partner_id:p.id,p_new_status:"suspended"}));
       if (p.status === "pending") add("Tolak", () => partnerAction("owner_change_partner_status",{p_partner_id:p.id,p_new_status:"rejected"}));
@@ -2831,6 +2834,61 @@ const mitraSummary = createMitraSummary("mitraSummary");
 const ownerReport = createReportPanel("ownerReport", false);
 const mitraReport = createReportPanel("mitraReport", true);
 const operationalPanels = [staffClaims, driverClaims, driverHistory, ownerVisits, mitraVisits, mitraToday, mitraUndetermined, mitraSummary, ownerReport, mitraReport];
+
+async function openOwnerPreview(kind,id) {
+  if(window.currentRole!=="owner" || !["partner","driver"].includes(kind)) return;
+  const partner=kind==="partner", entity=(partner?partnerData:drivers).find(x=>x.id===id);
+  if(!entity)return;
+  document.getElementById("ownerPreviewDialog")?.close();
+  const dialog=operationNode("dialog");dialog.id="ownerPreviewDialog";dialog.className="driver-detail-modal";
+  dialog.style.width="min(1100px, 95vw)";dialog.style.maxWidth="95vw";
+  const body=operationNode("div"),nav=operationNode("div");nav.className="actions";
+  const close=operationButton("Kembali ke Dashboard Owner",()=>dialog.close());
+  dialog.append(operationNode("h2",partner?"Dashboard Admin Mitra":"Dashboard Driver"),operationNode("p","PRATINJAU OWNER · Hanya baca · "+entity.name),close,nav,body);
+  dialog.addEventListener("close",()=>{body.replaceChildren();dialog.remove();},{once:true});
+  document.body.append(dialog);dialog.showModal();
+  let generation=0;
+  const active=()=>dialog.open&&window.currentRole==="owner";
+  const scope=partner?"partner_id":"driver_id";
+  const money=n=>formatRupiah(Number(n||0));
+  const table=(headers,rows)=>rows.length?operationTable(headers,rows):operationNode("p","Belum ada data.");
+  async function show(page) {
+    const request=++generation;body.replaceChildren(operationNode("p","Memuat…"));
+    try {
+      if(!active())return;
+      const out=operationNode("div");out.append(operationNode("h3",page));
+      if(page==="Pengaturan Profil"||page==="Profil Driver"){
+        out.append(table(["Data","Keterangan"],Object.entries({Nama:entity.name,WhatsApp:entity.phone,Email:entity.email,Kabupaten:entity.kabupaten,Alamat:entity.address,Status:entity.status}).filter(x=>x[1]!=null)));
+      }else if(page==="Pencarian Driver"){
+        const input=operationNode("input");input.placeholder="Nama atau nomor WhatsApp (minimal 3 karakter)";
+        const results=operationNode("div");const search=()=>{if(!active())return;const key=input.value.trim();results.replaceChildren();if(key.length<3)return;const phone=driverSearchPhone(key);const found=drivers.filter(d=>["Aktif","Tidak Aktif"].includes(d.status)&&(normalizeDriverSearch(d.name).includes(normalizeDriverSearch(key))||(phone.length>=3&&driverSearchPhone(d.phone).includes(phone)))).slice(0,20);results.append(table(["Nama","WhatsApp","Kabupaten","Kendaraan","Plat","Status"],found.map(d=>[d.name,d.phone,d.kabupaten,d.vehicle_type,d.plate_no,d.status])));};input.oninput=search;out.append(input,results);
+      }else{
+        const visits=await operationPages(()=>db.from("visits").select("id,visit_date,created_at,driver_id,partner_id,guest_count,guest_origin,accommodation,no_commission_at,drivers(name,phone),partners(name)").eq(scope,id).order("visit_date",{ascending:false}).order("id"));
+        const commissions=await operationPages(()=>db.from("commission_records").select("id,visit_id,amount,status,paid_at").eq(scope,id).order("id"));
+        const byVisit=new Map(commissions.map(c=>[c.visit_id,c]));
+        const visitRows=rows=>table(["Tanggal","Jam (WITA)",partner?"Driver":"Objek wisata",...(partner?["No. WA"]:[]),"Tamu","Asal","Menginap","Komisi"],rows.map(v=>{const c=byVisit.get(v.id);return [v.visit_date,new Intl.DateTimeFormat("id-ID",{timeZone:"Asia/Makassar",timeStyle:"short"}).format(new Date(v.created_at)),partner?v.drivers?.name:v.partners?.name,...(partner?[v.drivers?.phone]:[]),v.guest_count,v.guest_origin,v.accommodation,c?money(c.amount)+" · "+(commissionLabels[c.status]||c.status):v.no_commission_at?"Tidak Ada Komisi":"Perlu Input Komisi"];}));
+        if(page==="Dashboard"){
+          const today=visits.filter(v=>v.visit_date===baliDate());out.append(operationNode("h3",entity.name),operationNode("p","Status: "+entity.status),table(["Ringkasan","Nilai"],[["Kunjungan hari ini",today.length],["Tamu hari ini",today.reduce((s,v)=>s+Number(v.guest_count),0)],["Komisi belum dibayar",money(commissions.filter(c=>["pending","approved"].includes(c.status)).reduce((s,c)=>s+Number(c.amount),0))],["Komisi sudah dibayar",money(commissions.filter(c=>c.status==="paid").reduce((s,c)=>s+Number(c.amount),0))]]));
+        }else if(page==="Kunjungan Hari Ini"||page==="Riwayat Kunjungan"){
+          out.append(visitRows(page==="Kunjungan Hari Ini"?visits.filter(v=>v.visit_date===baliDate()):visits));
+        }else if(page==="Laporan"){
+          const year=baliDate().slice(0,4);const {data,error}=await db.rpc("operational_report",{p_start:year+"-01-01",p_end:year+"-12-31",p_period:"month",p_partner_id:id});if(error)throw error;
+          out.append(operationNode("p","Ringkasan bulanan tahun "+year+" (laporan Owner untuk Mitra terpilih)"),table(["Periode","Kunjungan","Tamu","Komisi","Belum dibayar","Sudah dibayar"],data.series.map(r=>[r.period,r.visits,r.guests,money(r.commission),money(r.unpaid),money(r.paid)])));
+        }else{
+          const {data,error}=await db.rpc("list_commission_management");if(error)throw error;
+          const ids=new Set(commissions.map(c=>c.id));const rows=data.filter(c=>ids.has(c.id));
+          if(partner)out.append(operationNode("h4","Input Komisi Kunjungan"),visitRows(visits.filter(v=>!byVisit.has(v.id)&&!v.no_commission_at)));
+          for(const c of rows){const card=operationNode("div");card.className="card";const v=visits.find(v=>v.id===c.visit_id);card.append(operationNode("p",[c.partner,c.driver,partner?v?.drivers?.phone:null,c.visit_date,money(c.amount),commissionLabels[c.status]||c.status].filter(Boolean).join(" · ")));for(const r of c.corrections||[])card.append(operationNode("p","Koreksi "+money(r.old_amount)+" → "+money(r.new_amount)+" · "+r.status+" · "+r.reason));out.append(card);}if(!rows.length)out.append(operationNode("p","Belum ada komisi."));
+        }
+      }
+      if(active()&&request===generation)body.replaceChildren(out);
+    }catch(e){if(active()&&request===generation)body.replaceChildren(operationNode("p","Gagal memuat: "+e.message));}
+  }
+  const pages=partner?["Dashboard","Pencarian Driver","Kunjungan Hari Ini","Pengelolaan Komisi","Riwayat Kunjungan","Laporan","Pengaturan Profil"]:["Profil Driver","Riwayat Kunjungan","Komisi dan Permintaan Koreksi"];
+  for(const page of pages)nav.append(operationButton(page,()=>show(page)));
+  show(pages[0]);
+}
+
 startApp();
 
 </script>
