@@ -78,10 +78,13 @@ with sync_playwright() as playwright:
                 elif path == 'admin-owner-invite':
                     assert role == 'owner'
                     body = request.post_data_json
-                    if body['action'] == 'invite':
+                    if body['action'] == 'create':
+                        assert body['password'] == body['confirmation'] == 'Temporary-123!'
+                        assert body['address'] == 'Gianyar'
+                        assert body['whatsapp'] == '6281234500022'
                         admin_list.append({'id':uid,'full_name':body['name'],'email':body['email'],
                            'whatsapp':body['whatsapp'],'status':'Menunggu Aktivasi',
-                           'source':'Pendaftaran Langsung oleh Owner','appointed_at':'2026-11-28T05:00:00Z'})
+                           'source':'Password Sementara oleh Owner','appointed_at':'2026-11-28T05:00:00Z'})
                     result = {'message':'Undangan dikirim'}
                 elif path == 'admin-owner-manage':
                     assert role == 'owner'
@@ -213,7 +216,7 @@ with sync_playwright() as playwright:
                               'payments':[{'date':'2026-11-28','partner':'Mitra Fixture','driver':'Driver Fixture',
                                            'amount':100000,'correction':20000}]}
                 elif path == 'import_drivers':
-                    result = [{'inserted':2,'updated':0,'skipped':0}]
+                    result = [{'inserted':len(request.post_data_json['p_rows']),'updated':0,'skipped':0}]
                 elif path == 'logout':
                     return route.fulfill(status=204, headers=headers)
                 else:
@@ -329,15 +332,22 @@ with sync_playwright() as playwright:
                     page.locator('#assignAdminButton').click()
                     page.get_by_role('button',name='Daftarkan Admin Owner Baru').click()
                     page.locator('#newAdminName').fill('Admin Fixture')
-                    page.locator('#newAdminPhone').fill('081234500022')
+                    page.locator('#newAdminPhone').fill('+62 812-3450-0022')
+                    page.locator('#newAdminAddress').fill('Gianyar')
+                    page.locator('#newAdminPassword').fill('Temporary-123!')
+                    page.locator('#toggleNewAdminPassword').click()
+                    expect(page.locator('#newAdminPassword')).to_have_attribute('type','text')
+                    page.locator('#toggleNewAdminPassword').click()
+                    page.locator('#newAdminConfirmation').fill('Wrong-password')
+                    page.locator('#assignAdminButton').click()
+                    expect(page.locator('#adminEditorMessage')).to_contain_text('konfirmasi password')
+                    page.locator('#newAdminConfirmation').fill('Temporary-123!')
                     page.locator('#assignAdminButton').click()
                     expect(page.locator('#adminEditor')).to_be_hidden()
                     expect(page.locator('#adminRows')).to_contain_text('Menunggu Aktivasi')
                     page.locator('#adminSearch').fill('candidate')
                     page.locator("#adminRows .bdg-action-toggle").click()
-                    page.locator('#adminRows').get_by_role('button',name='Kirim Ulang Undangan').click()
-                    expect(page.locator('#adminListMessage')).to_contain_text('berhasil dikirim ulang')
-                    page.locator("#adminRows .bdg-action-toggle").click()
+                    expect(page.locator('#adminRows').get_by_role('button',name='Kirim Ulang Undangan')).to_have_count(0)
                     page.locator('#adminRows').get_by_role('button',name='Detail').click()
                     expect(page.locator('#staffDataDetailFields')).to_contain_text('Admin Owner')
                     page.locator('#closeStaffDataDetail').click()
@@ -479,6 +489,20 @@ with sync_playwright() as playwright:
                 page.get_by_role('button', name='MULAI IMPORT KE DATABASE').click()
                 expect(page.locator('#excelPreview')).to_contain_text('Baru: 2')
                 assert any(name == 'import_drivers' and payload['p_rows'][0]['phone'] == '628123456789' for name,payload in calls)
+                if role == 'owner' and viewport['width'] == 1440:
+                    large_file = page.evaluate("""() => {
+                      const wb = XLSX.utils.book_new();
+                      const rows = [['Nama Driver','WhatsApp'],['Invalid','abc']];
+                      for (let i = 0; i < 2500; i++) rows.push(['Synthetic '+i, '08123'+String(i).padStart(7,'0')]);
+                      XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),'Drivers');
+                      return Array.from(new Uint8Array(XLSX.write(wb,{bookType:'xlsx',type:'array'})));
+                    }""")
+                    page.locator('#excelFile').set_input_files({'name':'large-fixture.xlsx',
+                        'mimeType':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','buffer':bytes(large_file)})
+                    expect(page.locator('#excelPreview')).to_contain_text('2500 data siap diimpor; 1 baris tidak valid')
+                    page.get_by_role('button', name='MULAI IMPORT KE DATABASE').click()
+                    expect(page.locator('#excelPreview')).to_contain_text('Progres 2500/2500')
+                    expect(page.locator('#excelPreview')).to_contain_text('Import selesai')
                 page.locator('[data-page="page-reports"]').click()
             elif role == 'partner_admin':
                 expect(page.locator('#mitraCreateProfile')).to_be_visible()

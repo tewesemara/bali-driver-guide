@@ -15,7 +15,7 @@ if ("serviceWorker" in navigator) window.addEventListener("load",()=>navigator.s
 </script>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.min.js" integrity="sha384-7i/4BYWz4Mn+lJfg2HWfEPfZQ7tmFKF3CTSKlXBpxWjNlLjcg+T6smpHG4gLmU1u" crossorigin="anonymous"></script>
-<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" integrity="sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT" crossorigin="anonymous"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" integrity="sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT" crossorigin="anonymous" id="sheetJsLibrary"></script>
 
 <style>
 * { box-sizing: border-box; }
@@ -1068,7 +1068,10 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
    <legend>Daftarkan Admin Owner Baru</legend>
    <label for="newAdminName">Nama lengkap</label><input id="newAdminName" maxlength="150" required>
    <label for="newAdminPhone">Nomor WhatsApp</label><input id="newAdminPhone" type="tel" required>
-   <label for="newAdminAddress">Alamat (opsional)</label><textarea id="newAdminAddress" maxlength="300"></textarea>
+   <label for="newAdminAddress">Alamat</label><textarea id="newAdminAddress" maxlength="300" required></textarea>
+   <label for="newAdminPassword">Password sementara</label><input id="newAdminPassword" type="password" autocomplete="new-password" minlength="8" required>
+   <label for="newAdminConfirmation">Konfirmasi password</label><input id="newAdminConfirmation" type="password" autocomplete="new-password" minlength="8" required>
+   <button id="toggleNewAdminPassword" class="secondary" type="button" aria-pressed="false">Tampilkan password</button>
   </fieldset>
   <div class="actions"><button id="assignAdminButton" class="primary" type="submit">Periksa Email</button><button class="secondary" type="button" data-close-dialog>Batal</button></div>
  </form>
@@ -1315,6 +1318,8 @@ async function login() {
       throw new Error("Data profil akun tidak ditemukan.");
     }
 
+    if (showAdminPasswordSetup(data.user, profile)) return;
+
     if (
   profile.role === "owner" ||
   profile.role === "admin_owner"
@@ -1473,7 +1478,7 @@ async function forgotPassword() {
 
   try {
     const { error } = await db.auth.resetPasswordForEmail(email, {
-      redirectTo: "https://tewesemara.github.io/bali-driver-guide/"
+      redirectTo: new URL("./", location.href).href
     });
 
     if (error) throw error;
@@ -1490,6 +1495,13 @@ async function forgotPassword() {
 }
 
 /* TAMPILKAN FORM PASSWORD BARU */
+
+function showAdminPasswordSetup(user, profile) {
+  if (profile.role !== "user" || user.app_metadata?.bdg_setup !== "admin_owner_password") return false;
+  showRecoveryForm();
+  message("loginMessage", "Ganti password sementara sebelum membuka Dashboard Admin Owner.");
+  return true;
+}
 
 function showRecoveryForm() {
   document.getElementById("authTitle").textContent = "Buat Password Baru";
@@ -2029,11 +2041,20 @@ function normalizeWhatsApp(value) {
   else if (phone.startsWith("08")) phone = "62" + phone.slice(1);
   return /^628[1-9][0-9]{7,10}$/.test(phone) ? phone : "";
 }
-function normalizeImportPhone(value) {
-  if (typeof value === "number" && Number.isSafeInteger(value) && String(value).startsWith("8")) {
-    return normalizeWhatsApp("0" + value);
+async function parseExcelFile(file) {
+  const buffer = await file.arrayBuffer();
+  const {src:libraryUrl, integrity} = document.getElementById("sheetJsLibrary");
+  const worker = new Worker("./excel-import-worker.js");
+  try {
+    return await new Promise((resolve, reject) => {
+      worker.onmessage = ({data}) => data.error ? reject(new Error(data.error)) : resolve(data);
+      worker.onerror = () => reject(new Error("Pemrosesan Excel tidak dapat dimulai."));
+      worker.onmessageerror = () => reject(new Error("Hasil Excel tidak dapat dibaca."));
+      worker.postMessage({buffer, libraryUrl, integrity}, [buffer]);
+    });
+  } finally {
+    worker.terminate();
   }
-  return normalizeWhatsApp(value);
 }
 async function handleExcelFile(event){
  const file=event.target.files[0];event.target.value="";
@@ -2042,25 +2063,9 @@ async function handleExcelFile(event){
  preview.textContent="Sedang membaca Excel...";
  excelBusy=true;document.getElementById("importButton").disabled=true;
  try{
- if(typeof XLSX==="undefined")throw Error("Pustaka Excel gagal dimuat. Muat ulang halaman dan periksa internet.");
  if(file.size>20*1024*1024)throw Error("File terlalu besar. Pecah menjadi file maksimal 20 MB.");
- await new Promise(r=>setTimeout(r,30));
- const workbook=XLSX.read(await file.arrayBuffer(),{type:"array"});
- const sheet=workbook.Sheets[workbook.SheetNames[0]];
- const rows=XLSX.utils.sheet_to_json(sheet,{defval:"",raw:false});
- const rawRows=XLSX.utils.sheet_to_json(sheet,{defval:"",raw:true});
- if(!rows.length)throw Error("File tidak berisi data.");
- const cols={"nama driver":"name","whatsapp":"phone","kabupaten/kota":"kabupaten","alamat":"address","jenis kendaraan":"vehicle_type","nomor polisi":"plate_no","nomor sim":"license_no","nomor sim / ktp":"license_no"};
- const result=[];let invalid=0;
- for(const [index,row] of rows.entries()){
- const record={};
- for(const [heading,value] of Object.entries(row)){
-   const key=cols[heading.trim().toLowerCase()];
-   if(key==="phone")record.phone=normalizeWhatsApp(value)||normalizeImportPhone(rawRows[index]?.[heading]);
-   else if(key)record[key]=String(value??"").trim();
- }
-if(!record.name||!record.phone){invalid++;continue;}result.push(record);}
- if(!result.length)throw Error("Tidak ada baris valid. Gunakan judul Nama Driver dan WhatsApp, serta nomor Indonesia yang valid. Format kolom WhatsApp sebagai teks.");
+ const {rows:result,invalid}=await parseExcelFile(file);
+ if(!["owner","admin_owner"].includes(window.currentRole))return;
  window.excelImportData=result;
  preview.replaceChildren();const p=document.createElement("p");p.textContent=result.length+" data siap diimpor; "+invalid+" baris tidak valid dilewati.";preview.append(p);
  const label=document.createElement("label");label.textContent="Jika nomor WhatsApp sudah ada: ";const select=document.createElement("select");select.id="excelDuplicateMode";for(const [v,t] of [["skip","Lewati data duplikat"],["update","Perbarui data duplikat"]]){const opt=document.createElement("option");opt.value=v;opt.textContent=t;select.append(opt);}label.append(select);preview.append(label);
@@ -2185,6 +2190,8 @@ async function startApp() {
         .select("role, full_name, whatsapp")
         .eq("id", user.id)
         .single();
+
+      if (profile && showAdminPasswordSetup(user, profile)) return;
 
       if (adminInvitationPage && profile?.role === "user") {
         showRecoveryForm();
@@ -2722,6 +2729,9 @@ async function invokeInvitation(name,payload) {
       const result = await response.json().catch(() => null);
       if (result?.message) throw Error(result.message);
     }
+    if (name === "admin-owner-invite" && payload.action === "create") {
+      throw Error("Gagal menghubungi layanan pendaftaran Admin Owner. Silakan coba kembali.");
+    }
     throw Error("Gagal menghubungi layanan undangan. Silakan coba kembali.");
   }
   return data;
@@ -2732,6 +2742,9 @@ function sendAdminInvitation(payload) {
 function resetAdminCheck() {
   checkedAdminEmail = "";
   creatingAdmin = false;
+  elBDG("newAdminPassword").value = "";
+  elBDG("newAdminConfirmation").value = "";
+  setNewAdminPasswordVisibility(false);
   elBDG("adminAccountResult").textContent = "";
   elBDG("adminAccountActions").replaceChildren();
   elBDG("newAdminFields").classList.add("hidden");
@@ -2775,6 +2788,15 @@ function showCheckedAdminAccount(account) {
 elBDG("adminSearch").oninput = renderAdminOwners;
 elBDG("adminReload").onclick = loadAdminOwners;
 elBDG("adminCandidate").oninput = resetAdminCheck;
+function setNewAdminPasswordVisibility(visible) {
+  for (const id of ["newAdminPassword", "newAdminConfirmation"]) {
+    elBDG(id).type = visible ? "text" : "password";
+  }
+  const toggle = elBDG("toggleNewAdminPassword");
+  toggle.textContent = visible ? "Sembunyikan password" : "Tampilkan password";
+  toggle.setAttribute("aria-pressed", String(visible));
+}
+elBDG("toggleNewAdminPassword").onclick = () => setNewAdminPasswordVisibility(elBDG("newAdminPassword").type === "password");
 elBDG("addAdminButton").onclick = () => {
   if (window.currentRole !== "owner") return;
   elBDG("adminForm").reset();
@@ -2810,15 +2832,22 @@ elBDG("adminForm").onsubmit = async event => {
     message("adminEditorMessage","Masukkan nomor WhatsApp Indonesia yang valid.","error");
     return;
   }
-  if (!confirm("Kirim undangan Admin Owner ke "+email+"?")) return;
+  const password = elBDG("newAdminPassword").value;
+  const confirmation = elBDG("newAdminConfirmation").value;
+  const name = elBDG("newAdminName").value.trim();
+  const address = elBDG("newAdminAddress").value.trim();
+  if (!name || !address || password.length < 8 || new TextEncoder().encode(password).length > 72 || password !== confirmation) {
+    message("adminEditorMessage", "Isi nama, alamat, dan konfirmasi password sementara yang valid.", "error");
+    return;
+  }
   editor.setSaving(true);
-  message("adminEditorMessage","Mengirim undangan…");
+  message("adminEditorMessage","Membuat akun Admin Owner…");
   try {
-    await sendAdminInvitation({action:"invite",email,whatsapp:phone,
-      name:elBDG("newAdminName").value.trim(),address:elBDG("newAdminAddress").value.trim()});
+    await sendAdminInvitation({action:"create",email,whatsapp:phone,name,address,password,confirmation});
+    resetAdminCheck();
     editor.close(true);
     await loadAdminOwners();
-    if (window.currentRole === "owner") message("adminListMessage","Undangan Admin Owner berhasil dikirim.","success");
+    if (window.currentRole === "owner") message("adminListMessage","Akun Admin Owner dibuat. Sampaikan password sementara melalui jalur yang aman.","success");
   } catch (error) {
     message("adminEditorMessage",error.message,"error");
   } finally {
@@ -3026,7 +3055,7 @@ async function openMitraDriverProfile(driver) {
  const result=await db.rpc("mitra_driver_account_status",{p_partner_id:partner,p_driver_id:driver.driver_id});if(!active())return;
  account.textContent="Status akun: "+(result.error?"Tidak dapat diperiksa":result.data);
  if(!result.error&&result.data==="Belum memiliki akun terhubung"){const create=operationButton("Buat Akun Driver",()=>{if(!active())return;dialog.close();assistedDriverSignup(data,partner);});create.className="primary";content.append(create);}
- const invite=operationButton("Kirim Undangan WhatsApp",()=>window.open("https://wa.me/"+String(data.phone).replace(/[^0-9]/g,"").replace(/^0/,"62")+"?text="+encodeURIComponent("Silakan buka Bali Driver & Guide untuk daftar atau login: https://tewesemara.github.io/bali-driver-guide/"),"_blank","noopener,noreferrer"));content.append(invite);
+ const invite=operationButton("Kirim Undangan WhatsApp",()=>window.open("https://wa.me/"+String(data.phone).replace(/[^0-9]/g,"").replace(/^0/,"62")+"?text="+encodeURIComponent("Silakan buka Bali Driver & Guide untuk daftar atau login: https://driver.kingdombali.com/"),"_blank","noopener,noreferrer"));content.append(invite);
  edit.disabled=false;edit.onclick=()=>{if(!active())return;dialog.close();editDriverProfileDialog(data,driver.driver_id,partner,()=>{elBDG("mitraSearchForm").requestSubmit();});};
  }catch(e){if(dialog.open)content.textContent="Gagal memuat profil: "+e.message;}
 }
@@ -3059,7 +3088,7 @@ function editDriverProfileDialog(data,id,partner,onSaved){
  const l=operationNode("label",label);const input=operationNode(key==="kabupaten"?"select":"input");if(key==="kabupaten"){fillDistrict(input,data[key]);}else{input.value=data[key]||"";input.maxLength=max;}if(key==="name")input.required=true;if(key==="plate_no")input.oninput=()=>input.value=input.value.toUpperCase();fields[key]=input;l.append(input);form.append(l);}
  if(role==="partner_admin"){const label=operationNode("label","Nomor WhatsApp");const phone=operationNode("input");phone.type="tel";phone.required=true;phone.value=data.phone||"";phone.maxLength=25;fields.phone=phone;label.append(phone);form.insertBefore(label,form.children[1]);form.append(operationNode("p","Pastikan nomor baru milik Driver yang sama. Perubahan nomor memerlukan persetujuan Driver melalui akunnya."));}
  const status=operationNode("p");status.setAttribute("role","status");const save=operationNode("button","Simpan");save.type="submit";save.className="primary";const actions=operationNode("div");actions.className="profile-edit-actions";actions.append(operationButton("Batal",()=>dialog.close()),save);form.append(status,actions);dialog.append(operationNode("h3","Edit Profil Driver"),form);document.body.append(dialog);dialog.addEventListener("close",()=>dialog.remove(),{once:true});dialog.showModal();
- form.onsubmit=async e=>{e.preventDefault();if(!active()||save.disabled)return;if(fields.phone&&fields.phone.value.trim()!==data.phone&&!confirm("Pastikan nomor WhatsApp baru milik Driver yang sama. Simpan perubahan?"))return;save.disabled=true;try{const args={p_partner_id:partner,p_driver_id:id};for(const [key,input] of Object.entries(fields))args["p_"+key]=input.value.trim();const {error}=await db.rpc(role==="partner_admin"?"edit_driver_profile_phone":"edit_driver_profile",args);if(error)throw error;if(active()){dialog.close();onSaved(args);if(fields.phone&&fields.phone.value.trim()!==data.phone){if(confirm("Permintaan tersimpan. Driver harus memiliki akun terhubung dan menyetujui perubahan. Buka WhatsApp untuk memberi tahu Driver?"))window.open("https://wa.me/"+String(data.phone).replace(/[^0-9]/g,"").replace(/^0/,"62")+"?text="+encodeURIComponent("Silakan login atau daftar Bali Driver & Guide untuk menyetujui perubahan nomor WhatsApp: https://tewesemara.github.io/bali-driver-guide/"),"_blank","noopener,noreferrer");}}}catch(e){status.textContent=e.message;}finally{save.disabled=false;}};
+ form.onsubmit=async e=>{e.preventDefault();if(!active()||save.disabled)return;if(fields.phone&&fields.phone.value.trim()!==data.phone&&!confirm("Pastikan nomor WhatsApp baru milik Driver yang sama. Simpan perubahan?"))return;save.disabled=true;try{const args={p_partner_id:partner,p_driver_id:id};for(const [key,input] of Object.entries(fields))args["p_"+key]=input.value.trim();const {error}=await db.rpc(role==="partner_admin"?"edit_driver_profile_phone":"edit_driver_profile",args);if(error)throw error;if(active()){dialog.close();onSaved(args);if(fields.phone&&fields.phone.value.trim()!==data.phone){if(confirm("Permintaan tersimpan. Driver harus memiliki akun terhubung dan menyetujui perubahan. Buka WhatsApp untuk memberi tahu Driver?"))window.open("https://wa.me/"+String(data.phone).replace(/[^0-9]/g,"").replace(/^0/,"62")+"?text="+encodeURIComponent("Silakan login atau daftar Bali Driver & Guide untuk menyetujui perubahan nomor WhatsApp: https://driver.kingdombali.com/"),"_blank","noopener,noreferrer");}}}catch(e){status.textContent=e.message;}finally{save.disabled=false;}};
 }
 async function editOwnDriverProfile(){
  if(window.currentRole!=="driver")return;
@@ -3311,7 +3340,7 @@ async function loadCommissionPanel(id){
  action("Tolak koreksi",async()=>{if(confirm("Tolak perubahan ini?"))await rpc("decide_commission_correction",{p_id:r.id,p_accept:false});});
  }}
  if(role==="partner_admin"){
- if(c.status==="paid"&&!c.linked&&corrections.some(r=>r.status==="pending")){line("Driver ini belum memiliki akun Bali Driver & Guide yang terhubung. Silakan informasikan kepada Driver agar segera mendaftar atau menghubungkan akunnya, kemudian login untuk menyetujui pengajuan koreksi komisi.");action("Salin pesan pendaftaran",async()=>{await navigator.clipboard.writeText("Mohon daftar dengan nomor WhatsApp Anda, lalu login untuk melihat status klaim dan koreksi komisi di https://tewesemara.github.io/bali-driver-guide/");});}
+ if(c.status==="paid"&&!c.linked&&corrections.some(r=>r.status==="pending")){line("Driver ini belum memiliki akun Bali Driver & Guide yang terhubung. Silakan informasikan kepada Driver agar segera mendaftar atau menghubungkan akunnya, kemudian login untuk menyetujui pengajuan koreksi komisi.");action("Salin pesan pendaftaran",async()=>{await navigator.clipboard.writeText("Mohon daftar dengan nomor WhatsApp Anda, lalu login untuk melihat status klaim dan koreksi komisi di https://driver.kingdombali.com/");});}
  if(mitraApproved&&c.status!=="cancelled"&&!corrections.some(r=>r.status==="pending")) {
    action(c.status==="paid"?"Ajukan koreksi":"Edit komisi",async()=>{
      const correction = await editCommissionAmount(effectiveAmount, c.status==="paid");
