@@ -60,6 +60,7 @@ Deno.serve(async (request) => {
   }
 
   let sent = false;
+  let sendLimitReached = false;
   try {
     let userId = prepared.user_id;
     if (action !== "resend") {
@@ -79,6 +80,8 @@ Deno.serve(async (request) => {
           options: { shouldCreateUser: false, emailRedirectTo: redirectTo },
         });
       sent = !result.error;
+      sendLimitReached = result.error?.code === "over_email_send_rate_limit" ||
+        result.error?.code === "over_request_rate_limit" || result.error?.status === 429;
     }
   } catch {
     // Reconcile via the reservation even when Auth times out after committing.
@@ -89,6 +92,9 @@ Deno.serve(async (request) => {
   }
   if (!finished.data.partner_id) {
     return reply(502, "Akun belum berhasil dibuat. Periksa email atau coba kembali.");
+  }
+  if (!finished.data.sent && sendLimitReached) {
+    return reply(200, "Akun tersimpan. Batas pengiriman email Supabase tercapai. Tunggu hingga kuota tersedia, lalu gunakan Kirim Ulang Email Aktivasi.", { sent: false });
   }
   if (!finished.data.sent) {
     return reply(200, "Akun tersimpan. Email aktivasi gagal dikirim. Gunakan Kirim Ulang Email Aktivasi.", { sent: false });
