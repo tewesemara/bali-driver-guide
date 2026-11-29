@@ -520,6 +520,7 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 .mitra-driver-details {display:grid;grid-template-columns:minmax(100px,1fr) minmax(0,1fr);gap:10px 16px;}
 .mitra-driver-details dt {color:#68757b;}
 .mitra-driver-details dd {margin:0;overflow-wrap:anywhere;font-weight:600;}
+.profile-edit-actions {display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px;} .profile-edit-actions button {width:100%;}
 </style>
 </head>
 
@@ -1095,7 +1096,7 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 
     <p>WhatsApp: <span id="driverWhatsApp"></span></p>
 
-    <p>Status: Driver</p>
+    <p>Status: Driver</p><button type="button" class="primary" id="driverEditOwn">Edit Profil</button>
   </div>
 
 <div class="card" id="driverClaims"></div>
@@ -2630,13 +2631,34 @@ elBDG("mitraSearchForm").onsubmit=async e=>{
 async function openMitraDriverProfile(driver) {
  if(!mitraApproved||!mitraId||window.currentRole!=="partner_admin")return;
  const partner=mitraId,dialog=operationNode("dialog");dialog.className="driver-detail-modal";
- const content=operationNode("div","Memuat profil…");dialog.append(operationNode("h3","Detail Profil Driver"),content,operationButton("Tutup",()=>dialog.close()));
+ const content=operationNode("div","Memuat profil…");const actions=operationNode("div");actions.className="profile-edit-actions";
+ const close=operationButton("Tutup",()=>dialog.close());const edit=operationButton("Edit");edit.className="primary";edit.disabled=true;actions.append(close,edit);
+ dialog.append(operationNode("h3","Detail Profil Driver"),content,actions);
  dialog.addEventListener("close",()=>dialog.remove(),{once:true});document.body.append(dialog);dialog.showModal();
- try{const {data,error}=await db.rpc("mitra_driver_detail",{p_partner_id:partner,p_driver_id:driver.driver_id});if(!dialog.open||window.currentRole!=="partner_admin"||mitraId!==partner||!mitraApproved){if(dialog.open)dialog.close();return;}if(error)throw error;
+ const active=()=>dialog.open&&window.currentRole==="partner_admin"&&mitraId===partner&&mitraApproved;
+ try{const {data,error}=await db.rpc("mitra_driver_detail",{p_partner_id:partner,p_driver_id:driver.driver_id});if(!active()){if(dialog.open)dialog.close();return;}if(error)throw error;
  const fields=[["Nama lengkap",data.name],["WhatsApp",data.phone],["Kabupaten / Kota",data.kabupaten],["Alamat",data.address],["Jenis kendaraan",data.vehicle_type],["Nomor polisi",data.plate_no],["Nomor SIM / KTP",data.license_no],["Status Driver",data.status]];
  const details=operationNode("dl");details.className="mitra-driver-details";for(const [label,value] of fields)details.append(operationNode("dt",label),operationNode("dd",value||"—"));content.replaceChildren(details);
+ edit.disabled=false;edit.onclick=()=>{if(!active())return;dialog.close();editDriverProfileDialog(data,driver.driver_id,partner,()=>{elBDG("mitraSearchForm").requestSubmit();});};
  }catch(e){if(dialog.open)content.textContent="Gagal memuat profil: "+e.message;}
 }
+function editDriverProfileDialog(data,id,partner,onSaved){
+ const role=window.currentRole;const active=()=>window.currentRole===role&&(role==="driver"||mitraApproved&&mitraId===partner);
+ if(!active())return;
+ const dialog=operationNode("dialog");dialog.className="driver-detail-modal";const form=operationNode("form");const fields={};
+ for(const [key,label,max] of [["name","Nama lengkap",150],["kabupaten","Kabupaten / Kota",100],["address","Alamat",300],["vehicle_type","Jenis kendaraan",100],["plate_no","Nomor Polisi",30]]){
+ const l=operationNode("label",label);const input=operationNode(key==="kabupaten"?"select":"input");if(key==="kabupaten"){fillDistrict(input,data[key]);}else{input.value=data[key]||"";input.maxLength=max;}if(key==="name")input.required=true;if(key==="plate_no")input.oninput=()=>input.value=input.value.toUpperCase();fields[key]=input;l.append(input);form.append(l);}
+ const status=operationNode("p");status.setAttribute("role","status");const save=operationNode("button","Simpan");save.type="submit";save.className="primary";const actions=operationNode("div");actions.className="profile-edit-actions";actions.append(operationButton("Batal",()=>dialog.close()),save);form.append(status,actions);dialog.append(operationNode("h3","Edit Profil Driver"),form);document.body.append(dialog);dialog.addEventListener("close",()=>dialog.remove(),{once:true});dialog.showModal();
+ form.onsubmit=async e=>{e.preventDefault();if(!active()||save.disabled)return;save.disabled=true;try{const args={p_partner_id:partner,p_driver_id:id};for(const [key,input] of Object.entries(fields))args["p_"+key]=input.value.trim();const {error}=await db.rpc("edit_driver_profile",args);if(error)throw error;if(active()){dialog.close();onSaved(args);}}catch(e){status.textContent=e.message;}finally{save.disabled=false;}};
+}
+async function editOwnDriverProfile(){
+ if(window.currentRole!=="driver")return;
+ const {data,error}=await db.from("drivers").select("id,name,kabupaten,address,vehicle_type,plate_no").maybeSingle();
+ if(window.currentRole!=="driver")return;
+ if(error||!data){alert(error?.message||"Akun Driver belum terhubung dengan database.");return;}
+ editDriverProfileDialog(data,data.id,null,args=>{elBDG("driverName").textContent=args.p_name;});
+}
+elBDG("driverEditOwn").onclick=editOwnDriverProfile;
 document.addEventListener("input",e=>{if(["plat","mitraDriver_plate_no"].includes(e.target.id)){const pos=e.target.selectionStart;e.target.value=e.target.value.toUpperCase();if(pos!==null)e.target.setSelectionRange(pos,pos);}});
 function openMitraDriverActions(driver) {
   if (!mitraApproved || window.currentRole !== "partner_admin") return;
