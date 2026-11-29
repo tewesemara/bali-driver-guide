@@ -287,7 +287,7 @@ function createReportPanel(id, partner) {
     if (partner) {
       if (!Array.isArray(data.visit_details)) throw Error("Backend detail laporan belum tersedia.");
       const columns = ["Tanggal kunjungan","Kode Referensi","Driver","No. WA","Tamu","Komisi (Rp)","Status Pembayaran"];
-      const rows = data.visit_details.filter(v=>v.visit_date>=from&&v.visit_date<=to).sort((a,b)=>String(b.visit_date).localeCompare(String(a.visit_date))).map(v=>[v.visit_date,v.reference_code,v.driver,v.driver_phone,v.guest_count,v.effective_amount,v.status==="paid"?"Paid":["pending","approved"].includes(v.status)?"Unpaid":v.status==="cancelled"?"Dibatalkan":"Belum ditentukan / tidak ada komisi"]);
+      const rows = data.visit_details.filter(v=>v.visit_date>=from&&v.visit_date<=to).sort((a,b)=>String(b.visit_date).localeCompare(String(a.visit_date))).map(v=>[v.visit_date,v.reference_code,v.driver,v.driver_phone,v.guest_count,v.effective_amount,v.status==="paid"?"Paid":["pending","approved"].includes(v.status)?"Unpaid":v.status==="cancelled"?"Dibatalkan":v.status==="no_commission"?"Tidak Ada Komisi":"Belum Ditentukan"]);
       const section=operationNode("div");
       const exportButton=operationButton("Ekspor Excel",()=>{
         if(!current())return;
