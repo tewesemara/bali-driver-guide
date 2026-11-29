@@ -139,7 +139,7 @@ with sync_playwright() as playwright:
                         result = [result,*added_partners]
                     else:
                         assert f"id=eq.{partner_profile['id']}" in request.url
-                        result.update(id=partner_profile['id'],name=partner_profile['name'],address=partner_profile['address'])
+                        result.update(id=partner_profile['id'],name=partner_profile['name'],address=partner_profile['address'],phone=partner_profile.get('phone'))
                 elif path == 'partner_account_states':
                     result = ([{'partner_id':partner,'state':'legacy_linked'}] + [
                         {'partner_id':row['id'],'state':row['activation'],'email':row['email']}
@@ -178,7 +178,7 @@ with sync_playwright() as playwright:
                     result = None
                 elif path == 'update_partner_profile' and role == 'partner_admin':
                     values = request.post_data_json
-                    partner_profile.update(name=values['p_name'],address=values['p_address'])
+                    partner_profile.update(name=values['p_name'],address=values['p_address'],phone=values['p_phone'])
                     result = None
                 elif path == 'register_partner':
                     partner_profile['registered'] = True
@@ -500,7 +500,7 @@ with sync_playwright() as playwright:
                 expect(page.get_by_role('button',name='Muat ulang status',exact=True)).to_have_count(0)
                 expect(page.locator('#mitraHome')).not_to_contain_text('Mitra Fixture')
                 expect(page.locator('#mitraHome #mitraStatus')).to_have_count(0)
-                expect(page.locator('#mitraIdentityAddress + #mitraStatusRow > #mitraStatus')).to_have_text('Status: Aktif')
+                expect(page.locator('#mitraLogout + #mitraStatusRow > #mitraStatus')).to_have_text('Status: Aktif')
                 page.locator('[data-mitra-page="mitraVisits"]').click()
                 expect(page.locator('#mitraVisits')).to_contain_text('Driver Fixture')
                 page.locator('[data-mitra-page="mitraProfilePanel"]').click()
@@ -510,10 +510,16 @@ with sync_playwright() as playwright:
                 long_address = 'Jalan Pengujian Utama Nomor 123, Banjar Pengujian, Desa dan Kecamatan Pengujian, Kabupaten Gianyar, Bali 80582'
                 page.locator('#mitra_name').fill('UC SILVER Uji')
                 page.locator('#mitra_address').fill(long_address)
+                page.locator('#mitra_phone').fill('081234567890')
                 page.locator('#mitraSave').click()
                 expect(page.locator('#mitraForm')).to_be_hidden()
                 expect(page.locator('#mitraIdentityName')).to_have_text('UC SILVER Uji')
                 expect(page.locator('#mitraIdentityAddress')).to_have_text(long_address)
+                expect(page.locator('#mitraIdentityAddress + #mitraIdentityPhone')).to_have_text('No. HP: 081234567890')
+                expect(page.locator('.mitra-identity-surface')).to_have_css('background-image',re.compile('linear-gradient'))
+                status_bounds = page.locator('#mitraStatusRow').bounding_box()
+                exit_bounds = page.locator('#mitraLogout').bounding_box()
+                assert status_bounds['y'] >= exit_bounds['y'] + exit_bounds['height']
                 address_bounds = page.locator('#mitraIdentityAddress').bounding_box()
                 logout_bounds = page.locator('#mitraLogout').bounding_box()
                 assert logout_bounds['x'] >= address_bounds['x'] + address_bounds['width']

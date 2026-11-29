@@ -463,7 +463,10 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 .driver-detail-modal::backdrop { background:#102b24aa; }
 #adminEmail { overflow-wrap:anywhere; }
 .topbar > div { min-width:0; }
-.mitra-identity-card {flex-wrap:nowrap;}
+.mitra-identity-card {flex-wrap:nowrap;align-items:flex-start;}
+.mitra-identity-surface {background:linear-gradient(120deg,#f0faf3,#dcefe4);}
+.mitra-identity-actions {display:grid;justify-items:end;flex:0 1 auto;max-width:50%;gap:6px;}
+.mitra-identity-actions .mitra-status-row {justify-content:flex-end;text-align:right;}
 .mitra-identity-card > div {min-width:0;}
 .mitra-identity-card h2 {overflow-wrap:anywhere;}
 .mitra-identity-card h3,.mitra-identity-card p {overflow-wrap:anywhere;}
@@ -1177,9 +1180,16 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 <div class="card" id="driverHistory"></div>
 <div class="card"><h3>Komisi dan Permintaan Koreksi</h3><button type="button" id="driverCommissionReload" class="secondary">Muat ulang</button><p id="driverCommissionMsg" role="status"></p><div id="driverCommissionList"></div></div></div>
 
-<div id="partnerDashboard" class="hidden" style="max-width:1100px;margin:24px auto;padding:0 16px"><div class="card topbar mitra-identity-card">
-  <div><h3 id="mitraIdentityName">Profil Mitra</h3><p id="mitraIdentityAddress">Alamat belum diisi</p><div id="mitraStatusRow" class="mitra-status-row"><p id="mitraStatus" role="status" class="small"></p></div></div>
-  <button id="mitraLogout" class="danger">Keluar</button>
+<div id="partnerDashboard" class="hidden" style="max-width:1100px;margin:24px auto;padding:0 16px"><div class="card topbar mitra-identity-card mitra-identity-surface">
+  <div>
+    <h3 id="mitraIdentityName">Profil Mitra</h3>
+    <p id="mitraIdentityAddress">Alamat belum diisi</p>
+    <p id="mitraIdentityPhone">No. HP belum diisi</p>
+  </div>
+  <div class="mitra-identity-actions">
+    <button id="mitraLogout" class="danger">Keluar</button>
+    <div id="mitraStatusRow" class="mitra-status-row"><p id="mitraStatus" role="status" class="small"></p></div>
+  </div>
 </div><nav class="card actions mitra-menu hidden" id="mitraMenu" aria-label="Menu Admin Mitra">
   <button type="button" class="secondary" data-mitra-page="mitraHome">Dashboard</button>
   <button type="button" class="secondary" data-mitra-page="mitraSearchPanel" data-active-mitra>Registrasi Driver</button>
@@ -2867,13 +2877,15 @@ function resetMitraSearch(){clearVisit();resetDriverIntake();elBDG("visitMessage
 function mitraIdentity(profile) {
   return {
     name:profile?.name?.trim() || "Profil Mitra",
-    address:profile?.address?.trim() || "Alamat belum diisi"
+    address:profile?.address?.trim() || "Alamat belum diisi",
+    phone:profile?.phone?.trim() ? "No. HP: "+profile.phone.trim() : "No. HP belum diisi"
   };
 }
 function renderMitraIdentity(profile) {
-  const {name,address}=mitraIdentity(profile);
+  const {name,address,phone}=mitraIdentity(profile);
   elBDG("mitraIdentityName").textContent=name;
   elBDG("mitraIdentityAddress").textContent=address;
+  elBDG("mitraIdentityPhone").textContent=phone;
 }
 function mitraStatusNotice(status) {
   const label=({approved:"Aktif",pending:"Menunggu persetujuan Owner atau Admin Owner",rejected:"Ditolak",suspended:"Nonaktif"})[status];
@@ -3424,13 +3436,17 @@ async function openOwnerPreview(kind,id) {
         if (active()) status.textContent="Gagal menyegarkan status.";
       }
     }));
-    text.append(operationNode("h2",identity.name),operationNode("p",identity.address),statusRow);
+    text.append(operationNode("h2",identity.name),operationNode("p",identity.address),operationNode("p",identity.phone));
+    const identityActions=operationNode("div");
+    identityActions.className="mitra-identity-actions";
+    identityActions.append(close,statusRow);
     heading.classList.add("mitra-identity-card");
-    heading.append(text,close);
+    heading.append(text,identityActions);
   } else {
     heading.append(operationNode("h2","Dashboard Driver"),close);
   }
   const header=operationNode("div");header.className="preview-header";
+  if (partner) header.classList.add("mitra-identity-surface");
   header.append(heading,operationNode("p",partner?"PRATINJAU OWNER · Hanya baca":"PRATINJAU OWNER · Profil dapat diedit · "+entity.name));
   if(!partner)header.append(operationButton("Edit Data Driver",()=>{if(window.currentRole!=="owner")return;dialog.close();editDriver(id);}));
   dialog.append(header,nav,body);
