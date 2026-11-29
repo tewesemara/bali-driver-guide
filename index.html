@@ -469,6 +469,16 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 .mitra-identity-card h3,.mitra-identity-card p {overflow-wrap:anywhere;}
 .mitra-identity-card h3 {margin:0;}
 .mitra-identity-card p {margin:4px 0 0;white-space:pre-line;}
+.mitra-status-row {display:flex;align-items:center;gap:6px;min-width:0;}
+.mitra-status-row > p {margin:0;}
+.mitra-status-refresh {
+  display:grid;place-items:center;flex:0 0 auto;width:28px;height:28px;min-height:28px;
+  padding:0;border:0;border-radius:6px;background:#edf3ef;color:#245743;
+}
+.mitra-status-refresh:hover:not(:disabled) {background:#dcece4;}
+.mitra-status-refresh:focus-visible {outline:2px solid #245743;outline-offset:2px;}
+.mitra-status-refresh svg {width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+@media (pointer:coarse) {.mitra-status-refresh {width:40px;height:40px;}}
 #mitraMessage:empty,.mitra-identity-card [role="status"]:empty {display:none;}
 #mitraCreateProfile {margin-bottom:12px;}
 @media(max-width:1050px) { .stats-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
@@ -1168,7 +1178,7 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 <div class="card"><h3>Komisi dan Permintaan Koreksi</h3><button type="button" id="driverCommissionReload" class="secondary">Muat ulang</button><p id="driverCommissionMsg" role="status"></p><div id="driverCommissionList"></div></div></div>
 
 <div id="partnerDashboard" class="hidden" style="max-width:1100px;margin:24px auto;padding:0 16px"><div class="card topbar mitra-identity-card">
-  <div><h3 id="mitraIdentityName">Profil Mitra</h3><p id="mitraIdentityAddress">Alamat belum diisi</p><p id="mitraStatus" role="status" class="small"></p></div>
+  <div><h3 id="mitraIdentityName">Profil Mitra</h3><p id="mitraIdentityAddress">Alamat belum diisi</p><div id="mitraStatusRow" class="mitra-status-row"><p id="mitraStatus" role="status" class="small"></p></div></div>
   <button id="mitraLogout" class="danger">Keluar</button>
 </div><nav class="card actions mitra-menu hidden" id="mitraMenu" aria-label="Menu Admin Mitra">
   <button type="button" class="secondary" data-mitra-page="mitraHome">Dashboard</button>
@@ -2869,6 +2879,20 @@ function mitraStatusNotice(status) {
   const label=({approved:"Aktif",pending:"Menunggu persetujuan Owner atau Admin Owner",rejected:"Ditolak",suspended:"Nonaktif"})[status];
   return label ? "Status: "+label : "";
 }
+function mitraStatusRefresh(refresh) {
+  const label="Segarkan status Mitra";
+  const button=operationButton("",async () => {
+    button.disabled=true;
+    button.setAttribute("aria-busy","true");
+    try { await refresh(); }
+    finally { button.disabled=false;button.removeAttribute("aria-busy"); }
+  });
+  button.className="mitra-status-refresh";
+  button.setAttribute("aria-label",label);
+  button.title=label;
+  button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M20 12a8 8 0 1 0-2 5.3"/></svg>';
+  return button;
+}
 let mitraBusy=false;
 async function openMitraDashboard(){
  window.currentRole="partner_admin";
@@ -2916,6 +2940,25 @@ async function loadMitraProfile(){
  }catch(e){message("mitraMessage",e.message,"error");}finally{mitraBusy=false;}
 }
 elBDG("mitraLogout").onclick=logout;
+elBDG("mitraStatusRow").append(mitraStatusRefresh(async () => {
+  if (window.currentRole!=="partner_admin" || mitraBusy) return;
+  const partnerId=mitraId;
+  if (!partnerId) {
+    await loadMitraProfile();
+    return;
+  }
+  try {
+    const {data,error}=await db.from("partners").select("status").eq("id",partnerId).single();
+    if (window.currentRole!=="partner_admin" || mitraId!==partnerId) return;
+    if (error || data.status!==mitraProfile.status) {
+      await loadMitraProfile();
+      return;
+    }
+    elBDG("mitraStatus").textContent=mitraStatusNotice(data.status);
+  } catch (error) {
+    if (window.currentRole==="partner_admin") message("mitraMessage","Gagal menyegarkan status.","error");
+  }
+}));
 elBDG("mitraForm").onsubmit=async e=>{
  e.preventDefault();if(window.currentRole!=="partner_admin"||mitraBusy)return;
  mitraBusy=true;elBDG("mitraSave").disabled=true;
@@ -3369,7 +3412,19 @@ async function openOwnerPreview(kind,id) {
     const status=operationNode("p",mitraStatusNotice(entity.status));
     status.className="small";
     status.setAttribute("role","status");
-    text.append(operationNode("h2",identity.name),operationNode("p",identity.address),status);
+    const statusRow=operationNode("div");
+    statusRow.className="mitra-status-row";
+    statusRow.append(status,mitraStatusRefresh(async () => {
+      if (!active()) return;
+      try {
+        const {data,error}=await db.from("partners").select("status").eq("id",id).single();
+        if (error) throw error;
+        if (active()) status.textContent=mitraStatusNotice(data.status);
+      } catch (error) {
+        if (active()) status.textContent="Gagal menyegarkan status.";
+      }
+    }));
+    text.append(operationNode("h2",identity.name),operationNode("p",identity.address),statusRow);
     heading.classList.add("mitra-identity-card");
     heading.append(text,close);
   } else {

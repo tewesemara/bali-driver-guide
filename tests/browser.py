@@ -131,6 +131,8 @@ with sync_playwright() as playwright:
                     if role == 'partner_admin':
                         assert f"user_id=eq.{record['id']}" in request.url
                     result = [{'partner_id':partner_profile['id']}] if partner_profile['registered'] else []
+                elif path == 'partners' and 'select=status&' in request.url:
+                    result = {'status':partner_profile['status'] if role=='partner_admin' else added_partners[0]['status']}
                 elif path == 'partners':
                     result = {'id':partner,'name':'Mitra Fixture','status':partner_profile['status'] if role == 'partner_admin' else 'approved','kabupaten':'Kota Denpasar'}
                     if role in ['owner','admin_owner']:
@@ -292,6 +294,9 @@ with sync_playwright() as playwright:
                     expect(preview.get_by_role('heading',name='Mitra Modal',exact=True)).to_have_count(1)
                     expect(preview).to_contain_text('Kunjungan hari ini')
                     expect(preview.locator('.mitra-identity-card [role=status]')).to_have_text('Status: Aktif')
+                    added_partners[0]['status']='suspended'
+                    preview.get_by_role('button',name='Segarkan status Mitra').click()
+                    expect(preview.locator('.mitra-identity-card [role=status]')).to_have_text('Status: Nonaktif')
                     preview.get_by_role('button',name='Exit').click()
                     recent_partner.locator('.bdg-action-toggle').click()
                     recent_partner.get_by_role('button',name='Hapus Permanen',exact=True).click()
@@ -490,12 +495,12 @@ with sync_playwright() as playwright:
                 expect(page.locator('#mitraForm')).to_be_hidden()
                 expect(page.locator('[data-mitra-page="mitraSearchPanel"]')).to_be_hidden()
                 partner_profile['status'] = 'approved'
-                page.reload()
+                page.get_by_role('button',name='Segarkan status Mitra').click()
                 expect(page.locator('#mitraSummary')).to_contain_text('Kunjungan hari ini')
                 expect(page.get_by_role('button',name='Muat ulang status',exact=True)).to_have_count(0)
                 expect(page.locator('#mitraHome')).not_to_contain_text('Mitra Fixture')
                 expect(page.locator('#mitraHome #mitraStatus')).to_have_count(0)
-                expect(page.locator('#mitraIdentityAddress + #mitraStatus')).to_have_text('Status: Aktif')
+                expect(page.locator('#mitraIdentityAddress + #mitraStatusRow > #mitraStatus')).to_have_text('Status: Aktif')
                 page.locator('[data-mitra-page="mitraVisits"]').click()
                 expect(page.locator('#mitraVisits')).to_contain_text('Driver Fixture')
                 page.locator('[data-mitra-page="mitraProfilePanel"]').click()
