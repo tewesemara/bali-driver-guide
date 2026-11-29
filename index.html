@@ -1677,6 +1677,7 @@ async function logout() {
   elBDG("partnerRows").replaceChildren();
   elBDG("adminRows").replaceChildren();
   document.getElementById("ownerPreviewDialog")?.close();
+  document.getElementById("driverActivityDialog")?.close();
   closeStaffEditors(true);
   elBDG("partnerForm").reset();
   elBDG("adminCandidate").value="";
@@ -1790,6 +1791,7 @@ function renderDrivers() {
             <div class="owner-driver-options" onclick="this.parentElement.open=false">
               <button class="primary" onclick="showDriverDetail('${d.id}')">Detail</button>
               <button class="secondary" onclick="editDriver('${d.id}')">Edit</button>
+              <button class="secondary" onclick="openDriverActivity('${d.id}')">Riwayat Aktivitas Driver</button>
               ${window.currentRole === "owner" ? `
                 <button class="secondary" onclick="openOwnerPreview('driver','${d.id}')">Lihat Dashboard Driver</button>
                 <button class="danger" onclick="deleteDriver('${d.id}')">Hapus</button>
@@ -2962,6 +2964,67 @@ const mitraSummary = createMitraSummary("mitraSummary");
 const ownerReport = createReportPanel("ownerReport", false);
 const mitraReport = createReportPanel("mitraReport", true);
 const operationalPanels = [staffClaims, driverClaims, driverHistory, ownerVisits, mitraVisits, mitraToday, mitraUndetermined, mitraAllRegistrations, mitraSummary, ownerReport, mitraReport];
+
+
+function driverActivityRange(mode, today, start, end) {
+ const d=new Date(today+"T00:00:00Z"), offset=n=>new Date(d.getTime()+n*86400000).toISOString().slice(0,10);
+ switch(mode){
+ case "today":return [today,today];
+ case "yesterday":return [offset(-1),offset(-1)];
+ case "week":return [offset(-((d.getUTCDay()+6)%7)),today];
+ case "month":return [today.slice(0,7)+"-01",today];
+ case "year":return [today.slice(0,4)+"-01-01",today];
+ case "all":return [null,null];
+ default:if(!start||!end||start>end)throw Error("Rentang tanggal tidak valid.");return [start,end];
+ }
+}
+function driverActivityAmount(c){
+ if(!c||!["pending","approved","paid"].includes(c.status))return 0;
+ if(c.status!=="paid")return Number(c.amount);
+ const settled=(c.corrections||[]).filter(r=>r.status==="approved"&&r.decided_by&&Date.parse(r.requested_at)>=Date.parse(c.paid_at)).sort((a,b)=>Date.parse(b.decided_at)-Date.parse(a.decided_at)||String(b.id).localeCompare(String(a.id)));
+ return Number(settled[0]?.new_amount??c.amount);
+}
+function openDriverActivity(id){
+ const role=window.currentRole;
+ if(!["owner","admin_owner"].includes(role))return;
+ const driver=drivers.find(d=>d.id===id);if(!driver)return;
+ document.getElementById("driverActivityDialog")?.close();
+ const dialog=operationNode("dialog");dialog.id="driverActivityDialog";dialog.className="driver-detail-modal";dialog.style.width="min(1100px,95vw)";dialog.style.maxWidth="95vw";
+ const controls=operationNode("div");controls.className="actions";
+ const range=operationNode("select");range.setAttribute("aria-label","Periode kunjungan");
+ for(const [value,label] of Object.entries({today:"Hari ini",yesterday:"Kemarin",week:"Minggu ini",month:"Bulan ini",year:"Tahun ini",custom:"Rentang tanggal",all:"Seluruh riwayat"})){const o=operationNode("option",label);o.value=value;range.append(o);}
+ const start=operationNode("input"),end=operationNode("input");start.type=end.type="date";start.value=end.value=baliDate();
+ const sl=operationNode("label","Dari");sl.append(start);const el=operationNode("label","Sampai");el.append(end);sl.classList.add("hidden");el.classList.add("hidden");
+ const status=operationNode("p");status.setAttribute("role","status");const content=operationNode("div");
+ let generation=0,exportData=null;
+ const active=()=>dialog.open&&window.currentRole===role;
+ const exportButton=operationButton("Ekspor Excel",()=>{if(!active()||!exportData)return;if(typeof XLSX==="undefined"){status.textContent="Pustaka Excel gagal dimuat.";return;}const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(exportData.summary),"Ringkasan");XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(exportData.rows),"Kunjungan");XLSX.writeFile(wb,"riwayat-driver-"+id+"-"+baliDate()+".xlsx");});exportButton.disabled=true;
+ controls.append(range,sl,el,operationButton("Muat ulang",reload),exportButton,operationButton("Exit",()=>dialog.close()));
+ dialog.append(operationNode("h2","Riwayat Aktivitas Driver"),operationNode("p",driver.name+" · "+driver.phone),controls,status,content);
+ dialog.addEventListener("close",()=>{generation++;exportData=null;dialog.remove();},{once:true});
+ document.body.append(dialog);dialog.showModal();
+ range.onchange=()=>{sl.classList.toggle("hidden",range.value!=="custom");el.classList.toggle("hidden",range.value!=="custom");reload();};start.onchange=end.onchange=reload;
+ async function reload(){
+ const request=++generation;exportData=null;exportButton.disabled=true;content.replaceChildren();status.textContent="Memuat…";
+ try{
+ const [from,to]=driverActivityRange(range.value,baliDate(),start.value,end.value);
+ const [visits,result]=await Promise.all([operationPages(()=>{let q=db.from("visits").select("id,visit_date,created_at,guest_count,guest_origin,accommodation,reference_code,no_commission_at,partners(name)").eq("driver_id",id);if(from)q=q.gte("visit_date",from).lte("visit_date",to);return q.order("visit_date",{ascending:false}).order("created_at",{ascending:false}).order("id");}),db.rpc("list_commission_management")]);
+ if(!active()||request!==generation)return;if(result.error)throw result.error;
+ const ids=new Set(visits.map(v=>v.id));const byVisit=new Map(result.data.filter(c=>ids.has(c.visit_id)).map(c=>[c.visit_id,c]));
+ let total=0,paid=0,unpaid=0,guests=0,originalPaid=0,undetermined=0;
+ const time=new Intl.DateTimeFormat("id-ID",{timeZone:"Asia/Makassar",timeStyle:"short"});
+ const columns=["Tanggal","Jam (WITA)","Objek wisata","Kode Referensi","Tamu","Asal","Menginap","Komisi (Rp)","Status","Pembayaran tercatat (Rp)"];
+ const rows=visits.map(v=>{const c=byVisit.get(v.id),amount=v.no_commission_at?0:driverActivityAmount(c);guests+=Number(v.guest_count||0);total+=amount;let label="Belum Ditentukan",payment=0;
+ if(v.no_commission_at)label="Tidak Ada Komisi";else if(c?.status==="paid"){label="Paid";paid+=amount;payment=Number(c.amount);originalPaid+=payment;}else if(["pending","approved"].includes(c?.status)){label="Unpaid";unpaid+=amount;}else if(c?.status==="cancelled")label="Dibatalkan";else undetermined++;
+ return [v.visit_date,v.created_at?time.format(new Date(v.created_at)):"",v.partners?.name||"—",v.reference_code||"",v.guest_count,v.guest_origin||"",v.accommodation||"",label==="Belum Ditentukan"?null:amount,label,payment];});
+ const summary=[["Total kunjungan",visits.length],["Total tamu",guests],["Total komisi disetujui / tercatat",total],["Komisi berstatus Paid (setelah koreksi)",paid],["Komisi Unpaid",unpaid],["Pembayaran asli tercatat",originalPaid],["Belum ditentukan",undetermined]];
+ const cards=operationNode("div");cards.className="stats-grid";for(const [i,[label,value]] of summary.entries()){const card=operationNode("div");card.className="card";card.append(operationNode("p",label),operationNode("h3",i>=2&&i<=5?formatRupiah(value):String(value)));cards.append(card);}
+ content.append(cards,operationNode("p","Periode berdasarkan tanggal kunjungan (WITA), bukan tanggal pembayaran. Paid setelah koreksi tidak berarti selisih telah ditransfer."),rows.length?operationTable(columns,rows.map(r=>r.map((v,i)=>[7,9].includes(i)&&v!=null?formatRupiah(v):v))):operationNode("p","Tidak ada kunjungan pada periode ini."));
+ exportData={summary:[["Driver",driver.name],["WhatsApp",driver.phone],["Periode",from?from+" sampai "+to:"Seluruh riwayat"],...summary],rows:[columns,...rows]};exportButton.disabled=false;status.textContent="";
+ }catch(e){if(active()&&request===generation)status.textContent="Gagal memuat: "+e.message;}
+ }
+ reload();
+}
 
 async function openOwnerPreview(kind,id) {
   if(window.currentRole!=="owner" || !["partner","driver"].includes(kind)) return;
