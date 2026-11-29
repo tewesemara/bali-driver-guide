@@ -502,15 +502,15 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 #mitraAllRegistrations > .actions { display:none; }
 #mitraAllToggle { margin-top:16px; }
 #mitraAllBody { margin-top:12px; }
-.commission-cell { display:grid; grid-template-columns:28px minmax(0,1fr); align-items:start; column-gap:8px; }
-.commission-cell > p { grid-column:2; margin:4px 0; white-space:normal; }
-.commission-cell > p:first-of-type { white-space:nowrap; font-variant-numeric:tabular-nums; }
-.commission-cell > .commission-action-menu { grid-column:1; grid-row:1 / span 3; }
+.commission-cell { display:grid; grid-template-columns:minmax(0,1fr) 28px; align-items:start; column-gap:4px; }
+.commission-cell > p { grid-column:1; margin:4px 0; white-space:normal; }
+.commission-cell > p:first-of-type { grid-row:1; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.commission-cell > .commission-action-menu { grid-column:2; grid-row:1 / span 3; }
 .commission-action-menu { min-width:0; position:relative; align-items:flex-start; }
-.commission-action-menu > .commission-dot-toggle { width:28px; height:30px; padding:0; text-align:center; font-size:24px; line-height:1; border:0; background:transparent; color:#176b50; }
+.commission-action-menu > .commission-dot-toggle { width:28px; height:30px; padding:0; text-align:center; font-size:20px; line-height:1; border:1px solid #b9d8ca; background:#e4f1e9; color:#176b50; }
 .commission-action-menu > .commission-dot-toggle:hover:not(:disabled) { background:#d9eee4; color:#176b50; }
 .commission-action-menu .commission-action-options { min-width:165px; margin-left:0; padding:6px; border:1px solid #b9d8ca; border-radius:6px; background:#fff; }
-.commission-cell:has(.commission-action-options:not(.hidden)) { grid-template-columns:minmax(165px,auto) minmax(0,1fr); }
+.commission-cell:has(.commission-action-options:not(.hidden)) { grid-template-columns:minmax(0,1fr) minmax(165px,auto); }
 </style>
 </head>
 
@@ -2639,7 +2639,7 @@ function openMitraDriverActions(driver) {
   dialog.showModal();
 }
 function commissionActionMenu(controls){
- const root=operationNode("div");root.className="commission-action-menu";controls.classList.add("commission-action-options");const toggle=operationButton("⋮",()=>{const hidden=controls.classList.toggle("hidden");toggle.setAttribute("aria-expanded",String(!hidden));});toggle.className="commission-dot-toggle";toggle.setAttribute("aria-label","Aksi komisi");toggle.title="Aksi komisi";toggle.setAttribute("aria-expanded","false");controls.classList.add("hidden");root.append(toggle,controls);return root;
+ const root=operationNode("div");root.className="commission-action-menu";controls.classList.add("commission-action-options");const toggle=operationButton("▾",()=>{const hidden=controls.classList.toggle("hidden");toggle.textContent=hidden?"▾":"▴";toggle.setAttribute("aria-expanded",String(!hidden));});toggle.className="commission-dot-toggle";toggle.setAttribute("aria-label","Aksi komisi");toggle.title="Aksi komisi";toggle.setAttribute("aria-expanded","false");controls.classList.add("hidden");root.append(toggle,controls);return root;
 }
 async function openCommissionDriverHistory(visitId,name){
  if(window.currentRole!=="partner_admin"||!mitraApproved||!mitraId)return;const partner=mitraId;
