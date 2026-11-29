@@ -1,0 +1,66 @@
+name: BDG Android Debug APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/android-app
+    paths:
+      - 'index.html'
+      - 'operations.js'
+      - 'bdg-icon.svg'
+      - 'manifest.webmanifest'
+      - 'excel-import-worker.js'
+      - 'package.json'
+      - 'capacitor.config.json'
+      - 'scripts/**'
+      - '.github/workflows/android-debug.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build verified Android debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Install pinned Capacitor dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build local web assets and verify pinned SRI
+        run: |
+          npm run build:android-web
+          npm run test:android-assets
+      - name: Generate native Android project
+        run: |
+          npx cap add android
+          npx cap sync android
+      - name: Build APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+      - name: Name build output
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/Bali-Driver-Guide-v1.0.0-debug.apk
+          sha256sum dist/*.apk | tee dist/SHA256SUMS.txt
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bali-Driver-Guide-v1.0.0-debug
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14

@@ -1,0 +1,12 @@
+{
+  "appId": "com.kingdombali.driver",
+  "appName": "Bali Driver & Guide",
+  "webDir": "android-web",
+  "server": {
+    "hostname": "driver.kingdombali.com",
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

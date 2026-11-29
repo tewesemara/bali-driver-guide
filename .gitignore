@@ -1,0 +1,15 @@
+# Node.js, local build artifacts and generated native project
+node_modules/
+android-web/
+android/
+dist/
+.gradle/
+*.apk
+*.aab
+*.keystore
+*.jks
+*.p12
+.env
+.env.*
+!.env.example
+.DS_Store

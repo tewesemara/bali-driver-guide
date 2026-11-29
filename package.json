@@ -1,0 +1,23 @@
+{
+  "name": "bali-driver-guide-android",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Capacitor Android wrapper for Bali Driver & Guide",
+  "scripts": {
+    "build:android-web": "node scripts/build-android-web.mjs",
+    "test:android-assets": "node scripts/test-android-assets.mjs",
+    "android:add": "npx cap add android",
+    "android:sync": "npx cap sync android",
+    "android:debug": "npm run build:android-web && npm run test:android-assets && npx cap sync android && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.6.3",
+    "@capacitor/core": "8.6.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.3"
+  },
+  "engines": {
+    "node": ">=22.21.1"
+  }
+}
