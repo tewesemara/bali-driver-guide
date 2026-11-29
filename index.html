@@ -1099,7 +1099,7 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
     <p>Status: Driver</p><button type="button" class="primary" id="driverEditOwn">Edit Profil</button>
   </div>
 
-<div class="card" id="driverClaims"></div>
+<div class="card" id="driverPhoneRequests"></div><div class="card" id="driverClaims"></div>
 <div class="card" id="driverHistory"></div>
 <div class="card"><h3>Komisi dan Permintaan Koreksi</h3><button type="button" id="driverCommissionReload" class="secondary">Muat ulang</button><p id="driverCommissionMsg" role="status"></p><div id="driverCommissionList"></div></div></div>
 
@@ -1248,7 +1248,7 @@ async function login() {
 
       window.currentRole = "driver";
       loadCommissionPanel("driverCommission");
-      driverClaims.reload();
+      driverClaims.reload(); loadDriverPhoneRequests();
       driverHistory.reload();
 
       document.getElementById("driverName").textContent =
@@ -2170,7 +2170,7 @@ async function startApp() {
 
         window.currentRole = "driver";
       loadCommissionPanel("driverCommission");
-      driverClaims.reload();
+      driverClaims.reload(); loadDriverPhoneRequests();
       driverHistory.reload();
 
         document.getElementById("driverName").textContent =
@@ -2648,9 +2648,9 @@ function editDriverProfileDialog(data,id,partner,onSaved){
  const dialog=operationNode("dialog");dialog.className="driver-detail-modal";const form=operationNode("form");const fields={};
  for(const [key,label,max] of [["name","Nama lengkap",150],["kabupaten","Kabupaten / Kota",100],["address","Alamat",300],["vehicle_type","Jenis kendaraan",100],["plate_no","Nomor Polisi",30]]){
  const l=operationNode("label",label);const input=operationNode(key==="kabupaten"?"select":"input");if(key==="kabupaten"){fillDistrict(input,data[key]);}else{input.value=data[key]||"";input.maxLength=max;}if(key==="name")input.required=true;if(key==="plate_no")input.oninput=()=>input.value=input.value.toUpperCase();fields[key]=input;l.append(input);form.append(l);}
- if(role==="partner_admin"){const label=operationNode("label","Nomor WhatsApp");const phone=operationNode("input");phone.type="tel";phone.required=true;phone.value=data.phone||"";phone.maxLength=25;fields.phone=phone;label.append(phone);form.insertBefore(label,form.children[1]);form.append(operationNode("p","Pastikan nomor baru milik Driver yang sama. Perubahan nomor akun terhubung memerlukan verifikasi Owner."));}
+ if(role==="partner_admin"){const label=operationNode("label","Nomor WhatsApp");const phone=operationNode("input");phone.type="tel";phone.required=true;phone.value=data.phone||"";phone.maxLength=25;fields.phone=phone;label.append(phone);form.insertBefore(label,form.children[1]);form.append(operationNode("p","Pastikan nomor baru milik Driver yang sama. Perubahan nomor memerlukan persetujuan Driver melalui akunnya."));}
  const status=operationNode("p");status.setAttribute("role","status");const save=operationNode("button","Simpan");save.type="submit";save.className="primary";const actions=operationNode("div");actions.className="profile-edit-actions";actions.append(operationButton("Batal",()=>dialog.close()),save);form.append(status,actions);dialog.append(operationNode("h3","Edit Profil Driver"),form);document.body.append(dialog);dialog.addEventListener("close",()=>dialog.remove(),{once:true});dialog.showModal();
- form.onsubmit=async e=>{e.preventDefault();if(!active()||save.disabled)return;if(fields.phone&&fields.phone.value.trim()!==data.phone&&!confirm("Pastikan nomor WhatsApp baru milik Driver yang sama. Simpan perubahan?"))return;save.disabled=true;try{const args={p_partner_id:partner,p_driver_id:id};for(const [key,input] of Object.entries(fields))args["p_"+key]=input.value.trim();const {error}=await db.rpc(role==="partner_admin"?"edit_driver_profile_phone":"edit_driver_profile",args);if(error)throw error;if(active()){dialog.close();onSaved(args);}}catch(e){status.textContent=e.message;}finally{save.disabled=false;}};
+ form.onsubmit=async e=>{e.preventDefault();if(!active()||save.disabled)return;if(fields.phone&&fields.phone.value.trim()!==data.phone&&!confirm("Pastikan nomor WhatsApp baru milik Driver yang sama. Simpan perubahan?"))return;save.disabled=true;try{const args={p_partner_id:partner,p_driver_id:id};for(const [key,input] of Object.entries(fields))args["p_"+key]=input.value.trim();const {error}=await db.rpc(role==="partner_admin"?"edit_driver_profile_phone":"edit_driver_profile",args);if(error)throw error;if(active()){dialog.close();onSaved(args);if(fields.phone&&fields.phone.value.trim()!==data.phone){if(confirm("Permintaan tersimpan. Driver harus memiliki akun terhubung dan menyetujui perubahan. Buka WhatsApp untuk memberi tahu Driver?"))window.open("https://wa.me/"+String(data.phone).replace(/[^0-9]/g,"").replace(/^0/,"62")+"?text="+encodeURIComponent("Silakan login atau daftar Bali Driver & Guide untuk menyetujui perubahan nomor WhatsApp: https://tewesemara.github.io/bali-driver-guide/"),"_blank","noopener,noreferrer");}}}catch(e){status.textContent=e.message;}finally{save.disabled=false;}};
 }
 async function editOwnDriverProfile(){
  if(window.currentRole!=="driver")return;
@@ -2660,6 +2660,15 @@ async function editOwnDriverProfile(){
  editDriverProfileDialog(data,data.id,null,args=>{elBDG("driverName").textContent=args.p_name;});
 }
 elBDG("driverEditOwn").onclick=editOwnDriverProfile;
+async function loadDriverPhoneRequests(){
+ const root=elBDG("driverPhoneRequests");root.replaceChildren();if(window.currentRole!=="driver")return;
+ const {data,error}=await db.from("driver_phone_requests").select("id,old_phone,new_phone,status").eq("status","pending");
+ if(window.currentRole!=="driver")return;
+ root.replaceChildren(operationNode("h3","Permintaan Perubahan WhatsApp ("+(data?.length||0)+")"));
+ if(error){root.append(operationNode("p",error.message));return;}
+ for(const r of data||[]){const card=operationNode("div");card.append(operationNode("p",r.old_phone+" → "+r.new_phone));for(const approve of [false,true])card.append(operationButton(approve?"Setujui":"Tolak",async()=>{if(window.currentRole!=="driver"||!confirm(approve?"Setujui nomor baru?":"Tolak permintaan?"))return;const {error}=await db.rpc("decide_driver_phone",{p_id:r.id,p_approve:approve});if(error){alert(error.message);return;}if(approve)elBDG("driverWhatsApp").textContent=r.new_phone;loadDriverPhoneRequests();}));root.append(card);}
+}
+
 document.addEventListener("input",e=>{if(["plat","mitraDriver_plate_no"].includes(e.target.id)){const pos=e.target.selectionStart;e.target.value=e.target.value.toUpperCase();if(pos!==null)e.target.setSelectionRange(pos,pos);}});
 function openMitraDriverActions(driver) {
   if (!mitraApproved || window.currentRole !== "partner_admin") return;
