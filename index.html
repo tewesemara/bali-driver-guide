@@ -536,6 +536,32 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 .owner-driver-actions[open] summary {background:#dce5e0;}
 .owner-driver-options {display:grid;gap:5px;margin-top:6px;min-width:130px;}
 .owner-driver-options button {font-size:12px;padding:7px 10px;width:100%;}
+
+/* Consistent soft action palette */
+.primary {background:#28745d;color:#fff;}
+.primary:hover:not(:disabled){background:#22634f;}
+.secondary,button:not([class]):not(#showLoginButton):not(#showSignupButton):not(#forgotPasswordButton){background:#edf3ef;color:#345448;}
+.secondary:hover:not(:disabled){background:#dcece4;}
+.danger {background:#f9e5e5;color:#982b2b;border:1px solid #edc8c8;}
+.danger:hover:not(:disabled){background:#f2d2d2;color:#812323;}
+#logoutButton,#driverLogoutButton,#mitraLogout,.bdg-exit {background:#edf3ef;color:#40534b;border:1px solid #d4ded9;font-size:12px;padding:7px 12px;min-height:36px;width:auto;flex:0 0 auto;}
+#logoutButton:hover,#driverLogoutButton:hover,#mitraLogout:hover,.bdg-exit:hover{background:#dce5e0;}
+.owner-driver-actions summary,.owner-driver-options .primary,.owner-driver-options .secondary,.commission-action-menu > .commission-dot-toggle {background:#dcece4;color:#245743;border:1px solid #bdd8ca;}
+.owner-driver-options .primary:hover,.owner-driver-options .secondary:hover{background:#cce3d7;}
+#driverActivityDialog {padding:0;max-height:85vh;}
+#driverActivityDialog .activity-header {position:sticky;top:0;z-index:2;background:#fff;padding:14px 20px 10px;border-bottom:1px solid #dce5e0;}
+#driverActivityDialog .activity-heading {display:flex;align-items:center;justify-content:space-between;gap:10px;}
+#driverActivityDialog .activity-heading h2 {font-size:19px;margin:0;}
+#driverActivityDialog .activity-header p {margin:5px 0;}
+#driverActivityDialog .activity-header .actions {gap:6px;align-items:end;}
+#driverActivityDialog .activity-header button,#driverActivityDialog .activity-header select,#driverActivityDialog .activity-header input {min-height:34px;font-size:12px;padding:6px 10px;}
+#driverActivityDialog .activity-content {padding:12px 20px 20px;}
+#driverActivityDialog .activity-stats {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px;}
+#driverActivityDialog .activity-stats > div {background:#f0f6f2;border:1px solid #dce8e0;border-radius:9px;padding:9px 12px;min-width:0;}
+#driverActivityDialog .activity-stats p {font-size:12px;margin:0 0 4px;}
+#driverActivityDialog .activity-stats h3 {font-size:17px;margin:0;color:#17634b;overflow-wrap:anywhere;}
+#driverActivityDialog .activity-content > p {font-size:12px;margin:8px 0;}
+@media(max-width:700px){#driverActivityDialog .activity-stats{grid-template-columns:repeat(2,minmax(0,1fr));}#driverActivityDialog .activity-header,#driverActivityDialog .activity-content{padding:10px;}}
 </style>
 </head>
 
@@ -2999,8 +3025,8 @@ function openDriverActivity(id){
  let generation=0,exportData=null;
  const active=()=>dialog.open&&window.currentRole===role;
  const exportButton=operationButton("Ekspor Excel",()=>{if(!active()||!exportData)return;if(typeof XLSX==="undefined"){status.textContent="Pustaka Excel gagal dimuat.";return;}const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(exportData.summary),"Ringkasan");XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(exportData.rows),"Kunjungan");XLSX.writeFile(wb,"riwayat-driver-"+id+"-"+baliDate()+".xlsx");});exportButton.disabled=true;
- controls.append(range,sl,el,operationButton("Muat ulang",reload),exportButton,operationButton("Exit",()=>dialog.close()));
- dialog.append(operationNode("h2","Riwayat Aktivitas Driver"),operationNode("p",driver.name+" · "+driver.phone),controls,status,content);
+ controls.append(range,sl,el,operationButton("Muat ulang",reload),exportButton);
+ const header=operationNode("div");header.className="activity-header";const heading=operationNode("div");heading.className="activity-heading";const exit=operationButton("Exit",()=>dialog.close());exit.classList.add("bdg-exit");heading.append(operationNode("h2","Riwayat Aktivitas Driver"),exit);header.append(heading,operationNode("p",driver.name+" · "+driver.phone),controls,status);content.className="activity-content";dialog.append(header,content);
  dialog.addEventListener("close",()=>{generation++;exportData=null;dialog.remove();},{once:true});
  document.body.append(dialog);dialog.showModal();
  range.onchange=()=>{sl.classList.toggle("hidden",range.value!=="custom");el.classList.toggle("hidden",range.value!=="custom");reload();};start.onchange=end.onchange=reload;
@@ -3017,8 +3043,8 @@ function openDriverActivity(id){
  const rows=visits.map(v=>{const c=byVisit.get(v.id),amount=v.no_commission_at?0:driverActivityAmount(c);guests+=Number(v.guest_count||0);total+=amount;let label="Belum Ditentukan",payment=0;
  if(v.no_commission_at)label="Tidak Ada Komisi";else if(c?.status==="paid"){label="Paid";paid+=amount;payment=Number(c.amount);originalPaid+=payment;}else if(["pending","approved"].includes(c?.status)){label="Unpaid";unpaid+=amount;}else if(c?.status==="cancelled")label="Dibatalkan";else undetermined++;
  return [v.visit_date,v.created_at?time.format(new Date(v.created_at)):"",v.partners?.name||"—",v.reference_code||"",v.guest_count,v.guest_origin||"",v.accommodation||"",label==="Belum Ditentukan"?null:amount,label,payment];});
- const summary=[["Total kunjungan",visits.length],["Total tamu",guests],["Total komisi disetujui / tercatat",total],["Komisi berstatus Paid (setelah koreksi)",paid],["Komisi Unpaid",unpaid],["Pembayaran asli tercatat",originalPaid],["Belum ditentukan",undetermined]];
- const cards=operationNode("div");cards.className="stats-grid";for(const [i,[label,value]] of summary.entries()){const card=operationNode("div");card.className="card";card.append(operationNode("p",label),operationNode("h3",i>=2&&i<=5?formatRupiah(value):String(value)));cards.append(card);}
+ const summary=[["Total kunjungan",visits.length],["Total tamu",guests],["Total komisi tercatat",total],["Paid (setelah koreksi)",paid],["Unpaid",unpaid],["Pembayaran asli",originalPaid],["Belum ditentukan",undetermined]];
+ const cards=operationNode("div");cards.className="activity-stats";for(const [i,[label,value]] of summary.entries()){const card=operationNode("div");card.append(operationNode("p",label),operationNode("h3",i>=2&&i<=5?formatRupiah(value):String(value)));cards.append(card);}
  content.append(cards,operationNode("p","Periode berdasarkan tanggal kunjungan (WITA), bukan tanggal pembayaran. Paid setelah koreksi tidak berarti selisih telah ditransfer."),rows.length?operationTable(columns,rows.map(r=>r.map((v,i)=>[7,9].includes(i)&&v!=null?formatRupiah(v):v))):operationNode("p","Tidak ada kunjungan pada periode ini."));
  exportData={summary:[["Driver",driver.name],["WhatsApp",driver.phone],["Periode",from?from+" sampai "+to:"Seluruh riwayat"],...summary],rows:[columns,...rows]};exportButton.disabled=false;status.textContent="";
  }catch(e){if(active()&&request===generation)status.textContent="Gagal memuat: "+e.message;}
@@ -3034,7 +3060,7 @@ async function openOwnerPreview(kind,id) {
   const dialog=operationNode("dialog");dialog.id="ownerPreviewDialog";dialog.className="driver-detail-modal";
   dialog.style.width="min(1100px, 95vw)";dialog.style.maxWidth="95vw";
   const body=operationNode("div"),nav=operationNode("div");nav.className="actions";
-  const close=operationButton(partner?"Kembali ke Dashboard Owner":"Exit",()=>dialog.close());
+  const close=operationButton(partner?"Kembali ke Dashboard Owner":"Exit",()=>dialog.close());close.classList.add("bdg-exit");
   const actions=operationNode("div");actions.className="actions";actions.append(close);
   if(!partner)actions.append(operationButton("Edit Data Driver",()=>{if(window.currentRole!=="owner")return;dialog.close();editDriver(id);}));
   dialog.append(operationNode("h2",partner?"Dashboard Admin Mitra":"Dashboard Driver"),operationNode("p",(partner?"PRATINJAU OWNER · Hanya baca · ":"PRATINJAU OWNER · "+ "Profil dapat diedit · ")+entity.name),actions,nav,body);
