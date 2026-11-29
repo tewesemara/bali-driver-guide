@@ -794,13 +794,15 @@ function commissionPaymentDialog(){
  return new Promise(resolve=>{
   const dialog=operationNode("dialog");dialog.className="driver-detail-modal";
   const form=operationNode("form");
-  const amount=operationNode("input");amount.type="number";amount.min="0";amount.max="999999999999";amount.step="1";amount.required=true;
+  const amount=operationNode("input");amount.type="text";amount.inputMode="numeric";amount.required=true;amount.autocomplete="off";amount.placeholder="0";
+  const digits=()=>amount.value.replace(/\./g,"");
+  amount.addEventListener("input",()=>{const raw=amount.value.replace(/[^0-9]/g,"").replace(/^0+(?=\d)/,"");amount.value=raw.replace(/\B(?=(\d{3})+(?!\d))/g,".");amount.setCustomValidity(raw.length>12?"Nominal terlalu besar.":"");});
   const label=operationNode("label","Nominal Komisi (Rp)");label.append(amount);
   const paid=operationNode("button","Bayar (Paid)");paid.type="button";paid.className="primary";
   const unpaid=operationNode("button","Belum Dibayar (Unpaid)");unpaid.type="button";unpaid.className="secondary";
   const actions=operationNode("div");actions.className="actions";actions.append(paid,unpaid);
   let result=null;
-  function choose(isPaid){if(result||!form.reportValidity())return;result={amount:Number(amount.value),paid:isPaid};paid.disabled=unpaid.disabled=true;dialog.close();}
+  function choose(isPaid){if(result)return;const raw=digits();amount.setCustomValidity(!/^\d{1,12}$/.test(raw)?"Masukkan nominal komisi yang valid.":"");if(!form.reportValidity())return;result={amount:Number(raw),paid:isPaid};paid.disabled=unpaid.disabled=true;dialog.close();}
   paid.onclick=()=>choose(true);unpaid.onclick=()=>choose(false);
   form.onsubmit=e=>e.preventDefault();
   form.append(label,actions);
