@@ -732,6 +732,8 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
       <div class="page-heading">
         <h2 id="staffDashboardTitle">Dashboard Owner</h2>
         <p>Ringkasan data Bali Driver & Guide.</p>
+        <button id="verifyAdminEmail" class="secondary hidden" type="button">Verifikasi Perubahan Email</button>
+        <p id="verifyAdminEmailMessage" role="status"></p>
       </div>
 
       <div id="dashboardStats" class="stats-grid">
@@ -1622,6 +1624,31 @@ async function checkAdmin(user) {
 
   document.getElementById("adminOwnerNav").classList.toggle("hidden", data.role !== "owner");
   showPage("page-dashboard");
+  const verifyEmail = elBDG("verifyAdminEmail");
+  verifyEmail.classList.add("hidden");
+  message("verifyAdminEmailMessage","");
+  if (data.role === "admin_owner") {
+    const {data:requestedEmail} = await db.rpc("my_admin_owner_email_request");
+    if (typeof requestedEmail === "string" && requestedEmail && window.currentRole === "admin_owner") {
+      verifyEmail.classList.remove("hidden");
+      verifyEmail.onclick = async () => {
+        if (window.currentRole !== "admin_owner" || verifyEmail.disabled ||
+            !confirm("Kirim verifikasi perubahan email ke " + requestedEmail + "?")) return;
+        verifyEmail.disabled = true;
+        try {
+          const {error} = await db.auth.updateUser({email:requestedEmail},{
+            emailRedirectTo:location.origin + location.pathname
+          });
+          if (error) throw error;
+          message("verifyAdminEmailMessage","Periksa email untuk menyelesaikan verifikasi.","success");
+        } catch (error) {
+          message("verifyAdminEmailMessage",error.message,"error");
+        } finally {
+          verifyEmail.disabled = false;
+        }
+      };
+    }
+  }
 
   await loadDrivers();
   await loadDashboardStats();
@@ -2470,6 +2497,85 @@ function adminOwnerDetail(admin) {
   ]);
 }
 
+function openAdminOwnerManagement(admin, deleting = false) {
+  if (window.currentRole !== "owner") return;
+  const dialog = operationNode("dialog");
+  dialog.className = "data-dialog";
+  const heading = operationNode("div");
+  heading.className = "detail-header";
+  const exitButton = operationButton("Exit", () => dialog.close());
+  exitButton.className = "bdg-exit";
+  heading.append(operationNode("h3", deleting ? "Hapus Admin Owner" : "Edit Admin Owner"),exitButton);
+  const form = operationNode("form");
+  const fields = {};
+  if (deleting) {
+    form.append(operationNode("p","Apakah Anda yakin ingin menghapus akun Admin Owner ini?"),
+      operationNode("p","Nama: " + (admin.full_name || "—")),
+      operationNode("p","Email: " + (admin.email || "—")),
+      operationNode("p","Akses administrasi akan dicabut. Seluruh riwayat aktivitas dan transaksi tetap tersimpan."));
+  } else {
+    const grid = operationNode("div");
+    grid.className = "grid";
+    for (const [key,label,type,max] of [
+      ["name","Nama lengkap","text",150], ["email","Email","email",254],
+      ["whatsapp","WhatsApp","tel",32], ["address","Alamat","text",300]
+    ]) {
+      const wrapper = operationNode("label",label);
+      const field = operationNode("input");
+      field.type = type;
+      field.maxLength = max;
+      field.required = key !== "address";
+      field.value = (key === "name" ? admin.full_name : admin[key]) || "";
+      fields[key] = field;
+      wrapper.append(field);
+      grid.append(wrapper);
+    }
+    form.append(grid,operationNode("p","Perubahan email mulai berlaku setelah Admin Owner menyelesaikan verifikasi."));
+  }
+  const actions = operationNode("div");
+  actions.className = "actions";
+  const cancel = operationButton("Batal", () => dialog.close());
+  const submit = operationNode("button", deleting ? "Hapus Admin Owner" : "Simpan Perubahan");
+  submit.type = "submit";
+  submit.className = deleting ? "danger" : "primary";
+  actions.append(cancel,submit);
+  const status = operationNode("p");
+  status.setAttribute("role","status");
+  form.append(actions,status);
+  dialog.append(heading,form);
+  dialog.addEventListener("close",() => dialog.remove(),{once:true});
+  dialog.addEventListener("cancel",event => { if (submit.disabled) event.preventDefault(); });
+  form.addEventListener("submit",async event => {
+    event.preventDefault();
+    if (submit.disabled || window.currentRole !== "owner") return;
+    const details = Object.fromEntries(Object.entries(fields).map(([key,field]) => [key,field.value.trim()]));
+    if (!deleting) {
+      details.whatsapp = normalizeWhatsApp(details.whatsapp);
+      if (!details.whatsapp || !details.name) {
+        status.textContent = "Nama dan nomor WhatsApp Indonesia yang valid wajib diisi.";
+        return;
+      }
+    }
+    submit.disabled = cancel.disabled = exitButton.disabled = true;
+    try {
+      const result = await invokeInvitation("admin-owner-manage",{...details,id:admin.id,action:deleting ? "revoke" : "edit"});
+      dialog.close();
+      await loadAdminOwners();
+      if (window.currentRole === "owner") {
+        const emailChanged = !deleting && details.email.toLowerCase() !== admin.email.toLowerCase();
+        message("adminListMessage",emailChanged
+          ? "Profil tersimpan. Admin Owner dapat memulai verifikasi email dari dashboard akunnya."
+          : result.message,"success");
+      }
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      submit.disabled = cancel.disabled = exitButton.disabled = false;
+    }
+  });
+  document.body.append(dialog);
+  dialog.showModal();
+}
 function renderAdminOwners() {
   if (window.currentRole !== "owner") return;
   const keyword = elBDG("adminSearch").value.trim().toLowerCase();
@@ -2486,7 +2592,10 @@ function renderAdminOwners() {
     const toggle = operationNode("summary","▾"); toggle.setAttribute("aria-label","Aksi Admin Owner");
     const actions = operationNode("div"); actions.className = "owner-driver-options";
     dropdown.append(toggle,actions); cell.append(dropdown);
-    actions.append(operationButton("Detail", () => { dropdown.open = false; adminOwnerDetail(admin); }));
+    const edit = operationButton("Edit", () => { dropdown.open = false; openAdminOwnerManagement(admin); });
+    const remove = operationButton("Hapus", () => { dropdown.open = false; openAdminOwnerManagement(admin,true); });
+    remove.className = "danger";
+    actions.append(operationButton("Detail", () => { dropdown.open = false; adminOwnerDetail(admin); }),edit,remove);
     if (admin.status === "Menunggu Aktivasi" && admin.source === "Pendaftaran Langsung oleh Owner") {
       const resend = operationButton("Kirim Ulang Undangan", async () => {
         if (window.currentRole !== "owner" || resend.disabled || !confirm("Kirim ulang undangan ke "+admin.email+"?")) return;

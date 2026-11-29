@@ -395,4 +395,34 @@ select pg_temp.check_result(exists(select 1 from auth.users where id='00000000-0
   'deleting partner preserves Auth account');
 set local role anon;
 select pg_temp.denied(format('select public.owner_delete_partner(%L)', :'onboarded_partner'), 'permission denied');
+reset role;
+set local role service_role;
+select pg_temp.denied($query$select public.manage_admin_owner('00000000-0000-0000-0000-000000000087',
+  '00000000-0000-0000-0000-000000000001','revoke',null,null,null,null)$query$,'Hanya Owner');
+select pg_temp.denied($query$select public.manage_admin_owner('00000000-0000-0000-0000-000000000001',
+  '00000000-0000-0000-0000-000000000001','revoke',null,null,null,null)$query$,'Target');
+select pg_temp.denied($query$select public.manage_admin_owner('00000000-0000-0000-0000-000000000001',
+  '00000000-0000-0000-0000-000000000087','edit','Nama Baru','driver@example.test','081234500087','Alamat')$query$,'Email sudah terdaftar');
+select public.manage_admin_owner('00000000-0000-0000-0000-000000000001',
+  '00000000-0000-0000-0000-000000000087','edit','Nama Baru','verified-admin@example.test','081234500087','Alamat Baru');
+reset role;
+select pg_temp.check_result((select full_name='Nama Baru' and role='admin_owner' and whatsapp='6281234500087'
+  from public.profiles where id='00000000-0000-0000-0000-000000000087'), 'edit preserves Admin Owner role');
+select pg_temp.check_result((select email<>'verified-admin@example.test' and raw_user_meta_data->>'address'='Alamat Baru'
+  from auth.users where id='00000000-0000-0000-0000-000000000087'), 'unverified email stays unchanged');
+update auth.users set email='verified-admin@example.test' where id='00000000-0000-0000-0000-000000000087';
+select pg_temp.check_result((select email='verified-admin@example.test'
+  from public.profiles where id='00000000-0000-0000-0000-000000000087'), 'verified email syncs');
+set local role service_role;
+select public.manage_admin_owner('00000000-0000-0000-0000-000000000001',
+  '00000000-0000-0000-0000-000000000087','revoke',null,null,null,null);
+reset role;
+select pg_temp.check_result(not exists(select 1 from bdg_private.admin_owner_invites
+  where user_id='00000000-0000-0000-0000-000000000087'), 'revocation cancels invitation');
+select pg_temp.check_result((select count(*)=3 from public.audit_logs where target_id='00000000-0000-0000-0000-000000000087'
+  and action in ('edit_admin_owner','verify_admin_owner_email','revoke_admin_owner')), 'edit and revocation audit');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000087',true);
+select pg_temp.check_result(public.current_role()='user', 'old token loses administrative access');
+select pg_temp.denied($query$select public.manage_admin_owner(null,null,'revoke',null,null,null,null)$query$,'permission denied');
 rollback;

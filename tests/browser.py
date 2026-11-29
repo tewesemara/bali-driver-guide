@@ -81,6 +81,16 @@ with sync_playwright() as playwright:
                            'whatsapp':body['whatsapp'],'status':'Menunggu Aktivasi',
                            'source':'Pendaftaran Langsung oleh Owner','appointed_at':'2026-11-28T05:00:00Z'})
                     result = {'message':'Undangan dikirim'}
+                elif path == 'admin-owner-manage':
+                    assert role == 'owner'
+                    payload = request.post_data_json
+                    if payload['action'] == 'edit':
+                        admin_list[0].update(full_name=payload['name'],whatsapp=payload['whatsapp'],address=payload['address'])
+                    else:
+                        admin_list.clear()
+                    result = {'message':'Admin Owner diperbarui'}
+                elif path == 'my_admin_owner_email_request':
+                    result = None
                 elif path == 'profiles':
                     result = {'role': role, 'full_name':'Akun Fixture','whatsapp':'628123456789'}
                 elif path == 'list_driver_claim_review':
@@ -283,8 +293,10 @@ with sync_playwright() as playwright:
                     expect(page.locator('#adminEditor')).to_be_hidden()
                     expect(page.locator('#adminRows')).to_contain_text('Menunggu Aktivasi')
                     page.locator('#adminSearch').fill('candidate')
+                    page.locator("#adminRows summary").click()
                     page.locator('#adminRows').get_by_role('button',name='Kirim Ulang Undangan').click()
                     expect(page.locator('#adminListMessage')).to_contain_text('berhasil dikirim ulang')
+                    page.locator("#adminRows summary").click()
                     page.locator('#adminRows').get_by_role('button',name='Detail').click()
                     expect(page.locator('#staffDataDetailFields')).to_contain_text('Admin Owner')
                     page.locator('#closeStaffDataDetail').click()
@@ -294,6 +306,29 @@ with sync_playwright() as playwright:
                     expect(page.locator('#adminAccountResult')).to_contain_text('sudah terdaftar sebagai Admin Owner')
                     page.get_by_role('button',name='Lihat Detail Admin Owner').click()
                     page.locator('#closeStaffDataDetail').click()
+                    admin_row = page.locator('#adminRows tr')
+                    admin_row.locator('summary').click()
+                    admin_row.get_by_role('button',name='Edit',exact=True).click()
+                    edit_dialog = page.get_by_role('dialog').filter(has_text='Edit Admin Owner')
+                    expect(edit_dialog.get_by_label('Nama lengkap')).to_have_value('Admin Fixture')
+                    edit_dialog.get_by_role('button',name='Exit').click()
+                    expect(edit_dialog).to_have_count(0)
+                    admin_row.locator('summary').click()
+                    admin_row.get_by_role('button',name='Edit',exact=True).click()
+                    edit_dialog.get_by_label('Nama lengkap').fill('Admin Diperbarui')
+                    edit_dialog.get_by_label('Alamat').fill('Alamat Pengujian')
+                    edit_dialog.get_by_role('button',name='Simpan Perubahan').click()
+                    expect(admin_row).to_contain_text('Admin Diperbarui')
+                    admin_row.locator('summary').click()
+                    admin_row.get_by_role('button',name='Hapus',exact=True).click()
+                    delete_dialog = page.get_by_role('dialog').filter(has_text='Hapus Admin Owner')
+                    expect(delete_dialog).to_contain_text('candidate@example.test')
+                    delete_dialog.get_by_role('button',name='Batal').click()
+                    expect(admin_row).to_have_count(1)
+                    admin_row.locator('summary').click()
+                    admin_row.get_by_role('button',name='Hapus',exact=True).click()
+                    delete_dialog.get_by_role('button',name='Hapus Admin Owner').click()
+                    expect(admin_row).to_have_count(0)
                 page.get_by_role('button', name='Klaim Driver').click()
                 expect(page.locator('#staffClaims')).to_contain_text('driver@example.test')
                 page.get_by_role('button', name='Setujui klaim').click()
