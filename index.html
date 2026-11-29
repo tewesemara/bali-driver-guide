@@ -2481,11 +2481,16 @@ function renderAdminOwners() {
     const row = body.insertRow();
     for (const value of [index+1,admin.full_name,admin.email,admin.whatsapp,admin.status,
       driverDate(admin.appointed_at),admin.source]) row.insertCell().textContent = value || "—";
-    const actions = row.insertCell();
-    actions.append(operationButton("Detail", () => adminOwnerDetail(admin)));
+    const cell = row.insertCell();
+    const dropdown = operationNode("details"); dropdown.className = "owner-driver-actions";
+    const toggle = operationNode("summary","▾"); toggle.setAttribute("aria-label","Aksi Admin Owner");
+    const actions = operationNode("div"); actions.className = "owner-driver-options";
+    dropdown.append(toggle,actions); cell.append(dropdown);
+    actions.append(operationButton("Detail", () => { dropdown.open = false; adminOwnerDetail(admin); }));
     if (admin.status === "Menunggu Aktivasi" && admin.source === "Pendaftaran Langsung oleh Owner") {
       const resend = operationButton("Kirim Ulang Undangan", async () => {
         if (window.currentRole !== "owner" || resend.disabled || !confirm("Kirim ulang undangan ke "+admin.email+"?")) return;
+        dropdown.open = false;
         resend.disabled = true;
         try {
           await sendAdminInvitation({action:"resend",email:admin.email});
