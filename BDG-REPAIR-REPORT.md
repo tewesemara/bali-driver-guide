@@ -73,3 +73,77 @@
 - Siapkan salinan database terisolasi agar pengujian SQL penuh, rate limit, dan hak akses tiap role bisa dijalankan berkala.
 - Siapkan alur verifikasi alamat email dan pemulihan yang dapat dipakai oleh akun dengan password sementara.
 - Audit per-fungsi temuan Advisor dan ukur dampak perubahan indeks sebelum rilis berikutnya.
+
+
+## Final Production Deployment
+
+Pemeriksaan ini mencatat rilis **tertunda**. PR #13 telah digabung sebagai
+`9521f2fc02daaa8c8c38fa5e6d040d476efe3426` dan commit tersebut adalah leluhur
+`main`. Pada saat pemeriksaan, satu-satunya perubahan setelah commit rilis
+di `main` adalah laporan ini.
+
+### Verifikasi file Hostinger
+
+Snapshot HTTP diambil pada 30 November 2026 WITA. Root domain merespons
+HTTPS 200. SHA-256 di bawah dihitung dari isi respons dan dari file commit
+rilis, bukan metadata cache.
+
+| Aset | HTTP | SHA-256 produksi | SHA-256 rilis |
+| --- | --- | --- | --- |
+| `index.html` | 200 | 8b7a802d0c133ab4cf780cbd89285f5b03f45ec97b894c09d91d70f4d3fa9565 | a1b7242479542e8ee86818aa19d3abe3107376ea6c68e05ab122e5b21f77dd85 |
+| `operations.js` | 200 | 0ce86e53569e51199e7c7dbc4e21baa62e7ac141eb7ad246fda91e19e64a2b1d | 0ce86e53569e51199e7c7dbc4e21baa62e7ac141eb7ad246fda91e19e64a2b1d |
+| `sw.js` | 200 | 8e50e3c7cfa969d9e17e32f66cfa7914e92e535a3cf39378c9bca4be8bd0f4a6 | 8e50e3c7cfa969d9e17e32f66cfa7914e92e535a3cf39378c9bca4be8bd0f4a6 |
+| `manifest.webmanifest` | 200 | d0466db1348a06cce936aabcc141bf0d930ec29d3123b7c4760348e16a401c55 | d0466db1348a06cce936aabcc141bf0d930ec29d3123b7c4760348e16a401c55 |
+| `bdg-icon.svg` | 200 | f7dc9b2727b7f63a17433321c02289f14b36df408475d10c278722e17ee0bfb4 | f7dc9b2727b7f63a17433321c02289f14b36df408475d10c278722e17ee0bfb4 |
+| `excel-import-worker.js` | 404 | Tidak tersedia | 7cc4819a9ff6cef708110c03434ca5f9cf4f02bb56b5228a519816c61c228d9d |
+
+
+Empat aset cocok. HTML masih identik dengan commit lama `63c7cd9` dan
+worker belum tersedia. Salinan lima aset publik, waktu pengambilan, URL, dan
+hash tersimpan dalam ZIP rollback lokal yang lulus tes integritas. Ini
+merupakan salinan aset yang disajikan melalui HTTP. Document root dan file
+konfigurasi server belum bisa diperiksa. Belum ada publikasi atau rollback
+di Hostinger pada pemeriksaan ini.
+
+### Pengujian dan batas verifikasi
+
+- Rilis dari commit yang diminta lulus 12 skenario Chromium dengan backend
+  simulasi, termasuk empat role pada tiga ukuran layar. Pemeriksaan sintaks
+  tiga aset JavaScript, pengujian lokal empat Edge Function, dan SQL
+  onboarding Admin Owner yang terisolasi lulus.
+- Empat endpoint Supabase produksi kembali lulus preflight untuk domain
+  Hostinger dan GitHub Pages. Origin asing tidak mendapat izin CORS. Token
+  invalid ditolak pada tiga fungsi privat. Payload invalid pada fungsi
+  pendaftaran Driver menghasilkan 400 sebelum penulisan data.
+- RLS aktif pada seluruh 16 tabel aplikasi yang diperiksa. Security Advisor
+  masih melaporkan lima tabel tanpa policy, 14 RPC SECURITY DEFINER yang
+  dapat dijalankan authenticated, dan perlindungan kata sandi bocor belum
+  aktif. Pemindaian enam aset rilis menemukan kunci klien legacy berperan
+  anon dan tidak menemukan pola service role atau secret key.
+- Status Site URL dan Redirect URLs belum dapat dibaca atau diubah melalui
+  konektor Supabase di sesi ini. Pengujian login produksi per role,
+  rotasi password akun Admin Owner sungguhan, redirect email, hak akses
+  lintas akun, dan regresi UI pada frontend produksi baru masih tertunda.
+
+### Menuntaskan rilis
+
+Endpoint resmi Hostinger MCP merespons 401 dan memerlukan OAuth. Tool Hosting
+MCP dan konfigurasi Hostinger CLI tidak tersedia pada sesi ini. Hubungkan
+konektor dari Codex lalu lakukan sign-in Hostinger. Alternatif resmi adalah
+File Manager hPanel dengan akun yang mengelola subdomain.
+
+ZIP siap unggah disiapkan dan diverifikasi secara lokal. Paket yang sama
+dapat dibuat dari checkout repositori tanpa menyertakan file lain:
+
+```sh
+git archive --format=zip --output=bdg-9521f2f.zip 9521f2fc02daaa8c8c38fa5e6d040d476efe3426 index.html operations.js sw.js manifest.webmanifest bdg-icon.svg excel-import-worker.js
+```
+
+Setelah memperoleh akses, verifikasi document root dan backup sisi server
+terlebih dahulu. Bandingkan versi aktif untuk menghindari menimpa rilis yang
+lebih baru. Unggah worker sebelum mengganti HTML, biarkan konfigurasi lain
+di document root, lalu ulangi pemeriksaan enam hash lewat HTTPS. Periksa
+Site URL dan tiga redirect di bagian sebelumnya melalui Supabase Dashboard
+sebelum menguji alur akun di produksi. Jika publikasi menyebabkan masalah
+kritis, pulihkan HTML dan aset sebelumnya dari snapshot dan periksa ulang
+HTTPS. Database produksi tidak di-restore.
