@@ -109,18 +109,19 @@ select pg_temp.check_result((select count(*)=1 from public.activity_report(extra
 select pg_temp.check_result((select amount=110000 and status='paid' from public.commission_records), 'payment remains intact');
 
 -- Partner administration uses verified, dedicated accounts and preserves Owner access.
-select pg_temp.denied($query$select public.staff_link_partner_admin('10000000-0000-0000-0000-000000000002','owner@example.test')$query$, 'belum terdaftar');
-select pg_temp.denied($query$select public.staff_link_partner_admin('10000000-0000-0000-0000-000000000002','driver@example.test')$query$, 'aktivitas atau klaim Driver');
+select pg_temp.denied($query$select public.staff_link_partner_admin('10000000-0000-0000-0000-000000000002','owner@example.test')$query$, 'permission denied');
 select public.owner_change_partner_status('10000000-0000-0000-0000-000000000002','suspended');
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
 select pg_temp.denied($query$select public.owner_reactivate_partner('10000000-0000-0000-0000-000000000002')$query$, 'Hanya Owner');
-select public.staff_link_partner_admin('10000000-0000-0000-0000-000000000002','other@example.test');
-select public.staff_link_partner_admin('10000000-0000-0000-0000-000000000002','other@example.test');
-select pg_temp.denied($query$select public.staff_link_partner_admin('10000000-0000-0000-0000-000000000001','other@example.test')$query$, 'Mitra lain');
+select pg_temp.denied($query$select public.staff_link_partner_admin('10000000-0000-0000-0000-000000000002','other@example.test')$query$, 'permission denied');
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
 select public.owner_reactivate_partner('10000000-0000-0000-0000-000000000002');
 select pg_temp.check_result((select role='owner' from public.profiles where id=auth.uid()), 'Owner role preserved');
-select pg_temp.check_result((select count(*)=1 from public.audit_logs where action='link_partner_admin'), 'idempotent membership and audit');
+reset role;
+update public.profiles set role='partner_admin' where id='00000000-0000-0000-0000-000000000006';
+insert into public.partner_users(partner_id,user_id,role) values
+ ('10000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000006','partner_admin');
+set local role authenticated;
 select id as promoted_driver_id from public.drivers where user_id='00000000-0000-0000-0000-000000000006' \gset
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000006',true);
 select pg_temp.check_result(public.current_role()='partner_admin' and
@@ -148,8 +149,7 @@ select pg_temp.denied($query$update public.profiles set role='admin_owner' where
 select pg_temp.check_result((public.admin_owner_account('  CANDIDATE@EXAMPLE.TEST  ')->>'role')='driver', 'Owner email lookup normalizes spelling');
 select pg_temp.check_result(public.admin_owner_account('missing@example.test') is null, 'unknown email result');
 select public.assign_partner_admin('00000000-0000-0000-0000-000000000008');
-select public.staff_register_partner('Created By Staff',null,null,null,null,null) as staff_partner_id \gset
-select public.owner_change_partner_status(:'staff_partner_id','rejected');
+select pg_temp.denied($query$select public.staff_register_partner('Created By Staff',null,null,null,null,null)$query$, 'permission denied');
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000008',true);
 select public.register_partner('Pendaftaran Mitra') as self_partner_id \gset
 select pg_temp.denied($query$select public.register_partner('Pendaftaran Ganda')$query$, 'sudah terhubung');
@@ -340,4 +340,42 @@ select set_config('request.jwt.claim.sub','',true);
 select pg_temp.denied($query$select * from public.activity_report(2026,'month')$query$, 'permission denied');
 select pg_temp.denied($query$select * from public.list_driver_claim_review()$query$, 'permission denied');
 select pg_temp.denied($query$select * from public.import_drivers('[]','skip')$query$, 'permission denied');
+-- Partner onboarding runs without modifying established accounts.
+select pg_temp.denied($query$select public.prepare_partner_onboarding(null,'create',null,'{}')$query$, 'permission denied');
+reset role;
+insert into auth.users(id,email,raw_user_meta_data) values
+ ('00000000-0000-0000-0000-000000000091','spoof-partner@example.test',
+  '{"whatsapp":"081234500091","role":"partner_admin","bdg_partner_attempt":"fake"}');
+select pg_temp.check_result((select role='driver' from public.profiles
+  where id='00000000-0000-0000-0000-000000000091'), 'public partner role spoof blocked');
+set local role service_role;
+select (public.prepare_partner_onboarding('00000000-0000-0000-0000-000000000002','create',null,
+  '{"name":"Objek uji","address":"Alamat uji","kabupaten":"Kota Denpasar","contact_name":"Admin uji","phone":"081234500092","email":"new-partner@example.test"}'
+)->>'attempt') as onboarding_attempt \gset
+reset role;
+insert into auth.users(id,email,raw_user_meta_data,encrypted_password)
+values ('00000000-0000-0000-0000-000000000092','new-partner@example.test',
+  jsonb_build_object('bdg_partner_attempt',:'onboarding_attempt'),'generated-hash');
+select partner_id as onboarded_partner from public.partner_users
+  where user_id='00000000-0000-0000-0000-000000000092' \gset
+select pg_temp.check_result((select status='pending' from public.partners where id=:'onboarded_partner'), 'new partner starts pending');
+set local role service_role;
+select (public.finish_partner_onboarding(:'onboarding_attempt',false)->>'sent') as sent_status \gset
+reset role;
+select pg_temp.check_result(:'sent_status'='false', 'failed email retains linked account');
+update auth.users set email_confirmed_at=now() where id='00000000-0000-0000-0000-000000000092';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+select public.approve_partner(:'onboarded_partner');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000092',true);
+select pg_temp.check_result((select state='password_required' from public.partner_account_states(array[:'onboarded_partner'::uuid])), 'generated password does not complete activation');
+select pg_temp.check_result(not public.is_partner_admin(:'onboarded_partner'), 'approved partner still requires password setup');
+reset role;
+update auth.users set encrypted_password='chosen-hash' where id='00000000-0000-0000-0000-000000000092';
+set local role authenticated;
+select pg_temp.check_result(public.is_partner_admin(:'onboarded_partner'), 'approved partner with password can operate');
+select pg_temp.check_result(not public.is_partner_admin('10000000-0000-0000-0000-000000000001'), 'partner cannot operate on another site');
+reset role;
+select pg_temp.check_result((select count(*) = 3 from public.audit_logs where partner_id=:'onboarded_partner'
+  and action in ('create_partner_admin','activate_partner_admin','approve_partner')), 'account creation, activation and approval audited');
 rollback;

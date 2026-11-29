@@ -1,5 +1,7 @@
 import os
 import re
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from pathlib import Path
 from subprocess import check_output
 from playwright.sync_api import sync_playwright, expect
@@ -15,6 +17,7 @@ visit = '20000000-0000-0000-0000-000000000001'
 commission = '30000000-0000-0000-0000-000000000001'
 correction = '40000000-0000-0000-0000-000000000001'
 errors = []
+today_wita = datetime.now(ZoneInfo("Asia/Makassar")).date().isoformat()
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=os.environ.get('BDG_CHROMIUM'), args=['--no-sandbox'])
     for viewport in [{'width': 1440, 'height': 900}, {'width': 768, 'height': 1024}, {'width': 390, 'height': 844}]:
@@ -118,10 +121,24 @@ with sync_playwright() as playwright:
                     result = {'id':partner,'name':'Mitra Fixture','status':partner_profile['status'] if role == 'partner_admin' else 'approved','kabupaten':'Kota Denpasar'}
                     if role in ['owner','admin_owner']:
                         result = [result,*added_partners]
-                elif path == 'staff_register_partner':
+                elif path == 'partner_account_states':
+                    result = ([{'partner_id':partner,'state':'legacy_linked'}] + [
+                        {'partner_id':row['id'],'state':row['activation'],'email':row['email']}
+                        for row in added_partners
+                    ]) if role in ['owner','admin_owner'] else []
+                elif path == 'partner-onboarding':
                     payload = request.post_data_json
-                    added_partners.append({'id':visit,'name':payload['p_name'],'kabupaten':payload['p_kabupaten'],'status':'pending'})
-                    result = visit
+                    if payload['action'] == 'create':
+                        details = payload['details']
+                        assert details['phone'] == '6281234567890'
+                        added_partners.append({'id':visit,'name':details['name'],
+                            'kabupaten':details['kabupaten'],'status':'pending',
+                            'email':details['email'],'activation':'email_failed'})
+                        result = {'sent':False,'message':'Akun tersimpan. Email aktivasi gagal dikirim.'}
+                    else:
+                        assert payload == {'action':'resend','partnerId':visit,'email':'new-partner@example.test'}
+                        added_partners[0]['activation'] = 'unconfirmed'
+                        result = {'sent':True,'message':'Email aktivasi berhasil dikirim.'}
                 elif path == 'approve_partner':
                     match = next(row for row in added_partners if row['id'] == request.post_data_json['p_partner_id'])
                     match['status'] = 'approved'
@@ -129,8 +146,6 @@ with sync_playwright() as playwright:
                 elif path == 'register_partner':
                     partner_profile['registered'] = True
                     result = partner
-                elif path == 'staff_link_partner_admin':
-                    result = None
                 elif path == 'search_drivers' and request.post_data_json['p_keyword'] == 'gangguan':
                     return route.fulfill(status=503, headers=headers, json={'message':'Koneksi gagal'})
                 elif path == 'search_drivers' and request.post_data_json['p_keyword'] in ['driver baru', '6281234500022']:
@@ -139,22 +154,25 @@ with sync_playwright() as playwright:
                     result = uid
                 elif path == 'search_drivers':
                     result = [{'driver_id':uid,'name':'Driver Fixture','phone':'628123456789','status':'Aktif'}]
-                elif path == 'record_partner_visit':
+                elif path == 'record_partner_visit_with_reference':
                     result = visit
-                elif path == 'partner_visit_rows':
+                elif path == 'partner_visit_rows_with_reference':
                     result = [{'id':visit,'driver_name':'Driver Fixture','guest_count':3,
-                               'visit_date':'2026-11-28','commission_status':'undetermined'}]
-                elif path == 'set_visit_commission':
+                               'visit_date':today_wita,'commission_status':'undetermined'}]
+                elif path == 'set_visit_commission_payment':
                     result = None
                 elif path == 'visits':
                     result = [{'id':visit,'visit_date':'2026-11-28','partners':{'name':'Mitra Fixture'},'drivers':{'name':'Driver Fixture'},'guest_count':3}]
                 elif path == 'list_commission_management':
                     result = [{'id':commission,'visit_id':visit,'driver':'Driver Fixture','linked':role=='driver',
-                               'partner':'Mitra Fixture','status':'paid','amount':100000,
+                               'partner':'Mitra Fixture','status':'paid','amount':100000,'visit_date':today_wita,
                                'corrections':[{'id':correction,'old_amount':100000,'new_amount':120000,'status':'pending','reason':'Fixture'}]}]
                 elif path == 'operational_report':
                     result = {'series':[{'period':'2026-11','visits':1,'guests':3,'undetermined':1,'no_commission':0,
                                         'commission':120000,'unpaid':0,'paid':100000,'corrections':20000}],
+                              'visit_details':[{'visit_date':today_wita,'reference_code':'REF-1',
+                                                'driver':'Driver Fixture','driver_phone':'628123456789',
+                                                'guest_count':3,'effective_amount':120000,'status':'paid'}],
                               'payments':[{'date':'2026-11-28','partner':'Mitra Fixture','driver':'Driver Fixture',
                                            'amount':100000,'correction':20000}]}
                 elif path == 'import_drivers':
@@ -197,9 +215,11 @@ with sync_playwright() as playwright:
                     expect(page.locator('#adminOwnerNav')).to_be_hidden()
                 page.locator('[data-page="page-partners"]').click()
                 expect(page.locator('#partnerEditor')).to_be_hidden()
+                page.locator('#partnerRows').locator('summary[aria-label="Aksi Mitra"]').click()
                 page.locator('#partnerRows').get_by_role('button', name='Detail', exact=True).click()
                 expect(page.locator('#staffDataDetailFields')).to_contain_text('Mitra Fixture')
                 page.locator('#closeStaffDataDetail').click()
+                page.locator('#partnerRows').locator('summary[aria-label="Aksi Mitra"]').click()
                 page.locator('#partnerRows').get_by_role('button', name='Edit', exact=True).click()
                 expect(page.locator('#partner_kabupaten')).to_have_value('Kota Denpasar')
                 page.locator('#partnerForm').get_by_role('button', name='Batal').click()
@@ -207,19 +227,26 @@ with sync_playwright() as playwright:
                 page.locator('#addPartnerButton').click()
                 page.locator('#partner_name').fill('Mitra Modal')
                 page.locator('#partner_kabupaten').select_option('Denpasar')
-                page.locator('#partnerEditor').get_by_role('button',name='Simpan Mitra').click()
+                page.locator('#partner_address').fill('Alamat Fixture')
+                page.locator('#partner_contact_name').fill('Admin Fixture')
+                page.locator('#partner_phone').fill('+62 812-3456-7890')
+                page.locator('#partner_email').fill('new-partner@example.test')
+                page.locator('#partnerSubmit').click()
                 expect(page.locator('#partnerEditor')).to_be_hidden()
                 expect(page.locator('#partnerRows')).to_contain_text('Mitra Modal')
                 page.locator('#partnerStatusFilter').select_option('pending')
                 expect(page.locator('#partnerRows')).not_to_contain_text('Mitra Fixture')
                 page.locator('#partnerStatusFilter').select_option('')
                 recent_partner = page.locator('#partnerRows tr').filter(has_text='Mitra Modal')
+                recent_partner.locator('summary[aria-label="Aksi Mitra"]').click()
                 recent_partner.get_by_role('button',name='Setujui').click()
                 expect(recent_partner).to_contain_text('Disetujui')
-                page.locator('#partnerRows tr').filter(has_text='Mitra Fixture').get_by_role('button', name='Tautkan Admin').click()
-                expect(page.locator('#partnerListMessage')).to_contain_text('berhasil ditautkan')
-                assert any(name == 'staff_link_partner_admin' and payload['p_partner_id'] == partner
-                           for name, payload in calls)
+                expect(recent_partner).to_contain_text('Email aktivasi gagal dikirim')
+                recent_partner.locator('summary[aria-label="Aksi Mitra"]').click()
+                recent_partner.get_by_role('button',name='Kirim Ulang Email Aktivasi').click()
+                expect(recent_partner).to_contain_text('Email belum dikonfirmasi')
+                expect(page.locator('#partnerListMessage')).to_contain_text('berhasil dikirim')
+                expect(page.locator('#partnerRows').get_by_role('button',name='Tautkan Admin')).to_have_count(0)
                 if role == 'owner':
                     page.locator('#adminOwnerNav').click()
                     expect(page.locator('#adminEditor')).to_be_hidden()
@@ -267,6 +294,7 @@ with sync_playwright() as playwright:
                 for keyword in ['I WAYAN SURYA','i wayan surya','Wayan  Sur','081234500022','+62 812-3450-0022']:
                     page.locator('#search').fill(keyword)
                     expect(page.locator('#driverRows')).to_contain_text('Menunggu')
+                page.locator('#driverRows summary[aria-label="Aksi Driver"]').click()
                 page.locator('#driverRows').get_by_role('button', name='Detail').click()
                 expect(page.locator('#detailAccount')).to_have_text('Belum Terhubung')
                 expect(page.locator('#driverProvenance')).to_contain_text('Ditambahkan oleh Admin Mitra')
@@ -304,6 +332,7 @@ with sync_playwright() as playwright:
                 expect(page.locator('#driverRows')).to_contain_text('I Wayan')
                 page.locator('#driverStatusFilter').select_option('')
                 expect(page.locator('#driverEditor')).to_be_hidden()
+                page.locator('#driverRows summary[aria-label="Aksi Driver"]').click()
                 page.locator('#driverRows').get_by_role('button',name='Edit').click()
                 expect(page.locator('#formTitle')).to_have_text('Edit Data Driver')
                 expect(page.locator('#nama')).to_have_value('I Wayan  Surya')
@@ -315,6 +344,7 @@ with sync_playwright() as playwright:
                 dialog_choices['discard'] = True
                 page.keyboard.press('Escape')
                 expect(page.locator('#driverEditor')).to_be_hidden()
+                page.locator('#driverRows summary[aria-label="Aksi Driver"]').click()
                 page.locator('#driverRows').get_by_role('button',name='Edit').click()
                 page.locator('#alamat').fill('Alamat disimpan')
                 page.locator('#saveButton').click()
@@ -378,7 +408,7 @@ with sync_playwright() as playwright:
                 assert any(name == 'update_partner_profile' and payload['p_kabupaten'] == 'Denpasar'
                            for name, payload in calls)
                 page.locator('[data-mitra-page="mitraCommissionPanel"]').click()
-                expect(page.locator('#mitraCommissionList')).to_contain_text('belum memiliki akun Bali Driver & Guide yang terhubung')
+                expect(page.locator('#mitraUndetermined')).to_contain_text('Ketik nama, WhatsApp atau kode referensi')
                 page.locator('[data-mitra-page="mitraSearchPanel"]').click()
                 page.locator('#mitraKeyword').fill('gangguan')
                 page.get_by_role('button', name='Cari Driver').click()
@@ -403,22 +433,25 @@ with sync_playwright() as playwright:
                 assert sum(name == 'partner_add_driver' for name, _ in calls) == 1
                 page.locator('#mitraKeyword').fill('Driver Fixture')
                 page.get_by_role('button', name='Cari Driver').click()
-                page.locator('#mitraSearchRows').get_by_role('button', name='Catat Kunjungan').click()
+                page.locator('#mitraSearchRows').get_by_role('button', name='Registrasi').click()
                 page.locator('#visitGuestCount').fill('3')
                 page.locator('#visitOrigin').fill('Asal')
                 page.locator('#visitAccommodation').fill('Hotel')
                 page.locator('#visitSave').click()
-                expect(page.locator('#mitraMessage')).to_contain_text('Komisi belum ditentukan')
-                assert any(name == 'record_partner_visit' and payload['p_partner_id'] == partner and payload['p_amount'] is None
+                expect(page.locator('#mitraMessage')).to_contain_text('Registrasi berhasil disimpan')
+                assert any(name == 'record_partner_visit_with_reference' and payload['p_partner_id'] == partner and payload['p_amount'] is None
                            for name, payload in calls)
                 expect(page.locator('#mitraToday')).to_be_visible()
-                page.locator('#mitraToday').get_by_role('button', name='Tidak Ada Komisi').click()
+                page.locator('[data-mitra-page="mitraCommissionPanel"]').click()
+                page.locator('#mitraCommissionKeyword').fill('Driver Fixture')
+                page.locator('#mitraUndetermined .commission-dot-toggle').click()
+                page.locator('#mitraUndetermined').get_by_role('button', name='Tidak Ada Komisi').click()
                 expect(page.locator('#mitraMessage')).to_contain_text('Status komisi berhasil diperbarui')
-                assert any(name == 'set_visit_commission' and payload['p_no_commission'] is True
+                assert any(name == 'set_visit_commission_payment' and payload['p_no_commission'] is True
                            for name, payload in calls)
                 page.locator('[data-mitra-page="mitraReport"]').click()
                 report = '#mitraReport'
-                expect(page.locator(report)).to_contain_text('Riwayat pembayaran')
+                expect(page.locator(report)).to_contain_text('Jumlah kunjungan: 1')
                 assert any(name == 'operational_report' and payload['p_partner_id'] == partner for name,payload in calls)
             else:
                 expect(page.locator('#driverClaims')).to_contain_text('Menunggu verifikasi')
@@ -427,16 +460,20 @@ with sync_playwright() as playwright:
                 assert any(name == 'decide_commission_correction' and payload['p_accept'] for name,payload in calls)
                 report = None
             if report:
-                page.locator(report).get_by_label('Periode').select_option('day')
+                if role != 'partner_admin':
+                    page.locator(report).get_by_label('Periode').select_option('day')
                 expect(page.locator(report)).to_contain_text('120.000')
                 with page.expect_download() as info:
                     page.locator(report).get_by_role('button',name='Ekspor Excel').click()
-                assert info.value.suggested_filename.startswith('laporan-harian-')
-                exported = page.evaluate("""values => {
+                assert info.value.suggested_filename.startswith('laporan-' if role == 'partner_admin' else 'laporan-harian-')
+                exported = page.evaluate("""({values,sheet}) => {
                     const workbook = XLSX.read(new Uint8Array(values), {type:'array'});
-                    return XLSX.utils.sheet_to_json(workbook.Sheets.Aktivitas,{header:1});
-                }""", list(Path(info.value.path()).read_bytes()))
-                assert exported[1] == ['2026-11',1,3,1,0,120000,0,100000,20000], exported
+                    return XLSX.utils.sheet_to_json(workbook.Sheets[sheet],{header:1});
+                }""", {'values':list(Path(info.value.path()).read_bytes()),
+                       'sheet':'Laporan' if role == 'partner_admin' else 'Aktivitas'})
+                expected = ([today_wita,'REF-1','Driver Fixture','628123456789',3,120000,'Paid']
+                            if role == 'partner_admin' else ['2026-11',1,3,1,0,120000,0,100000,20000])
+                assert exported[1] == expected, exported
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (role,viewport)
             print(role, viewport['width'], 'OK')
             page.close()

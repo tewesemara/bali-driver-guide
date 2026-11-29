@@ -881,7 +881,7 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
           <option value="suspended">Ditangguhkan</option>
         </select>
         <p id="partnerListMessage" role="status"></p>
-        <div class="table-wrap"><table><thead><tr><th>Nama</th><th>Kabupaten</th><th>WhatsApp</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="partnerRows"></tbody></table></div>
+        <div class="table-wrap"><table><thead><tr><th>Nama</th><th>Kabupaten</th><th>WhatsApp</th><th>Persetujuan</th><th>Aktivasi akun</th><th>Aksi</th></tr></thead><tbody id="partnerRows"></tbody></table></div>
       </div>
     </section>
     <section id="page-admin-owners" class="page-section hidden">
@@ -1020,7 +1020,7 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 
 <dialog id="partnerEditor" class="data-dialog" aria-labelledby="partnerEditorTitle">
  <div class="detail-header"><h3 id="partnerEditorTitle">Tambah Mitra</h3><button type="button" class="secondary" data-close-dialog>Tutup</button></div>
- <form id="partnerForm"><input type="hidden" id="partnerEditId"><div class="grid"><div><label for="partner_name">Nama objek wisata</label><input id="partner_name" required ></div><div><label for="partner_kabupaten">Kabupaten/Kota</label><select id="partner_kabupaten"></select></div><div><label for="partner_address">Alamat</label><input id="partner_address"  ></div><div><label for="partner_contact_name">Nama kontak</label><input id="partner_contact_name"  ></div><div><label for="partner_phone">WhatsApp</label><input id="partner_phone"  ></div><div><label for="partner_email">Email</label><input id="partner_email"  type="email"></div></div><div class="actions"><button class="primary" type="submit">Simpan Mitra</button><button class="secondary" type="button" data-close-dialog>Batal</button></div></form>
+ <form id="partnerForm"><input type="hidden" id="partnerEditId"><div class="grid"><div><label for="partner_name">Nama objek wisata</label><input id="partner_name" required ></div><div><label for="partner_kabupaten">Kabupaten/Kota</label><select id="partner_kabupaten"></select></div><div><label for="partner_address">Alamat</label><input id="partner_address"  ></div><div><label for="partner_contact_name">Nama Admin Mitra</label><input id="partner_contact_name"  ></div><div><label for="partner_phone">WhatsApp</label><input id="partner_phone"  ></div><div><label for="partner_email">Email</label><input id="partner_email"  type="email"></div></div><div class="actions"><button class="primary" id="partnerSubmit" type="submit">Simpan Mitra &amp; Buat Akun</button><button class="secondary" type="button" data-close-dialog>Batal</button></div></form>
  <p id="partnerMessage" class="message" role="status"></p>
 </dialog>
 <dialog id="adminEditor" class="data-dialog" aria-labelledby="adminEditorTitle">
@@ -1542,7 +1542,7 @@ async function saveNewPassword() {
 
     await db.auth.signOut();
     window.passwordRecoveryMode = false;
-    if (adminInvitationPage) history.replaceState(null, "", location.pathname);
+    if (adminInvitationPage || new URLSearchParams(location.search).has("partner-activate")) history.replaceState(null, "", location.pathname);
 
     showLoginForm();
 
@@ -2288,6 +2288,11 @@ function closeStaffEditors(force = false) {
 }
 elBDG("closeStaffDataDetail").onclick = () => elBDG("staffDataDetail").close();
 
+const partnerAccountLabels = {
+  active:"Aktif", legacy_linked:"Akun lama tertaut", legacy_member:"Keanggotaan lama",
+  no_account:"Belum ada akun", unconfirmed:"Email belum dikonfirmasi",
+  password_required:"Password belum dibuat", email_failed:"Email aktivasi gagal dikirim"
+};
 const partnerStatuses = {approved:"Disetujui",pending:"Menunggu Persetujuan",rejected:"Ditolak",suspended:"Ditangguhkan"};
 async function loadPartners() {
   if (!staffBDG()) return;
@@ -2295,7 +2300,16 @@ async function loadPartners() {
     const data = await operationPages(() => db.from("partners")
       .select("id,name,kabupaten,address,contact_name,phone,email,status").order("name").order("id"));
     if (!staffBDG()) return;
-    partnerData = data;
+    const states = new Map();
+    for (let offset = 0; offset < data.length; offset += 100) {
+      const {data: accounts, error} = await db.rpc("partner_account_states", {
+        p_ids: data.slice(offset, offset + 100).map(row => row.id)
+      });
+      if (error) throw error;
+      for (const account of accounts || []) states.set(account.partner_id, account);
+    }
+    if (!staffBDG()) return;
+    partnerData = data.map(row => ({...row, account:states.get(row.id)}));
     staffCountCards(elBDG("partnerCounts"), [["Total Mitra",data.length],
       ...Object.entries(partnerStatuses).map(([key,label]) => [label,data.filter(row => row.status === key).length])]);
     renderPartners();
@@ -2309,6 +2323,10 @@ function openPartnerEditor(partner) {
   elBDG("partnerEditId").value = partner?.id || "";
   if (partner) fillPartnerForm("partner",partner);
   elBDG("partnerEditorTitle").textContent = partner ? "Edit Data Mitra" : "Tambah Mitra";
+  elBDG("partnerSubmit").textContent = partner ? "Simpan Mitra" : "Simpan Mitra & Buat Akun";
+  for (const key of partnerKeys) {
+    elBDG("partner_"+key).required = !partner || key === "name";
+  }
   message("partnerMessage","");
   staffEditors.partner.open();
 }
@@ -2324,7 +2342,7 @@ function renderPartners() {
   tbody.replaceChildren();
   for (const p of rows) {
     const row = tbody.insertRow();
-    for (const value of [p.name,p.kabupaten,p.phone,partnerStatuses[p.status] || p.status]) row.insertCell().textContent = value || "—";
+    for (const value of [p.name,p.kabupaten,p.phone,partnerStatuses[p.status] || p.status,partnerAccountLabels[p.account?.state]]) row.insertCell().textContent = value || "—";
     const cell = row.insertCell();
     const dropdown=operationNode("details");dropdown.className="owner-driver-actions";
     const toggle=operationNode("summary","▾");toggle.setAttribute("aria-label","Aksi Mitra");
@@ -2333,10 +2351,17 @@ function renderPartners() {
     const add = (label, handler) => {const button=operationButton(label,()=>{dropdown.open=false;handler();});if(["Nonaktifkan","Tolak"].includes(label))button.className="danger";actions.append(button);};
     add("Detail", () => showStaffDataDetail("Detail Mitra", [
       ["Nama objek wisata",p.name],["Kabupaten/Kota",p.kabupaten],["Alamat",p.address],
-      ["Nama kontak",p.contact_name],["WhatsApp",p.phone],["Email",p.email],["Status",partnerStatuses[p.status]]
+      ["Nama Admin Mitra",p.contact_name],["WhatsApp",p.phone],["Email kontak",p.email],
+      ["Email akun",p.account?.email],["Persetujuan",partnerStatuses[p.status]],
+      ["Aktivasi akun",partnerAccountLabels[p.account?.state]]
     ]));
     add("Edit", () => openPartnerEditor(p));
-    if (p.status !== "rejected") add("Tautkan Admin", () => linkPartnerAdmin(p));
+    if (["pending","approved"].includes(p.status)) {
+      if (p.account?.state === "no_account") add("Buat Akun Admin Mitra", () => managePartnerAccount(p,"existing"));
+      if (["unconfirmed","email_failed","password_required"].includes(p.account?.state)) {
+        add("Kirim Ulang Email Aktivasi", () => managePartnerAccount(p,"resend"));
+      }
+    }
     if (p.status === "pending") add("Setujui", () => partnerAction("approve_partner",{p_partner_id:p.id}));
     if (window.currentRole === "owner") {
       add("Lihat Dashboard Mitra", () => openOwnerPreview("partner",p.id));
@@ -2349,30 +2374,26 @@ function renderPartners() {
 }
 elBDG("partnerStatusFilter").onchange = renderPartners;
 
-function linkPartnerAdmin(partner) {
-  if (!staffBDG()) return;
-  const dialog=operationNode("dialog");dialog.className="driver-detail-modal";dialog.style.width="min(480px,92vw)";
-  const heading=operationNode("div");heading.className="detail-header";
-  const exit=operationButton("Exit",()=>dialog.close());exit.classList.add("bdg-exit");
-  heading.append(operationNode("h3","Tautkan Admin Mitra"),exit);
-  const form=operationNode("form"), label=operationNode("label","Email akun terverifikasi");
-  const email=operationNode("input");email.type="email";email.required=true;email.autocomplete="email";label.append(email);
-  const status=operationNode("p");status.setAttribute("role","status");
-  const submit=operationNode("button","Tautkan Admin");submit.type="submit";submit.className="primary";
-  form.append(label,operationNode("p","Berikan akses Admin Mitra hanya kepada akun yang berwenang mengelola "+partner.name+"."),submit,status);
-  dialog.append(heading,operationNode("p",partner.name),form);
-  dialog.addEventListener("close",()=>dialog.remove(),{once:true});
-  form.onsubmit=async event=>{
-    event.preventDefault();if(!staffBDG()||submit.disabled)return;
-    submit.disabled=true;status.textContent="Sedang menautkan akun…";
-    try {
-      const {error}=await db.rpc("staff_link_partner_admin",{p_partner_id:partner.id,p_email:email.value.trim()});
-      if(error)throw error;
-      message("partnerListMessage","Akun Admin Mitra berhasil ditautkan.","success");dialog.close();
-    }catch(error){status.textContent=error.message||"Gagal menautkan akun.";status.style.color="#982b2b";}
-    finally{submit.disabled=false;}
-  };
-  document.body.append(dialog);dialog.showModal();email.focus();
+const partnerAccountRequests = new Set();
+async function managePartnerAccount(partner, action) {
+  if (!staffBDG() || partnerAccountRequests.has(partner.id)) return;
+  const email = action === "resend" ? partner.account.email : partner.email;
+  if (!email) {
+    message("partnerListMessage","Lengkapi email Admin Mitra melalui Edit.","error");
+    return;
+  }
+  if (!confirm("Kirim email aktivasi Admin Mitra ke " + email + "?")) return;
+  partnerAccountRequests.add(partner.id);
+  message("partnerListMessage","Sedang memproses akun…");
+  try {
+    const result = await invokeInvitation("partner-onboarding",{action,partnerId:partner.id,email});
+    await loadPartners();
+    if (staffBDG()) message("partnerListMessage",result.message,result.sent ? "success" : "error");
+  } catch (error) {
+    if (staffBDG()) message("partnerListMessage",error.message,"error");
+  } finally {
+    partnerAccountRequests.delete(partner.id);
+  }
 }
 
 async function partnerAction(fn,args){
@@ -2385,15 +2406,29 @@ elBDG("partnerForm").addEventListener("submit",async event => {
   if (!staffBDG() || editor.saving) return;
   const args = Object.fromEntries(partnerKeys.map(key => ["p_"+key,elBDG("partner_"+key).value.trim()]));
   const id = elBDG("partnerEditId").value;
-  if (id) args.p_partner_id = id;
+  const details = Object.fromEntries(partnerKeys.map(key => [key,args["p_"+key]]));
+  if (id) {
+    args.p_partner_id = id;
+  } else {
+    details.phone = normalizeWhatsApp(details.phone);
+    if (partnerKeys.some(key => !details[key])) {
+      message("partnerMessage","Lengkapi semua kolom dan gunakan nomor WhatsApp Indonesia yang valid.","error");
+      return;
+    }
+  }
   editor.setSaving(true);
   message("partnerMessage","Sedang menyimpan Mitra…");
   try {
-    const {error} = await db.rpc(id ? "update_partner_profile" : "staff_register_partner",args);
-    if (error) throw error;
+    let result = {message:"Mitra berhasil disimpan.",sent:true};
+    if (id) {
+      const {error} = await db.rpc("update_partner_profile",args);
+      if (error) throw error;
+    } else {
+      result = await invokeInvitation("partner-onboarding",{action:"create",details});
+    }
     editor.close(true);
     await Promise.all([loadPartners(),loadDashboardStats()]);
-    if (staffBDG()) message("partnerListMessage","Mitra berhasil disimpan.","success");
+    if (staffBDG()) message("partnerListMessage",result.message,result.sent ? "success" : "error");
   } catch (error) {
     message("partnerMessage",error.message,"error");
   } finally {
@@ -2461,8 +2496,8 @@ async function loadAdminOwners() {
     if (window.currentRole === "owner") message("adminListMessage",error.message,"error");
   }
 }
-async function sendAdminInvitation(payload) {
-  const {data,error} = await db.functions.invoke("admin-owner-invite",{body:payload});
+async function invokeInvitation(name,payload) {
+  const {data,error} = await db.functions.invoke(name,{body:payload});
   if (error) {
     const response = error.context;
     if (response instanceof Response) {
@@ -2472,6 +2507,9 @@ async function sendAdminInvitation(payload) {
     throw Error("Gagal menghubungi layanan undangan. Silakan coba kembali.");
   }
   return data;
+}
+function sendAdminInvitation(payload) {
+  return invokeInvitation("admin-owner-invite",payload);
 }
 function resetAdminCheck() {
   checkedAdminEmail = "";
@@ -2643,6 +2681,18 @@ async function loadMitraProfile(){
  else{
  const {data:p,error}=await db.from("partners").select("id,name,kabupaten,address,contact_name,phone,email,status").eq("id",members[0].partner_id).single();if(error)throw error;
  if(window.currentRole!=="partner_admin")return;
+ const {data:states,error:activationError}=await db.rpc("partner_account_states",{p_ids:[p.id]});
+ if(activationError)throw activationError;
+ if(window.currentRole!=="partner_admin")return;
+ const activation=states?.[0]?.state;
+ if(activation==="password_required"){
+   window.passwordRecoveryMode=true;
+   window.currentRole=null;
+   elBDG("partnerDashboard").classList.add("hidden");
+   elBDG("loginPage").classList.remove("hidden");
+   showRecoveryForm();
+   return;
+ }
  mitraId=p.id;mitraProfile=p;elBDG("mitraTitle").textContent=p.name;mitraApproved=p.status==="approved";elBDG("mitraSearchForm").classList.toggle("hidden",!mitraApproved);elBDG("mitraServices").textContent=mitraApproved?"Cari driver berdasarkan nama atau WhatsApp.":"Pencarian driver tersedia setelah mitra disetujui.";fillPartnerForm("mitra", p);
  elBDG("mitraStatus").textContent="Status: "+(({pending:"Menunggu persetujuan Owner atau Admin Owner",approved:"Aktif",rejected:"Ditolak",suspended:"Nonaktif"})[p.status]||p.status);
  elBDG("mitraMenu").classList.remove("hidden");
