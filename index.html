@@ -463,6 +463,10 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 .driver-detail-modal::backdrop { background:#102b24aa; }
 #adminEmail { overflow-wrap:anywhere; }
 .topbar > div { min-width:0; }
+.mitra-identity-card {flex-wrap:nowrap;}
+.mitra-identity-card h3,.mitra-identity-card p {overflow-wrap:anywhere;}
+.mitra-identity-card h3 {margin:0;}
+.mitra-identity-card p {margin:4px 0 0;white-space:pre-line;}
 @media(max-width:1050px) { .stats-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:650px) {
   .card { padding:16px; }
@@ -1159,7 +1163,10 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 <div class="card" id="driverHistory"></div>
 <div class="card"><h3>Komisi dan Permintaan Koreksi</h3><button type="button" id="driverCommissionReload" class="secondary">Muat ulang</button><p id="driverCommissionMsg" role="status"></p><div id="driverCommissionList"></div></div></div>
 
-<div id="partnerDashboard" class="hidden" style="max-width:1100px;margin:24px auto;padding:0 16px"><div class="card topbar"><div><h3>Bali Driver &amp; Guide</h3><p>Dashboard Admin Mitra</p><span id="mitraAccount"></span></div><button id="mitraLogout" class="danger">Keluar</button></div><nav class="card actions mitra-menu hidden" id="mitraMenu" aria-label="Menu Admin Mitra">
+<div id="partnerDashboard" class="hidden" style="max-width:1100px;margin:24px auto;padding:0 16px"><div class="card topbar mitra-identity-card">
+  <div><h3 id="mitraIdentityName">Profil Mitra</h3><p id="mitraIdentityAddress">Alamat belum diisi</p></div>
+  <button id="mitraLogout" class="danger">Keluar</button>
+</div><nav class="card actions mitra-menu hidden" id="mitraMenu" aria-label="Menu Admin Mitra">
   <button type="button" class="secondary" data-mitra-page="mitraHome">Dashboard</button>
   <button type="button" class="secondary" data-mitra-page="mitraSearchPanel" data-active-mitra>Registrasi Driver</button>
   <button type="button" class="secondary" data-mitra-page="mitraToday" data-active-mitra>Kunjungan Hari Ini</button>
@@ -1696,7 +1703,7 @@ async function logout() {
   resetMitraSearch();
   document.getElementById("mitraForm").reset();
   document.getElementById("mitraSave").disabled=true;
-  document.getElementById("mitraAccount").textContent="";
+  renderMitraIdentity();
   document.getElementById("mitraStatus").textContent="";
   document.getElementById("mitraMessage").textContent="";
   drivers = [];
@@ -2848,6 +2855,10 @@ let visitSaving=false;
 let visitRequestId=null;
 function clearVisit(){selectedVisitDriver=null;visitRequestId=null;elBDG("mitraVisitForm").reset();elBDG("mitraVisitForm").classList.add("hidden");elBDG("visitDriverName").textContent="";}
 function resetMitraSearch(){clearVisit();resetDriverIntake();elBDG("visitMessage").textContent="";searchEpoch++;mitraApproved=false;elBDG("mitraSearchForm").classList.add("hidden");elBDG("mitraSearchTable").classList.add("hidden");elBDG("mitraSearchRows").replaceChildren();elBDG("mitraSearchForm").reset();elBDG("mitraSearchMessage").textContent="";elBDG("mitraSearchButton").disabled=false;}
+function renderMitraIdentity(profile) {
+  elBDG("mitraIdentityName").textContent=profile?.name?.trim() || "Profil Mitra";
+  elBDG("mitraIdentityAddress").textContent=profile?.address?.trim() || "Alamat belum diisi";
+}
 let mitraBusy=false;
 async function openMitraDashboard(){
  window.currentRole="partner_admin";
@@ -2858,7 +2869,7 @@ async function openMitraDashboard(){
 }
 async function loadMitraProfile(){
  if(window.currentRole!=="partner_admin"||mitraBusy)return;
- mitraBusy=true;mitraId=null;mitraProfile=null;resetMitraSearch();elBDG("mitraSave").disabled=true;
+ mitraBusy=true;mitraId=null;mitraProfile=null;renderMitraIdentity();resetMitraSearch();elBDG("mitraSave").disabled=true;
  elBDG("mitraTitle").textContent="Objek Wisata";elBDG("mitraStatus").textContent="Memuat profil…";
  elBDG("mitraMenu").classList.add("hidden");elBDG("mitraCreateProfile").classList.add("hidden");
  mitraSummary.clear();closeMitraProfile();
@@ -2866,7 +2877,6 @@ async function loadMitraProfile(){
  const {data:auth,error:authError}=await db.auth.getUser();if(authError||!auth.user)throw new Error("Sesi tidak valid");
  const {data:members,error:memberError}=await db.from("partner_users").select("partner_id").eq("user_id",auth.user.id).eq("role","partner_admin");if(memberError)throw memberError;
  if(window.currentRole!=="partner_admin")return;
- elBDG("mitraAccount").textContent=auth.user.email||"";
  if(members.length>1)throw new Error("Akun memiliki beberapa mitra. Hubungi Owner.");
  if(!members.length){elBDG("mitraStatus").textContent="Belum ada objek wisata terdaftar.";elBDG("mitraCreateProfile").classList.remove("hidden");}
  else{
@@ -2886,7 +2896,7 @@ async function loadMitraProfile(){
    if(temporaryPasswordPartnerId) message("loginMessage","Ganti password sementara sebelum membuka Dashboard Mitra.");
    return;
  }
- mitraId=p.id;mitraProfile=p;elBDG("mitraTitle").textContent=p.name;mitraApproved=p.status==="approved";elBDG("mitraSearchForm").classList.toggle("hidden",!mitraApproved);elBDG("mitraServices").textContent=mitraApproved?"Cari driver berdasarkan nama atau WhatsApp.":"Pencarian driver tersedia setelah mitra disetujui.";fillPartnerForm("mitra", p);
+ mitraId=p.id;mitraProfile=p;renderMitraIdentity(p);elBDG("mitraTitle").textContent=p.name;mitraApproved=p.status==="approved";elBDG("mitraSearchForm").classList.toggle("hidden",!mitraApproved);elBDG("mitraServices").textContent=mitraApproved?"Cari driver berdasarkan nama atau WhatsApp.":"Pencarian driver tersedia setelah mitra disetujui.";fillPartnerForm("mitra", p);
  elBDG("mitraStatus").textContent="Status: "+(({pending:"Menunggu persetujuan Owner atau Admin Owner",approved:"Aktif",rejected:"Ditolak",suspended:"Nonaktif"})[p.status]||p.status);
  elBDG("mitraMenu").classList.remove("hidden");
  for (const button of mitraPages) if (button.hasAttribute("data-active-mitra")) button.classList.toggle("hidden",!mitraApproved);

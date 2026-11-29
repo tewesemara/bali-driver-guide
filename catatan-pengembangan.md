@@ -157,3 +157,7 @@ Aplikasi menyimpan satu role per akun. Penunjukan Driver atau Admin Mitra yang s
 Pengiriman email melalui SMTP produksi belum diuji ke penerima nyata. Uji email mengandalkan GoTrue, PostgREST, dan Mailpit lokal.
 
 Rilis produksi memasang Edge Function `admin-owner-invite` versi 1 dan mencatat `20261128153324_admin_owner_invites.sql` sebagai versi Supabase `20261128154033`. Endpoint menolak permintaan tanpa sesi dan token tidak valid. Pemeriksaan produksi memverifikasi trigger, RLS, serta pemisahan hak pengguna dan layanan server.
+
+### Pekerjaan lanjutan — logo Admin Mitra
+
+Tambahkan unggah, ganti, dan hapus logo di Pengaturan Profil. Kartu identitas menempatkan logo di kiri nama dan alamat jika tersedia. Gunakan susunan nama dan alamat untuk profil tanpa logo. Batasi perubahan dan akses penyimpanan logo ke Mitra yang bersangkutan.

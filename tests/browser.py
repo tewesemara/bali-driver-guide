@@ -39,7 +39,9 @@ with sync_playwright() as playwright:
             added_drivers = []
             added_partners = []
             admin_list = []
-            partner_profile = {"registered": role != "partner_admin", "status": "pending"}
+            partner_profile = {"registered": role != "partner_admin", "status": "pending",
+                               "id":partner,"name":"Mitra Fixture","address":None}
+            mitra_account = {"id":uid,"email":"fixture@example.test"}
             for url in assets:
                 page.route(url, lambda route: route.fulfill(
                     body=assets[route.request.url], headers={'access-control-allow-origin':'*'}, content_type='application/javascript'))
@@ -52,7 +54,7 @@ with sync_playwright() as playwright:
                 headers = {'access-control-allow-origin': '*', 'content-range': '0-0/1'}
                 if request.method == 'OPTIONS':
                     return route.fulfill(status=204, headers={**headers, 'access-control-allow-methods':'GET,POST,PATCH,HEAD,OPTIONS', 'access-control-allow-headers':'*'})
-                record = {'id': uid, 'email': 'fixture@example.test'}
+                record = mitra_account if role == 'partner_admin' else {'id':uid,'email':'fixture@example.test'}
                 if path == 'token':
                     result = {'access_token': 'a.b.c', 'refresh_token': 'refresh', 'token_type': 'bearer', 'expires_in': 3600, 'user': record}
                 elif path == 'driver-onboarding':
@@ -126,11 +128,16 @@ with sync_playwright() as playwright:
                     result = [{'partner_id':partner,'actor_id':uid,'created_at':'2026-11-28T05:00:00Z',
                                'new_data':{'notes':'Periksa plat'}}]
                 elif path == 'partner_users':
-                    result = [{'partner_id':partner}] if partner_profile['registered'] else []
+                    if role == 'partner_admin':
+                        assert f"user_id=eq.{record['id']}" in request.url
+                    result = [{'partner_id':partner_profile['id']}] if partner_profile['registered'] else []
                 elif path == 'partners':
                     result = {'id':partner,'name':'Mitra Fixture','status':partner_profile['status'] if role == 'partner_admin' else 'approved','kabupaten':'Kota Denpasar'}
                     if role in ['owner','admin_owner']:
                         result = [result,*added_partners]
+                    else:
+                        assert f"id=eq.{partner_profile['id']}" in request.url
+                        result.update(id=partner_profile['id'],name=partner_profile['name'],address=partner_profile['address'])
                 elif path == 'partner_account_states':
                     result = ([{'partner_id':partner,'state':'legacy_linked'}] + [
                         {'partner_id':row['id'],'state':row['activation'],'email':row['email']}
@@ -166,6 +173,10 @@ with sync_playwright() as playwright:
                 elif path == 'approve_partner':
                     match = next(row for row in added_partners if row['id'] == request.post_data_json['p_partner_id'])
                     match['status'] = 'approved'
+                    result = None
+                elif path == 'update_partner_profile' and role == 'partner_admin':
+                    values = request.post_data_json
+                    partner_profile.update(name=values['p_name'],address=values['p_address'])
                     result = None
                 elif path == 'register_partner':
                     partner_profile['registered'] = True
@@ -465,6 +476,9 @@ with sync_playwright() as playwright:
                 page.locator('#mitra_kabupaten').select_option('Denpasar')
                 page.locator('#mitraSave').click()
                 expect(page.locator('#mitraStatus')).to_contain_text('Menunggu persetujuan')
+                expect(page.locator('#mitraIdentityName')).to_have_text('Mitra Fixture')
+                expect(page.locator('#mitraIdentityAddress')).to_have_text('Alamat belum diisi')
+                expect(page.locator('.mitra-identity-card')).not_to_contain_text(mitra_account['email'])
                 expect(page.locator('#mitraCreateProfile')).to_be_hidden()
                 expect(page.locator('#mitraForm')).to_be_hidden()
                 expect(page.locator('[data-mitra-page="mitraSearchPanel"]')).to_be_hidden()
@@ -477,8 +491,20 @@ with sync_playwright() as playwright:
                 page.locator('#mitraEditProfile').click()
                 expect(page.locator('#mitra_kabupaten')).to_have_value('Kota Denpasar')
                 page.locator('#mitra_kabupaten').select_option('Denpasar')
+                long_address = 'Jalan Pengujian Utama Nomor 123, Banjar Pengujian, Desa dan Kecamatan Pengujian, Kabupaten Gianyar, Bali 80582'
+                page.locator('#mitra_name').fill('UC SILVER Uji')
+                page.locator('#mitra_address').fill(long_address)
                 page.locator('#mitraSave').click()
                 expect(page.locator('#mitraForm')).to_be_hidden()
+                expect(page.locator('#mitraIdentityName')).to_have_text('UC SILVER Uji')
+                expect(page.locator('#mitraIdentityAddress')).to_have_text(long_address)
+                address_bounds = page.locator('#mitraIdentityAddress').bounding_box()
+                logout_bounds = page.locator('#mitraLogout').bounding_box()
+                assert logout_bounds['x'] >= address_bounds['x'] + address_bounds['width']
+                assert logout_bounds['x'] + logout_bounds['width'] <= viewport['width']
+                if viewport['width'] == 390:
+                    assert address_bounds['height'] > 32 and logout_bounds['height'] >= 36
+
                 assert any(name == 'update_partner_profile' and payload['p_kabupaten'] == 'Denpasar'
                            for name, payload in calls)
                 page.locator('[data-mitra-page="mitraCommissionPanel"]').click()
@@ -555,6 +581,22 @@ with sync_playwright() as playwright:
                 expected = ([today_wita,'REF-1','Driver Fixture','628123456789',3,120000,'Paid']
                             if role == 'partner_admin' else ['2026-11',1,3,1,0,120000,0,100000,20000])
                 assert exported[1] == expected, exported
+            if role == 'partner_admin':
+                page.locator('#mitraLogout').click()
+                expect(page.locator('#partnerDashboard')).to_be_hidden()
+                mitra_account.update(id="00000000-0000-0000-0000-000000000202",email="second-mitra@example.test")
+                partner_profile.update(id="10000000-0000-0000-0000-000000000202",name="Mitra Kedua",
+                                       address="Jalan Mitra Kedua, Singaraja")
+                page.locator('#email').fill(mitra_account['email'])
+                page.locator('#password').fill('fixture-password')
+                page.locator('#loginButton').click()
+                expect(page.locator('#mitraIdentityName')).to_have_text('Mitra Kedua')
+                expect(page.locator('#mitraIdentityAddress')).to_have_text('Jalan Mitra Kedua, Singaraja')
+                expect(page.locator('.mitra-identity-card')).not_to_contain_text('UC SILVER Uji')
+                partner_profile.update(name=" ",address=" ")
+                page.locator('#mitraReload').click()
+                expect(page.locator('#mitraIdentityName')).to_have_text('Profil Mitra')
+                expect(page.locator('#mitraIdentityAddress')).to_have_text('Alamat belum diisi')
             if role == 'owner':
                 assert page.evaluate('''Promise.race([
                   navigator.serviceWorker.ready.then(reg => Boolean(reg.active)),
