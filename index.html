@@ -952,7 +952,7 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
             </div>
 
             <div>
-              <label for="sim">Nomor SIM</label>
+              <label for="sim">Nomor SIM / KTP</label>
               <input id="sim">
             </div>
 
@@ -1039,7 +1039,7 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
       <span id="detailPlate"></span>
     </p>
 
-    <p><strong>Nomor SIM</strong>
+    <p><strong>Nomor SIM / KTP</strong>
       <span id="detailLicense"></span>
     </p>
 
@@ -1806,7 +1806,7 @@ function getFormData() {
     kabupaten: document.getElementById("kabupaten").value,
     address: document.getElementById("alamat").value.trim(),
     vehicle_type: document.getElementById("kendaraan").value.trim(),
-    plate_no: document.getElementById("plat").value.trim(),
+    plate_no: document.getElementById("plat").value.trim().toUpperCase(),
     license_no: document.getElementById("sim").value.trim()
   };
 }
@@ -2008,7 +2008,7 @@ async function handleExcelFile(event){
  const rows=XLSX.utils.sheet_to_json(sheet,{defval:"",raw:false});
  const rawRows=XLSX.utils.sheet_to_json(sheet,{defval:"",raw:true});
  if(!rows.length)throw Error("File tidak berisi data.");
- const cols={"nama driver":"name","whatsapp":"phone","kabupaten/kota":"kabupaten","alamat":"address","jenis kendaraan":"vehicle_type","nomor polisi":"plate_no","nomor sim":"license_no"};
+ const cols={"nama driver":"name","whatsapp":"phone","kabupaten/kota":"kabupaten","alamat":"address","jenis kendaraan":"vehicle_type","nomor polisi":"plate_no","nomor sim":"license_no","nomor sim / ktp":"license_no"};
  const result=[];let invalid=0;
  for(const [index,row] of rows.entries()){
  const record={};
@@ -2627,17 +2627,17 @@ elBDG("mitraSearchForm").onsubmit=async e=>{
  }
  }catch(e){if(epoch===searchEpoch)message("mitraSearchMessage",e.message,"error");}finally{if(epoch===searchEpoch)button.disabled=false;}
 };
-function openMitraDriverProfile(driver) {
-  if (!mitraApproved || !mitraId || window.currentRole !== "partner_admin") return;
-  const dialog=operationNode("dialog");dialog.className="driver-detail-modal";
-  dialog.append(operationNode("h3","Detail Profil Driver"));
-  const fields=[["Nama lengkap",driver.name],["WhatsApp",driver.phone],["Kabupaten / Kota",driver.kabupaten],["Jenis kendaraan",driver.vehicle_type],["Nomor polisi",driver.plate_no],["Status Driver",driver.status]];
-  const details=operationNode("dl");details.className="mitra-driver-details";
-  for(const [label,value] of fields){details.append(operationNode("dt",label),operationNode("dd",value||"—"));}
-  dialog.append(details,operationNode("p","Nomor SIM lengkap dan dokumen identitas hanya tersedia bagi pihak yang berwenang."),operationButton("Tutup",()=>dialog.close()));
-  dialog.addEventListener("close",()=>dialog.remove(),{once:true});
-  document.body.append(dialog);dialog.showModal();
+async function openMitraDriverProfile(driver) {
+ if(!mitraApproved||!mitraId||window.currentRole!=="partner_admin")return;
+ const partner=mitraId,dialog=operationNode("dialog");dialog.className="driver-detail-modal";
+ const content=operationNode("div","Memuat profil…");dialog.append(operationNode("h3","Detail Profil Driver"),content,operationButton("Tutup",()=>dialog.close()));
+ dialog.addEventListener("close",()=>dialog.remove(),{once:true});document.body.append(dialog);dialog.showModal();
+ try{const {data,error}=await db.rpc("mitra_driver_detail",{p_partner_id:partner,p_driver_id:driver.driver_id});if(!dialog.open||window.currentRole!=="partner_admin"||mitraId!==partner||!mitraApproved){if(dialog.open)dialog.close();return;}if(error)throw error;
+ const fields=[["Nama lengkap",data.name],["WhatsApp",data.phone],["Kabupaten / Kota",data.kabupaten],["Alamat",data.address],["Jenis kendaraan",data.vehicle_type],["Nomor polisi",data.plate_no],["Nomor SIM / KTP",data.license_no],["Status Driver",data.status]];
+ const details=operationNode("dl");details.className="mitra-driver-details";for(const [label,value] of fields)details.append(operationNode("dt",label),operationNode("dd",value||"—"));content.replaceChildren(details);
+ }catch(e){if(dialog.open)content.textContent="Gagal memuat profil: "+e.message;}
 }
+document.addEventListener("input",e=>{if(["plat","mitraDriver_plate_no"].includes(e.target.id)){const pos=e.target.selectionStart;e.target.value=e.target.value.toUpperCase();if(pos!==null)e.target.setSelectionRange(pos,pos);}});
 function openMitraDriverActions(driver) {
   if (!mitraApproved || window.currentRole !== "partner_admin") return;
   const dialog = operationNode("dialog");
