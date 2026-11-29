@@ -13,7 +13,7 @@ Aplikasi web statis untuk pengelolaan Driver, Mitra, kunjungan, dan komisi. GitH
 
 Untuk sementara, verifikasi pendaftaran Driver hanya melalui tautan konfirmasi email. Nomor WhatsApp tetap wajib untuk kontak dan pencocokan klaim. OTP WhatsApp ditunda hingga pengembangan berikutnya.
 
-Untuk menautkan Admin Mitra ke profil yang sudah dibuat oleh staf, buka **Data Mitra**, pilih **Tautkan Admin**, lalu masukkan email akun khusus yang sudah terverifikasi. Staf memeriksa identitas pemohon klaim dengan menghubungi nomor pada data Driver sebelum menyetujui klaim.
+Owner dan Admin Owner membuka **Data Mitra → Tambah Mitra**, mengisi data objek wisata serta nama, WhatsApp, dan email khusus Admin Mitra, lalu memilih **Simpan Mitra & Buat Akun**. Admin Mitra membuka tautan dari email, membuat password sendiri, dan masuk memakai email serta password. Fitur operasional tersedia setelah aktivasi dan persetujuan staf melalui **Aksi → Setujui**. Jika pengiriman gagal atau tautan kedaluwarsa, pilih **Kirim Ulang Email Aktivasi** melalui kolom Aksi. Untuk objek wisata lama tanpa akun, lengkapi data di **Edit**, lalu pilih **Buat Akun Admin Mitra** dan konfirmasi alamat tujuan. Staf memeriksa identitas pemohon klaim dengan menghubungi nomor pada data Driver sebelum menyetujui klaim.
 
 ## Operasional Mitra
 
@@ -35,3 +35,9 @@ Nominal komisi dapat dikosongkan saat mencatat kunjungan. Dari **Kunjungan Hari 
 - Setelah persetujuan produksi, terapkan migrasi dan verifikasi fungsi database serta hak akses dengan akun uji. Setelah persetujuan merge, gabungkan branch pengembangan ke `main` dan verifikasi deployment Pages serta login dan pemulihan akun dari URL publik.
 
 [Catatan pengerjaan dan pengujian](catatan-pengembangan.md)
+
+### Rilis pembuatan akun Mitra
+
+- Verifikasi konfigurasi Supabase Auth untuk pengiriman email ke penerima eksternal dan izinkan URL `https://tewesemara.github.io/bali-driver-guide/?partner-activate=1`. Template Magic Link dan Reset Password perlu menyertakan tautan konfirmasi.
+- Simpan referensi commit produksi dan definisi skema, izin fungsi, serta trigger sebelum perubahan. Deploy Edge Function `partner-onboarding` dengan pengaturan JWT gateway yang sama dengan `admin-owner-invite`. Fungsi memvalidasi token melalui Auth dan peran staf melalui database. Terapkan migrasi pendamping, jalankan pemeriksaan akses dan pengiriman, lalu publikasikan frontend.
+- Jika rilis perlu dibatalkan, pulihkan situs dari commit sebelum rilis dan cabut `EXECUTE` untuk `service_role` pada kedua RPC `public.prepare_partner_onboarding(uuid,text,uuid,jsonb)` dan `public.finish_partner_onboarding(uuid,boolean)`. Setelah permintaan yang sedang berjalan selesai dan situs lama terkonfirmasi aktif, pulihkan izin `authenticated` untuk `public.staff_register_partner(text,text,text,text,text,text)`, `public.staff_link_partner_admin(uuid,text)`, dan `bdg_private.staff_link_partner_admin(uuid,text)`. Pertahankan tabel onboarding, audit, dan trigger agar akun yang sudah dibuat tetap tercatat dan dapat menuntaskan aktivasi melalui **Lupa Password**. Jangan hapus akun, kunjungan, atau komisi untuk membatalkan rilis.
