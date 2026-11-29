@@ -516,6 +516,10 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 .visit-summary strong {font-size:12px;}
 .visit-summary h2 {margin:8px 0 4px;font-variant-numeric:tabular-nums;}
 .visit-summary span {font-size:13px;}
+.driver-profile-link {background:transparent;color:#176b50;text-decoration:underline;padding:0;text-align:left;font:inherit;font-weight:600;}
+.mitra-driver-details {display:grid;grid-template-columns:minmax(100px,1fr) minmax(0,1fr);gap:10px 16px;}
+.mitra-driver-details dt {color:#68757b;}
+.mitra-driver-details dd {margin:0;overflow-wrap:anywhere;font-weight:600;}
 </style>
 </head>
 
@@ -2606,7 +2610,8 @@ elBDG("mitraSearchForm").onsubmit=async e=>{
  for (const driver of data || []) {
    const row = elBDG("mitraSearchRows").insertRow();
    row.insertCell().textContent = row.sectionRowIndex + 1;
-   for (const value of [driver.name,driver.phone,driver.kabupaten,driver.vehicle_type,driver.plate_no]) {
+   const nameButton=operationButton(driver.name||"—",()=>openMitraDriverProfile(driver));nameButton.className="driver-profile-link";row.insertCell().append(nameButton);
+   for (const value of [driver.phone,driver.kabupaten,driver.vehicle_type,driver.plate_no]) {
      row.insertCell().textContent = value || "—";
    }
    const register = operationButton("Registrasi", () => selectVisitDriver(driver));
@@ -2622,6 +2627,17 @@ elBDG("mitraSearchForm").onsubmit=async e=>{
  }
  }catch(e){if(epoch===searchEpoch)message("mitraSearchMessage",e.message,"error");}finally{if(epoch===searchEpoch)button.disabled=false;}
 };
+function openMitraDriverProfile(driver) {
+  if (!mitraApproved || !mitraId || window.currentRole !== "partner_admin") return;
+  const dialog=operationNode("dialog");dialog.className="driver-detail-modal";
+  dialog.append(operationNode("h3","Detail Profil Driver"));
+  const fields=[["Nama lengkap",driver.name],["WhatsApp",driver.phone],["Kabupaten / Kota",driver.kabupaten],["Jenis kendaraan",driver.vehicle_type],["Nomor polisi",driver.plate_no],["Status Driver",driver.status]];
+  const details=operationNode("dl");details.className="mitra-driver-details";
+  for(const [label,value] of fields){details.append(operationNode("dt",label),operationNode("dd",value||"—"));}
+  dialog.append(details,operationNode("p","Nomor SIM lengkap dan dokumen identitas hanya tersedia bagi pihak yang berwenang."),operationButton("Tutup",()=>dialog.close()));
+  dialog.addEventListener("close",()=>dialog.remove(),{once:true});
+  document.body.append(dialog);dialog.showModal();
+}
 function openMitraDriverActions(driver) {
   if (!mitraApproved || window.currentRole !== "partner_admin") return;
   const dialog = operationNode("dialog");
