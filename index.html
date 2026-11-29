@@ -642,7 +642,7 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 <div style="display:flex;gap:8px">
   <input id="password" type="password"
     placeholder="Masukkan password" style="flex:1">
-  <button type="button" id="togglePassword" aria-label="Tampilkan atau sembunyikan password">👁</button>
+  <button type="button" id="togglePassword" aria-label="Tampilkan password" aria-controls="password" aria-pressed="false">👁</button>
 </div>
 
 <div id="signupFields" class="hidden">
@@ -1063,7 +1063,7 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 
 <dialog id="partnerEditor" class="data-dialog" aria-labelledby="partnerEditorTitle">
  <div class="detail-header"><h3 id="partnerEditorTitle">Tambah Mitra</h3><button type="button" class="secondary" data-close-dialog>Tutup</button></div>
- <form id="partnerForm"><input type="hidden" id="partnerEditId"><div class="grid"><div><label for="partner_name">Nama objek wisata</label><input id="partner_name" required ></div><div><label for="partner_kabupaten">Kabupaten/Kota</label><select id="partner_kabupaten"></select></div><div><label for="partner_address">Alamat</label><input id="partner_address"  ></div><div><label for="partner_contact_name">Nama Admin Mitra</label><input id="partner_contact_name"  ></div><div><label for="partner_phone">WhatsApp</label><input id="partner_phone"  ></div><div><label for="partner_email">Email</label><input id="partner_email"  type="email"></div></div><fieldset id="partnerTemporaryCredentials"><legend>Password sementara Admin Mitra</legend><div class="grid"><label>Password sementara <input id="partnerTemporaryPassword" type="password" minlength="8" autocomplete="new-password"></label><label>Ulangi Password <input id="partnerTemporaryRepeat" type="password" minlength="8" autocomplete="new-password"></label></div><p class="small">Sampaikan password sementara melalui jalur yang aman. Admin Mitra harus menggantinya saat pertama masuk.</p></fieldset><div class="actions"><button class="primary" id="partnerSubmit" type="submit">Simpan Mitra &amp; Buat Akun</button><button class="secondary" type="button" data-close-dialog>Batal</button></div></form>
+ <form id="partnerForm"><input type="hidden" id="partnerEditId"><div class="grid"><div><label for="partner_name">Nama objek wisata</label><input id="partner_name" required ></div><div><label for="partner_kabupaten">Kabupaten/Kota</label><select id="partner_kabupaten"></select></div><div><label for="partner_address">Alamat</label><input id="partner_address"  ></div><div><label for="partner_contact_name">Nama Admin Mitra</label><input id="partner_contact_name"  ></div><div><label for="partner_phone">WhatsApp</label><input id="partner_phone"  ></div><div><label for="partner_email">Email</label><input id="partner_email"  type="email"></div></div><fieldset id="partnerTemporaryCredentials"><legend>Password sementara Admin Mitra</legend><div class="grid"><label>Password sementara <input id="partnerTemporaryPassword" type="password" minlength="8" autocomplete="new-password"></label><label>Ulangi Password <input id="partnerTemporaryRepeat" type="password" minlength="8" autocomplete="new-password"></label></div><button id="togglePartnerPassword" class="secondary" type="button" aria-controls="partnerTemporaryPassword partnerTemporaryRepeat" aria-pressed="false">Tampilkan password</button><p class="small">Sampaikan password sementara melalui jalur yang aman. Admin Mitra harus menggantinya saat pertama masuk.</p></fieldset><div class="actions"><button class="primary" id="partnerSubmit" type="submit">Simpan Mitra &amp; Buat Akun</button><button class="secondary" type="button" data-close-dialog>Batal</button></div></form>
  <p id="partnerMessage" class="message" role="status"></p>
 </dialog>
 <dialog id="adminEditor" class="data-dialog" aria-labelledby="adminEditorTitle">
@@ -1080,7 +1080,7 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
    <label for="newAdminAddress">Alamat</label><textarea id="newAdminAddress" maxlength="300" required></textarea>
    <label for="newAdminPassword">Password sementara</label><input id="newAdminPassword" type="password" autocomplete="new-password" minlength="8" required>
    <label for="newAdminConfirmation">Konfirmasi password</label><input id="newAdminConfirmation" type="password" autocomplete="new-password" minlength="8" required>
-   <button id="toggleNewAdminPassword" class="secondary" type="button" aria-pressed="false">Tampilkan password</button>
+   <button id="toggleNewAdminPassword" class="secondary" type="button" aria-controls="newAdminPassword newAdminConfirmation" aria-pressed="false">Tampilkan password</button>
   </fieldset>
   <div class="actions"><button id="assignAdminButton" class="primary" type="submit">Periksa Email</button><button class="secondary" type="button" data-close-dialog>Batal</button></div>
  </form>
@@ -1400,6 +1400,10 @@ function showLoginForm() {
   document.getElementById("forgotPasswordButton").classList.remove("hidden");
   document.getElementById("passwordRecoveryFields").classList.add("hidden");
 
+  document.getElementById("togglePassword").setAttribute("aria-controls", "password");
+  setPasswordVisibility("togglePassword", false);
+  document.getElementById("confirmPassword").type = "password";
+
   message("loginMessage", "");
 }
 
@@ -1414,6 +1418,9 @@ function showSignupForm() {
   document.getElementById("forgotPasswordButton").classList.add("hidden");
   document.getElementById("passwordRecoveryFields").classList.add("hidden");
 
+  document.getElementById("togglePassword").setAttribute("aria-controls", "password confirmPassword");
+  setPasswordVisibility("togglePassword", false);
+
   message("loginMessage", "");
 }
 
@@ -1421,13 +1428,23 @@ function showSignupForm() {
 
 /* TAMPILKAN PASSWORD */
 
-function togglePasswordVisibility() {
-  const password = document.getElementById("password");
-
-  password.type =
-    password.type === "password" ? "text" : "password";
+function setPasswordVisibility(toggleId, visible) {
+  const toggle = document.getElementById(toggleId);
+  for (const id of toggle.getAttribute("aria-controls").split(" ")) {
+    document.getElementById(id).type = visible ? "text" : "password";
+  }
+  toggle.setAttribute("aria-pressed", String(visible));
+  if (toggleId !== "togglePassword") {
+    toggle.textContent = visible ? "Sembunyikan password" : "Tampilkan password";
+  }
 }
 
+function bindPasswordVisibility(toggleId) {
+  const toggle = document.getElementById(toggleId);
+  toggle.addEventListener("click", () => {
+    setPasswordVisibility(toggleId, toggle.getAttribute("aria-pressed") !== "true");
+  });
+}
 
 /* PENDAFTARAN DRIVER */
 
@@ -2136,8 +2153,9 @@ document.getElementById("showSignupButton")
 document.getElementById("signupButton")
   .addEventListener("click", signup);
 
-document.getElementById("togglePassword")
-  .addEventListener("click", togglePasswordVisibility);
+for (const toggleId of ["togglePassword", "toggleNewAdminPassword", "togglePartnerPassword"]) {
+  bindPasswordVisibility(toggleId);
+}
 
 document.getElementById("forgotPasswordButton")
   .addEventListener("click", forgotPassword);
@@ -2600,7 +2618,10 @@ elBDG("partnerForm").addEventListener("submit",async event => {
     editor.setSaving(false);
   }
 });
-elBDG("partnerForm").addEventListener("reset",()=>{elBDG("partnerEditId").value="";});
+elBDG("partnerForm").addEventListener("reset", () => {
+  elBDG("partnerEditId").value = "";
+  setPasswordVisibility("togglePartnerPassword", false);
+});
 elBDG("partnerSearch").addEventListener("input",renderPartners);
 elBDG("partnerReload").onclick=loadPartners;
 
@@ -2759,7 +2780,7 @@ function resetAdminCheck() {
   creatingAdmin = false;
   elBDG("newAdminPassword").value = "";
   elBDG("newAdminConfirmation").value = "";
-  setNewAdminPasswordVisibility(false);
+  setPasswordVisibility("toggleNewAdminPassword", false);
   elBDG("adminAccountResult").textContent = "";
   elBDG("adminAccountActions").replaceChildren();
   elBDG("newAdminFields").classList.add("hidden");
@@ -2803,15 +2824,6 @@ function showCheckedAdminAccount(account) {
 elBDG("adminSearch").oninput = renderAdminOwners;
 elBDG("adminReload").onclick = loadAdminOwners;
 elBDG("adminCandidate").oninput = resetAdminCheck;
-function setNewAdminPasswordVisibility(visible) {
-  for (const id of ["newAdminPassword", "newAdminConfirmation"]) {
-    elBDG(id).type = visible ? "text" : "password";
-  }
-  const toggle = elBDG("toggleNewAdminPassword");
-  toggle.textContent = visible ? "Sembunyikan password" : "Tampilkan password";
-  toggle.setAttribute("aria-pressed", String(visible));
-}
-elBDG("toggleNewAdminPassword").onclick = () => setNewAdminPasswordVisibility(elBDG("newAdminPassword").type === "password");
 elBDG("addAdminButton").onclick = () => {
   if (window.currentRole !== "owner") return;
   elBDG("adminForm").reset();
