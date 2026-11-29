@@ -2349,12 +2349,30 @@ function renderPartners() {
 }
 elBDG("partnerStatusFilter").onchange = renderPartners;
 
-async function linkPartnerAdmin(partner) {
+function linkPartnerAdmin(partner) {
   if (!staffBDG()) return;
-  const email = prompt("Email akun terverifikasi untuk Admin Mitra " + partner.name)?.trim();
-  if (!email || !confirm("Berikan akses Admin Mitra " + partner.name + " kepada " + email + "?")) return;
-  const { error } = await db.rpc("staff_link_partner_admin", { p_partner_id: partner.id, p_email: email });
-  message("partnerListMessage", error ? error.message : "Akun Admin Mitra berhasil ditautkan.", error ? "error" : "success");
+  const dialog=operationNode("dialog");dialog.className="driver-detail-modal";dialog.style.width="min(480px,92vw)";
+  const heading=operationNode("div");heading.className="detail-header";
+  const exit=operationButton("Exit",()=>dialog.close());exit.classList.add("bdg-exit");
+  heading.append(operationNode("h3","Tautkan Admin Mitra"),exit);
+  const form=operationNode("form"), label=operationNode("label","Email akun terverifikasi");
+  const email=operationNode("input");email.type="email";email.required=true;email.autocomplete="email";label.append(email);
+  const status=operationNode("p");status.setAttribute("role","status");
+  const submit=operationNode("button","Tautkan Admin");submit.type="submit";submit.className="primary";
+  form.append(label,operationNode("p","Berikan akses Admin Mitra hanya kepada akun yang berwenang mengelola "+partner.name+"."),submit,status);
+  dialog.append(heading,operationNode("p",partner.name),form);
+  dialog.addEventListener("close",()=>dialog.remove(),{once:true});
+  form.onsubmit=async event=>{
+    event.preventDefault();if(!staffBDG()||submit.disabled)return;
+    submit.disabled=true;status.textContent="Sedang menautkan akun…";
+    try {
+      const {error}=await db.rpc("staff_link_partner_admin",{p_partner_id:partner.id,p_email:email.value.trim()});
+      if(error)throw error;
+      message("partnerListMessage","Akun Admin Mitra berhasil ditautkan.","success");dialog.close();
+    }catch(error){status.textContent=error.message||"Gagal menautkan akun.";status.style.color="#982b2b";}
+    finally{submit.disabled=false;}
+  };
+  document.body.append(dialog);dialog.showModal();email.focus();
 }
 
 async function partnerAction(fn,args){
