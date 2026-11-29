@@ -1473,7 +1473,7 @@ async function forgotPassword() {
 
   try {
     const { error } = await db.auth.resetPasswordForEmail(email, {
-      redirectTo: "https://tewesemara.github.io/bali-driver-guide/"
+      redirectTo: new URL("./", location.href).href
     });
 
     if (error) throw error;

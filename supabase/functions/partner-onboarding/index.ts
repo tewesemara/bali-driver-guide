@@ -1,18 +1,14 @@
 import { createClient } from "npm:@supabase/supabase-js@2.119.2";
 
-const origin = "https://tewesemara.github.io";
-const redirectTo = origin + "/bali-driver-guide/?partner-activate=1";
-const headers = {
-  "Access-Control-Allow-Origin": origin,
-  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Content-Type": "application/json",
-  "Cache-Control": "no-store",
-};
-const reply = (status: number, message: string, result: Record<string, unknown> = {}) =>
-  new Response(JSON.stringify({ message, ...result }), { status, headers });
+import { requestSite } from "../_shared/site.ts";
 
 Deno.serve(async (request) => {
+  const { siteUrl, headers } = requestSite(request);
+  const redirectTo = new URL("?partner-activate=1", siteUrl).href;
+
+  const reply = (status: number, message: string, result: Record<string, unknown> = {}) =>
+    new Response(JSON.stringify({ message, ...result }), { status, headers });
+
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
   if (request.method !== "POST") return reply(405, "Metode tidak diizinkan.");
   const bearer = request.headers.get("Authorization")?.match(/^Bearer (.+)$/i)?.[1];
