@@ -531,6 +531,11 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 .mitra-driver-details dt {color:#68757b;}
 .mitra-driver-details dd {margin:0;overflow-wrap:anywhere;font-weight:600;}
 .profile-edit-actions {display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px;} .profile-edit-actions button {width:100%;}
+.owner-driver-actions summary {list-style:none;cursor:pointer;display:inline-block;padding:5px 12px;border:1px solid #d4ded9;border-radius:6px;background:#edf1ef;color:#40534b;}
+.owner-driver-actions summary::-webkit-details-marker {display:none;}
+.owner-driver-actions[open] summary {background:#dce5e0;}
+.owner-driver-options {display:grid;gap:5px;margin-top:6px;min-width:130px;}
+.owner-driver-options button {font-size:12px;padding:7px 10px;width:100%;}
 </style>
 </head>
 
@@ -1780,19 +1785,17 @@ function renderDrivers() {
         <td>${escapeHTML(d.plate_no)}</td>
         <td><span class="driver-status" data-status="${escapeHTML(d.status)}">${escapeHTML(d.status)}</span></td>
         <td>
-  <button class="primary" onclick="showDriverDetail('${d.id}')">
-    Detail
-  </button>
-
-  <button class="secondary" onclick="editDriver('${d.id}')">
-    Edit
-  </button>
-          ${window.currentRole === "owner" ? `
-  <button class="secondary" onclick="openOwnerPreview('driver','${d.id}')">Lihat Dashboard Driver</button>
-  <button class="danger" onclick="deleteDriver('${d.id}')">
-    Hapus
-  </button>
-` : ""}
+          <details class="owner-driver-actions">
+            <summary aria-label="Aksi Driver">▾</summary>
+            <div class="owner-driver-options" onclick="this.parentElement.open=false">
+              <button class="primary" onclick="showDriverDetail('${d.id}')">Detail</button>
+              <button class="secondary" onclick="editDriver('${d.id}')">Edit</button>
+              ${window.currentRole === "owner" ? `
+                <button class="secondary" onclick="openOwnerPreview('driver','${d.id}')">Lihat Dashboard Driver</button>
+                <button class="danger" onclick="deleteDriver('${d.id}')">Hapus</button>
+              ` : ""}
+            </div>
+          </details>
         </td>
       </tr>
     `;
@@ -2968,8 +2971,10 @@ async function openOwnerPreview(kind,id) {
   const dialog=operationNode("dialog");dialog.id="ownerPreviewDialog";dialog.className="driver-detail-modal";
   dialog.style.width="min(1100px, 95vw)";dialog.style.maxWidth="95vw";
   const body=operationNode("div"),nav=operationNode("div");nav.className="actions";
-  const close=operationButton("Kembali ke Dashboard Owner",()=>dialog.close());
-  dialog.append(operationNode("h2",partner?"Dashboard Admin Mitra":"Dashboard Driver"),operationNode("p","PRATINJAU OWNER · Hanya baca · "+entity.name),close,nav,body);
+  const close=operationButton(partner?"Kembali ke Dashboard Owner":"Exit",()=>dialog.close());
+  const actions=operationNode("div");actions.className="actions";actions.append(close);
+  if(!partner)actions.append(operationButton("Edit Data Driver",()=>{if(window.currentRole!=="owner")return;dialog.close();editDriver(id);}));
+  dialog.append(operationNode("h2",partner?"Dashboard Admin Mitra":"Dashboard Driver"),operationNode("p",(partner?"PRATINJAU OWNER · Hanya baca · ":"PRATINJAU OWNER · "+ "Profil dapat diedit · ")+entity.name),actions,nav,body);
   dialog.addEventListener("close",()=>{body.replaceChildren();dialog.remove();},{once:true});
   document.body.append(dialog);dialog.showModal();
   let generation=0;
