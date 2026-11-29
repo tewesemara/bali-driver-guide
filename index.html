@@ -502,6 +502,15 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 #mitraAllRegistrations > .actions { display:none; }
 #mitraAllToggle { margin-top:16px; }
 #mitraAllBody { margin-top:12px; }
+.commission-cell { display:grid; grid-template-columns:28px minmax(0,1fr); align-items:start; column-gap:8px; }
+.commission-cell > p { grid-column:2; margin:4px 0; white-space:normal; }
+.commission-cell > p:first-of-type { white-space:nowrap; font-variant-numeric:tabular-nums; }
+.commission-cell > .commission-action-menu { grid-column:1; grid-row:1 / span 3; }
+.commission-action-menu { min-width:0; position:relative; align-items:flex-start; }
+.commission-action-menu > .commission-dot-toggle { width:28px; height:30px; padding:0; text-align:center; font-size:24px; line-height:1; border:0; background:transparent; color:#176b50; }
+.commission-action-menu > .commission-dot-toggle:hover:not(:disabled) { background:#d9eee4; color:#176b50; }
+.commission-action-menu .commission-action-options { min-width:165px; margin-left:0; padding:6px; border:1px solid #b9d8ca; border-radius:6px; background:#fff; }
+.commission-cell:has(.commission-action-options:not(.hidden)) { grid-template-columns:minmax(165px,auto) minmax(0,1fr); }
 </style>
 </head>
 
@@ -1103,7 +1112,7 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
   </div>
   <div id="mitraSummary"></div>
 </div><div class="card" id="mitraProfilePanel"><h2>Pengaturan Profil</h2><button id="mitraEditProfile" class="primary hidden" type="button">Edit Profil Objek Wisata</button><form id="mitraForm" class="hidden"><div class="grid"><div><label for="mitra_name">Nama objek wisata</label><input id="mitra_name" required ></div><div><label for="mitra_kabupaten">Kabupaten/Kota</label><select id="mitra_kabupaten"></select></div><div><label for="mitra_address">Alamat</label><input id="mitra_address"  ></div><div><label for="mitra_contact_name">Nama penanggung jawab</label><input id="mitra_contact_name"  ></div><div><label for="mitra_phone">WhatsApp</label><input id="mitra_phone"  ></div><div><label for="mitra_email">Email</label><input id="mitra_email"  type="email"></div></div><div class="actions"><button id="mitraSave" class="primary" type="submit" disabled>Simpan</button><button id="mitraCancelProfile" class="secondary" type="button">Batal</button></div></form></div><div class="card" id="mitraSearchPanel"><h3>Registrasi Driver</h3><p id="mitraServices">Pencarian driver tersedia setelah mitra disetujui.</p><form id="mitraSearchForm" class="hidden"><label for="mitraKeyword">Nama atau nomor WhatsApp driver</label><input id="mitraKeyword" required minlength="3" maxlength="100" placeholder="Minimal 3 karakter"><div class="actions"><button id="mitraSearchButton" class="primary" type="submit">Cari Driver</button></div></form><p id="mitraSearchMessage" role="status"></p><button id="mitraAddDriver" type="button" class="primary hidden">+ Tambah Driver Baru</button><div id="mitraDriverIntake"></div><div class="table-wrap"><table id="mitraSearchTable" class="hidden"><thead><tr><th>No.</th><th>Nama</th><th>WhatsApp</th><th>Kabupaten</th><th>Kendaraan</th><th>Plat</th><th>Registrasi</th></tr></thead><tbody id="mitraSearchRows"></tbody></table></div><form id="mitraVisitForm" class="hidden"><h3>Registrasi Kedatangan Driver</h3><p>Driver: <strong id="visitDriverName"></strong></p><p>Kedatangan <time id="visitArrival"></time></p><div class="grid"><div><label for="visitGuestCount">Jumlah tamu</label><input id="visitGuestCount" type="number" min="1" max="2147483647" step="1" required></div><div><label for="visitOrigin">Asal tamu</label><input id="visitOrigin" required maxlength="200"></div><div><label for="visitAccommodation">Tempat menginap</label><input id="visitAccommodation" required maxlength="200"></div><div><label for="visitReference">Kode Referensi (opsional)</label><input id="visitReference" maxlength="100" placeholder="Kode internal objek wisata"><label for="visitNotes">Catatan (opsional)</label><input id="visitNotes" maxlength="500"></div></div><div class="actions"><button id="visitSave" type="submit" class="primary">Simpan Registrasi</button><button id="visitCancel" type="button" class="secondary">Batal</button></div></form><p id="visitMessage" role="status"></p></div><div class="card" id="mitraCommissionPanel"><h3>Pengelolaan Komisi</h3><label for="mitraCommissionKeyword">Cari Driver yang sudah registrasi</label><input id="mitraCommissionKeyword" placeholder="Nama, WhatsApp atau Kode Referensi"><label for="mitraCommissionDate">Tanggal kunjungan</label><input type="date" id="mitraCommissionDate"><section id="mitraCommissionResults"><h3 id="mitraCommissionResultsTitle">Daftar komisi kunjungan</h3><div id="mitraCommissionExisting" class="hidden"><p id="mitraCommissionMsg" role="status"></p><div id="mitraCommissionList"></div></div><div id="mitraUndetermined"></div></section><button type="button" id="mitraAllToggle" class="primary" aria-expanded="false" aria-controls="mitraAllBody">Lihat Seluruh Registrasi ▾</button><div id="mitraAllBody" class="hidden"><button type="button" id="mitraCommissionReload" class="secondary">Muat ulang</button><div id="mitraAllRegistrations"></div></div></div><div class="card" id="mitraToday"></div><div class="card" id="mitraVisits"></div><div class="card" id="mitraReport"></div></div>
-<script src="operations.js?v=21"></script>
+<script src="operations.js?v=22"></script>
 <script>
 "use strict";
 
@@ -2630,7 +2639,7 @@ function openMitraDriverActions(driver) {
   dialog.showModal();
 }
 function commissionActionMenu(controls){
- const root=operationNode("div");root.className="commission-action-menu";controls.classList.add("commission-action-options");const toggle=operationButton("Aksi ▾",()=>{const hidden=controls.classList.toggle("hidden");toggle.setAttribute("aria-expanded",String(!hidden));});toggle.className="primary";toggle.setAttribute("aria-expanded","false");controls.classList.add("hidden");root.append(toggle,controls);return root;
+ const root=operationNode("div");root.className="commission-action-menu";controls.classList.add("commission-action-options");const toggle=operationButton("⋮",()=>{const hidden=controls.classList.toggle("hidden");toggle.setAttribute("aria-expanded",String(!hidden));});toggle.className="commission-dot-toggle";toggle.setAttribute("aria-label","Aksi komisi");toggle.title="Aksi komisi";toggle.setAttribute("aria-expanded","false");controls.classList.add("hidden");root.append(toggle,controls);return root;
 }
 async function openCommissionDriverHistory(visitId,name){
  if(window.currentRole!=="partner_admin"||!mitraApproved||!mitraId)return;const partner=mitraId;
