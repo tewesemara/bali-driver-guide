@@ -562,6 +562,12 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 #driverActivityDialog .activity-stats h3 {font-size:17px;margin:0;color:#17634b;overflow-wrap:anywhere;}
 #driverActivityDialog .activity-content > p {font-size:12px;margin:8px 0;}
 @media(max-width:700px){#driverActivityDialog .activity-stats{grid-template-columns:repeat(2,minmax(0,1fr));}#driverActivityDialog .activity-header,#driverActivityDialog .activity-content{padding:10px;}}
+#ownerPreviewDialog .preview-header {position:sticky;top:0;z-index:2;background:#fff;padding:8px 0 12px;border-bottom:1px solid #dce5e0;margin-bottom:10px;}
+#ownerPreviewDialog .preview-heading {display:flex;align-items:center;justify-content:space-between;gap:12px;}
+#ownerPreviewDialog .preview-heading h2 {margin:0;font-size:20px;}
+#ownerPreviewDialog .preview-header p {margin:6px 0;}
+#ownerPreviewDialog .actions .secondary {background:#dcece4;color:#245743;}
+#page-partners .owner-driver-options .danger {background:#f9e5e5;color:#982b2b;}
 </style>
 </head>
 
@@ -2319,8 +2325,12 @@ function renderPartners() {
   for (const p of rows) {
     const row = tbody.insertRow();
     for (const value of [p.name,p.kabupaten,p.phone,partnerStatuses[p.status] || p.status]) row.insertCell().textContent = value || "—";
-    const actions = row.insertCell();
-    const add = (label, handler) => actions.append(operationButton(label,handler));
+    const cell = row.insertCell();
+    const dropdown=operationNode("details");dropdown.className="owner-driver-actions";
+    const toggle=operationNode("summary","▾");toggle.setAttribute("aria-label","Aksi Mitra");
+    const actions=operationNode("div");actions.className="owner-driver-options";
+    dropdown.append(toggle,actions);cell.append(dropdown);
+    const add = (label, handler) => {const button=operationButton(label,()=>{dropdown.open=false;handler();});if(["Nonaktifkan","Tolak"].includes(label))button.className="danger";actions.append(button);};
     add("Detail", () => showStaffDataDetail("Detail Mitra", [
       ["Nama objek wisata",p.name],["Kabupaten/Kota",p.kabupaten],["Alamat",p.address],
       ["Nama kontak",p.contact_name],["WhatsApp",p.phone],["Email",p.email],["Status",partnerStatuses[p.status]]
@@ -3060,10 +3070,11 @@ async function openOwnerPreview(kind,id) {
   const dialog=operationNode("dialog");dialog.id="ownerPreviewDialog";dialog.className="driver-detail-modal";
   dialog.style.width="min(1100px, 95vw)";dialog.style.maxWidth="95vw";
   const body=operationNode("div"),nav=operationNode("div");nav.className="actions";
-  const close=operationButton(partner?"Kembali ke Dashboard Owner":"Exit",()=>dialog.close());close.classList.add("bdg-exit");
-  const actions=operationNode("div");actions.className="actions";actions.append(close);
-  if(!partner)actions.append(operationButton("Edit Data Driver",()=>{if(window.currentRole!=="owner")return;dialog.close();editDriver(id);}));
-  dialog.append(operationNode("h2",partner?"Dashboard Admin Mitra":"Dashboard Driver"),operationNode("p",(partner?"PRATINJAU OWNER · Hanya baca · ":"PRATINJAU OWNER · "+ "Profil dapat diedit · ")+entity.name),actions,nav,body);
+  const close=operationButton("Exit",()=>dialog.close());close.classList.add("bdg-exit");
+  const heading=operationNode("div");heading.className="preview-heading";heading.append(operationNode("h2",partner?"Dashboard Admin Mitra":"Dashboard Driver"),close);
+  const header=operationNode("div");header.className="preview-header";header.append(heading,operationNode("p",(partner?"PRATINJAU OWNER · Hanya baca · ":"PRATINJAU OWNER · Profil dapat diedit · ")+entity.name));
+  if(!partner)header.append(operationButton("Edit Data Driver",()=>{if(window.currentRole!=="owner")return;dialog.close();editDriver(id);}));
+  dialog.append(header,nav,body);
   dialog.addEventListener("close",()=>{body.replaceChildren();dialog.remove();},{once:true});
   document.body.append(dialog);dialog.showModal();
   let generation=0;
