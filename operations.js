@@ -171,12 +171,11 @@ function createVisitPanel(id, partner, today = false, undetermined = false) {
         .order("created_at", {ascending:false}).order("id"));
     }
     if (!visits.length) return operationNode("p", "Belum ada kunjungan.");
-    const columns = ["Tanggal", "Jam (WITA)", "Driver", ...(partner ? ["No. WA"] : []), "Tamu", "Asal", "Menginap", ...(partner ? [] : ["Catatan"]),
-      partner ? "Komisi" : "Mitra"];
+    const columns = [...(partner && !undetermined ? ["No."] : []), "Tanggal", "Jam (WITA)", "Driver", ...(partner ? ["No. WA"] : []), "Tamu", "Asal", "Menginap", ...(partner ? [undetermined ? "Komisi" : "Catatan"] : ["Catatan", "Mitra"])];
     const time = new Intl.DateTimeFormat("id-ID", {timeZone:"Asia/Makassar", timeStyle:"short"});
-    return operationTable(columns, visits.map(v => {
+    return operationTable(columns, visits.map((v,i) => {
       let commission = commissionLabels[v.commission_status];
-      if (partner && v.commission_status === "undetermined") {
+      if (partner && undetermined && v.commission_status === "undetermined") {
         commission = operationNode("div");
         const controls = operationNode("div");
         controls.className = "actions";
@@ -213,9 +212,9 @@ function createVisitPanel(id, partner, today = false, undetermined = false) {
         controls.append(input, none);
         commission.append(controls);
       }
-      return [v.visit_date, v.created_at ? time.format(new Date(v.created_at)) : null,
+      return [...(partner && !undetermined ? [i+1] : []), v.visit_date, v.created_at ? time.format(new Date(v.created_at)) : null,
         partner ? v.driver_name : v.drivers?.name, ...(partner ? [v.driver_phone] : []), v.guest_count, v.guest_origin,
-        v.accommodation, ...(partner ? [] : [v.notes]), partner ? commission : v.partners?.name];
+        v.accommodation, ...(partner ? [undetermined ? commission : v.notes] : [v.notes, v.partners?.name])];
     }));
   });
 }
