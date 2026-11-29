@@ -211,8 +211,8 @@ function createVisitPanel(id, partner, today = false, undetermined = false) {
         input.className = "primary";
         const none = operationButton("Tidak Ada Komisi", () => setCommission(true));
         controls.append(input, none);
-        const menu=operationNode("details");menu.append(operationNode("summary","Aksi ⋮"),controls);
-        commission.append(menu);
+        controls.append(operationButton("Riwayat / Koreksi Pembayaran",()=>openCommissionDriverHistory(v.id,v.driver_name)));
+        commission.append(commissionActionMenu(controls));
       }
       return [...(partner && !undetermined ? [i+1] : []), v.visit_date, v.created_at ? time.format(new Date(v.created_at)) : null,
         partner ? v.driver_name : v.drivers?.name, ...(partner ? [v.driver_phone,v.reference_code] : []), v.guest_count, v.guest_origin,
