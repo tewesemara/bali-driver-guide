@@ -139,6 +139,10 @@ with sync_playwright() as playwright:
                         assert payload == {'action':'resend','partnerId':visit,'email':'new-partner@example.test'}
                         added_partners[0]['activation'] = 'unconfirmed'
                         result = {'sent':True,'message':'Email aktivasi berhasil dikirim.'}
+                elif path == 'owner_delete_partner':
+                    assert role == 'owner'
+                    added_partners[:] = [row for row in added_partners if row['id'] != request.post_data_json['p_partner_id']]
+                    result = None
                 elif path == 'approve_partner':
                     match = next(row for row in added_partners if row['id'] == request.post_data_json['p_partner_id'])
                     match['status'] = 'approved'
@@ -247,6 +251,14 @@ with sync_playwright() as playwright:
                 expect(recent_partner).to_contain_text('Email belum dikonfirmasi')
                 expect(page.locator('#partnerListMessage')).to_contain_text('berhasil dikirim')
                 expect(page.locator('#partnerRows').get_by_role('button',name='Tautkan Admin')).to_have_count(0)
+                recent_partner.locator('summary').click()
+                if role == 'owner':
+                    recent_partner.get_by_role('button',name='Hapus Mitra',exact=True).click()
+                    expect(page.locator('#partnerListMessage')).to_contain_text('Mitra berhasil dihapus')
+                    expect(recent_partner).to_have_count(0)
+                    assert ('owner_delete_partner', {'p_partner_id':visit}) in calls
+                else:
+                    expect(recent_partner.get_by_role('button',name='Hapus Mitra',exact=True)).to_have_count(0)
                 if role == 'owner':
                     page.locator('#adminOwnerNav').click()
                     expect(page.locator('#adminEditor')).to_be_hidden()

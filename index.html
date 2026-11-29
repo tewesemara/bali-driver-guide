@@ -2348,7 +2348,7 @@ function renderPartners() {
     const toggle=operationNode("summary","▾");toggle.setAttribute("aria-label","Aksi Mitra");
     const actions=operationNode("div");actions.className="owner-driver-options";
     dropdown.append(toggle,actions);cell.append(dropdown);
-    const add = (label, handler) => {const button=operationButton(label,()=>{dropdown.open=false;handler();});if(["Nonaktifkan","Tolak"].includes(label))button.className="danger";actions.append(button);};
+    const add = (label, handler) => {const button=operationButton(label,()=>{dropdown.open=false;handler();});if(["Nonaktifkan","Tolak","Hapus Mitra"].includes(label))button.className="danger";actions.append(button);};
     add("Detail", () => showStaffDataDetail("Detail Mitra", [
       ["Nama objek wisata",p.name],["Kabupaten/Kota",p.kabupaten],["Alamat",p.address],
       ["Nama Admin Mitra",p.contact_name],["WhatsApp",p.phone],["Email kontak",p.email],
@@ -2365,6 +2365,7 @@ function renderPartners() {
     if (p.status === "pending") add("Setujui", () => partnerAction("approve_partner",{p_partner_id:p.id}));
     if (window.currentRole === "owner") {
       add("Lihat Dashboard Mitra", () => openOwnerPreview("partner",p.id));
+      add("Hapus Mitra", () => deletePartner(p));
       if (p.status === "suspended") add("Aktifkan kembali", () => partnerAction("owner_reactivate_partner",{p_partner_id:p.id}));
       if (p.status === "approved") add("Nonaktifkan", () => partnerAction("owner_change_partner_status",{p_partner_id:p.id,p_new_status:"suspended"}));
       if (p.status === "pending") add("Tolak", () => partnerAction("owner_change_partner_status",{p_partner_id:p.id,p_new_status:"rejected"}));
@@ -2393,6 +2394,23 @@ async function managePartnerAccount(partner, action) {
     if (staffBDG()) message("partnerListMessage",error.message,"error");
   } finally {
     partnerAccountRequests.delete(partner.id);
+  }
+}
+
+const partnerDeletions = new Set();
+async function deletePartner(partner) {
+  if (window.currentRole !== "owner" || partnerDeletions.has(partner.id)) return;
+  if (!confirm('Hapus permanen data Mitra "' + partner.name + '" dan tautan akunnya? Akun login tetap tersimpan.')) return;
+  partnerDeletions.add(partner.id);
+  try {
+    const {error} = await db.rpc("owner_delete_partner",{p_partner_id:partner.id});
+    if (error) throw error;
+    await Promise.all([loadPartners(),loadDashboardStats()]);
+    if (window.currentRole === "owner") message("partnerListMessage","Mitra berhasil dihapus.","success");
+  } catch (error) {
+    if (window.currentRole === "owner") message("partnerListMessage",error.message,"error");
+  } finally {
+    partnerDeletions.delete(partner.id);
   }
 }
 

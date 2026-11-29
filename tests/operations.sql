@@ -378,4 +378,21 @@ select pg_temp.check_result(not public.is_partner_admin('10000000-0000-0000-0000
 reset role;
 select pg_temp.check_result((select count(*) = 3 from public.audit_logs where partner_id=:'onboarded_partner'
   and action in ('create_partner_admin','activate_partner_admin','approve_partner')), 'account creation, activation and approval audited');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
+select pg_temp.denied(format('select public.owner_delete_partner(%L)', :'onboarded_partner'), 'Hanya Owner');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',true);
+select pg_temp.denied(format('select public.owner_delete_partner(%L)', :'onboarded_partner'), 'Hanya Owner');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+select pg_temp.denied($query$select public.owner_delete_partner('10000000-0000-0000-0000-000000000001')$query$, 'riwayat operasional');
+select pg_temp.denied(format('delete from public.partners where id=%L', :'onboarded_partner'), 'permission denied');
+select public.owner_delete_partner(:'onboarded_partner');
+select pg_temp.check_result(not exists(select 1 from public.partners where id=:'onboarded_partner'), 'Owner deletes empty partner');
+select pg_temp.check_result(exists(select 1 from public.audit_logs where target_id=:'onboarded_partner'
+  and action='delete_partner' and actor_id=auth.uid()), 'Owner deletion audited');
+reset role;
+select pg_temp.check_result(exists(select 1 from auth.users where id='00000000-0000-0000-0000-000000000092'),
+  'deleting partner preserves Auth account');
+set local role anon;
+select pg_temp.denied(format('select public.owner_delete_partner(%L)', :'onboarded_partner'), 'permission denied');
 rollback;
