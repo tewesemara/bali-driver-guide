@@ -14,6 +14,195 @@ function operationButton(label, handler) {
   return button;
 }
 
+const actionIcons = {
+  arrow: "m6 9 6 6 6-6",
+  eye: "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z M15 12a3 3 0 1 0-6 0 3 3 0 0 0 6 0",
+  pencil: "m15 5 4 4 M4 20l4-.8L21 6l-4-4L4 15v5Z",
+  trash: "M3 6h18 M9 6V3h6v3 M5 6l1 15h12l1-15 M10 10v7 M14 10v7",
+  check: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z m-14 0 3 3 5-6",
+  cross: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z m-13-3 6 6 m0-6-6 6",
+  power: "M12 2v10 M18 6a8 8 0 1 1-12 0",
+  powerOff: "m3 3 18 18 M12 2v5 M18 6a8 8 0 0 1 2 9 M6 6a8 8 0 0 0 11 11",
+  history: "M3 12a9 9 0 1 1 3 6 M3 7v5h5 M12 7v5l3 2",
+  dashboard: "M3 3h7v11H3z M14 3h7v7h-7z M14 14h7v7h-7z M3 18h7v3H3z",
+  mail: "M3 5h18v14H3z m0 2 9 6 9-6",
+  wallet: "M3 6h16v13H3z m0 0 13-3 1 3 M14 10h7v5h-7z M17 12.5h.1",
+  card: "M3 5h18v14H3z M3 9h18 M6 15h4",
+  filePen: "M13 3H5v18h7 M13 3v5h5l-5-5Z m0 14-1 4 4-1 5-5-3-3-5 5Z",
+  download: "M12 3v12 m-4-4 4 4 4-4 M4 17v4h16v-4",
+  plus: "M12 5v14 M5 12h14",
+  copy: "M8 8h12v12H8z M16 4H4v12"
+};
+const actionIconLabels = [
+  [/^detail/i,"eye"], [/^edit/i,"pencil"], [/^hapus/i,"trash"],
+  [/^setujui/i,"check"], [/^(tolak|batalkan)/i,"cross"],
+  [/^nonaktifkan/i,"powerOff"], [/^aktifkan/i,"power"], [/^riwayat/i,"history"],
+  [/^lihat dashboard/i,"dashboard"], [/^kirim ulang/i,"mail"],
+  [/^input komisi/i,"wallet"], [/^tidak ada komisi/i,"wallet"],
+  [/^catat pembayaran/i,"card"], [/^ajukan koreksi/i,"filePen"],
+  [/^ekspor|^export/i,"download"], [/^buat akun/i,"plus"], [/^salin/i,"copy"]
+];
+
+function actionIcon(name) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns,"svg");
+  svg.setAttribute("viewBox","0 0 24 24");
+  svg.setAttribute("aria-hidden","true");
+  svg.setAttribute("focusable","false");
+  const path = document.createElementNS(ns,"path");
+  path.setAttribute("d",actionIcons[name]);
+  svg.append(path);
+  return svg;
+}
+
+let openActionMenu = null;
+let actionMenuFrame = 0;
+let actionMenuId = 0;
+const actionAnchorObserver = typeof IntersectionObserver === "function"
+  ? new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.target === openActionMenu?.toggle && !entry.isIntersecting)) closeActionMenu();
+    })
+  : null;
+
+function closeActionMenu(restoreFocus = false) {
+  if (!openActionMenu) return;
+  const {toggle,panel} = openActionMenu;
+  openActionMenu = null;
+  actionAnchorObserver?.disconnect();
+  if (panel.hasAttribute("popover")) panel.hidePopover();
+  panel.hidden = true;
+  toggle.setAttribute("aria-expanded","false");
+  if (restoreFocus && toggle.isConnected) toggle.focus({preventScroll:true});
+}
+
+function positionActionMenu() {
+  const {toggle,panel} = openActionMenu;
+  if (!toggle.isConnected || !toggle.getClientRects().length) {
+    closeActionMenu();
+    return;
+  }
+  const bounds = toggle.getBoundingClientRect();
+  const viewport = window.visualViewport;
+  const leftEdge = viewport?.offsetLeft ?? 0;
+  const topEdge = viewport?.offsetTop ?? 0;
+  const width = viewport?.width ?? document.documentElement.clientWidth;
+  const height = viewport?.height ?? document.documentElement.clientHeight;
+  const margin = 8;
+  const gap = 4;
+  const above = bounds.top - topEdge - gap - margin;
+  const below = topEdge + height - bounds.bottom - gap - margin;
+  panel.style.maxWidth = Math.min(180,Math.max(0,width - 2 * margin)) + "px";
+  const openUp = panel.scrollHeight > below && above > below;
+  panel.style.maxHeight = Math.max(0,openUp ? above : below) + "px";
+  panel.style.left = Math.max(leftEdge + margin,Math.min(bounds.right - panel.offsetWidth,
+    leftEdge + width - panel.offsetWidth - margin)) + "px";
+  panel.style.top = (openUp ? bounds.top - gap - panel.offsetHeight : bounds.bottom + gap) + "px";
+}
+
+function updateActionMenuPosition(event) {
+  if (!openActionMenu || actionMenuFrame || (event.target instanceof Node && openActionMenu.panel.contains(event.target))) return;
+  actionMenuFrame = requestAnimationFrame(() => {
+    actionMenuFrame = 0;
+    if (openActionMenu) positionActionMenu();
+  });
+}
+
+document.addEventListener("pointerdown",event => {
+  if (openActionMenu && !openActionMenu.root.contains(event.target)) closeActionMenu();
+},true);
+document.addEventListener("focusin",event => {
+  if (openActionMenu && !openActionMenu.root.contains(event.target)) closeActionMenu();
+});
+document.addEventListener("keydown",event => {
+  if (event.key !== "Escape" || !openActionMenu) return;
+  if (!openActionMenu.root.isConnected) {
+    closeActionMenu();
+    return;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+  closeActionMenu(true);
+},true);
+window.addEventListener("scroll",updateActionMenuPosition,{capture:true,passive:true});
+window.addEventListener("resize",updateActionMenuPosition);
+window.visualViewport?.addEventListener("resize",updateActionMenuPosition);
+window.visualViewport?.addEventListener("scroll",updateActionMenuPosition);
+
+function actionMenu(label, buttons) {
+  const root = operationNode("div");
+  root.className = "bdg-action-menu";
+  const panel = operationNode("div");
+  panel.className = "bdg-action-panel";
+  panel.id = "bdg-action-panel-" + (++actionMenuId);
+  panel.setAttribute("role","group");
+  panel.setAttribute("aria-label",label);
+  if (typeof panel.showPopover === "function") panel.setAttribute("popover","manual");
+  panel.hidden = true;
+
+  const toggle = operationButton("",() => {
+    if (openActionMenu?.toggle === toggle) closeActionMenu(true);
+    else open();
+  });
+  toggle.className = "bdg-action-toggle";
+  toggle.setAttribute("aria-label",label);
+  toggle.setAttribute("aria-expanded","false");
+  toggle.setAttribute("aria-controls",panel.id);
+  toggle.append(actionIcon("arrow"));
+
+  for (const button of buttons) {
+    const text = button.textContent.trim();
+    const icon = actionIconLabels.find(([pattern]) => pattern.test(text))?.[1];
+    button.type = "button";
+    button.classList.add("bdg-action-option");
+    button.classList.toggle("danger",button.classList.contains("danger") || /^(hapus|tolak|batalkan|nonaktifkan)/i.test(text));
+    if (icon) button.prepend(actionIcon(icon));
+    panel.append(button);
+  }
+  root.append(toggle,panel);
+
+  function availableOptions() {
+    return Array.from(panel.querySelectorAll("button:not(:disabled):not([aria-disabled='true']):not([aria-busy='true'])"));
+  }
+  function open() {
+    if (openActionMenu?.toggle === toggle) return;
+    closeActionMenu();
+    openActionMenu = {root,toggle,panel};
+    panel.hidden = false;
+    if (panel.hasAttribute("popover")) panel.showPopover();
+    toggle.setAttribute("aria-expanded","true");
+    positionActionMenu();
+    actionAnchorObserver?.observe(toggle);
+  }
+  toggle.addEventListener("keydown",event => {
+    if (!["ArrowDown","ArrowUp"].includes(event.key)) return;
+    event.preventDefault();
+    open();
+    const options = availableOptions();
+    options[event.key === "ArrowDown" ? 0 : options.length - 1]?.focus();
+  });
+  panel.addEventListener("keydown",event => {
+    if (!["ArrowDown","ArrowUp","Home","End"].includes(event.key)) return;
+    const options = availableOptions();
+    if (!options.length) return;
+    event.preventDefault();
+    const index = options.indexOf(document.activeElement);
+    const next = {ArrowDown:(index+1)%options.length,ArrowUp:(index-1+options.length)%options.length,
+      Home:0,End:options.length-1}[event.key];
+    options[next].focus();
+  });
+  panel.addEventListener("click",event => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    if (button.disabled || button.getAttribute("aria-disabled") === "true" || button.getAttribute("aria-busy") === "true") {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    closeActionMenu(true);
+  },true);
+  return root;
+}
+
 function operationTable(columns, rows) {
   const wrapper = operationNode("div");
   wrapper.className = "table-wrap";
@@ -220,9 +409,9 @@ function createVisitPanel(id, partner, today = false, undetermined = false, allR
         const none = operationButton("Tidak Ada Komisi", () => setCommission(true));
         controls.append(input, none);
         controls.append(operationButton("Riwayat / Koreksi",()=>openCommissionDriverHistory(v.id,v.driver_name)));
-        commission.classList.add("commission-cell");commission.prepend(commissionActionMenu(controls));
+        commission.classList.add("commission-cell");commission.prepend(actionMenu("Aksi komisi",Array.from(controls.children)));
       }
-      if(partner&&undetermined&&v.commission_status!=="undetermined"){commission=operationNode("div");const c=commissionRows.get(v.id);commission.append(operationNode("p",c?formatRupiah(c.amount)+" · "+(c.status==="paid"?"Paid": ["pending","approved"].includes(c.status)?"Unpaid":commissionLabels[c.status]||c.status):commissionLabels[v.commission_status]||v.commission_status));const controls=operationNode("div");controls.className="actions";const action=(label,fn)=>{const b=operationButton(label,async()=>{if(!current()||b.disabled)return;b.disabled=true;try{await fn();if(current()){await reload();if(undetermined)refreshOtherCommissionTable(allRegistrations);}}catch(e){if(current())status.textContent=e.message;}finally{b.disabled=false;}});controls.append(b);};const rpc=async(name,args)=>{const {error}=await db.rpc(name,args);if(error)throw error;};if(c&&mitraApproved){const corrections=c.corrections||[];const settled=corrections.filter(r=>r.status==="approved"&&r.decided_by&&Date.parse(r.requested_at)>=Date.parse(c.paid_at)).sort((a,b)=>Date.parse(b.decided_at)-Date.parse(a.decided_at)||b.id.localeCompare(a.id));if(c.status!=="cancelled"&&!corrections.some(r=>r.status==="pending"))action(c.status==="paid"?"Ajukan Koreksi":"Edit Komisi",async()=>{const x=await editCommissionAmount(c.status==="paid"?(settled[0]?.new_amount??c.amount):c.amount,c.status==="paid");if(x&&current())await rpc("request_commission_correction",{p_id:c.id,p_amount:x.amount,p_reason:x.reason});});if(c.status==="pending"||c.status==="approved")action("Catat Pembayaran",async()=>{if(!confirm("Catat komisi sebagai sudah dibayar?"))return;if(c.status==="pending")await rpc("approve_commission",{p_commission_id:c.id});await rpc("pay_commission",{p_commission_id:c.id,p_payment_proof_url:null});});if(corrections.some(r=>r.status==="pending")){commission.append(operationNode("p","Menunggu persetujuan koreksi Driver"));if(!c.linked)commission.append(operationNode("p","Driver belum memiliki akun terhubung. Informasikan agar mendaftar dan login."));}}controls.append(operationButton("Riwayat / Koreksi",()=>openCommissionDriverHistory(v.id,v.driver_name)));commission.classList.add("commission-cell");commission.prepend(commissionActionMenu(controls));}
+      if(partner&&undetermined&&v.commission_status!=="undetermined"){commission=operationNode("div");const c=commissionRows.get(v.id);commission.append(operationNode("p",c?formatRupiah(c.amount)+" · "+(c.status==="paid"?"Paid": ["pending","approved"].includes(c.status)?"Unpaid":commissionLabels[c.status]||c.status):commissionLabels[v.commission_status]||v.commission_status));const controls=operationNode("div");controls.className="actions";const action=(label,fn)=>{const b=operationButton(label,async()=>{if(!current()||b.disabled)return;b.disabled=true;try{await fn();if(current()){await reload();if(undetermined)refreshOtherCommissionTable(allRegistrations);}}catch(e){if(current())status.textContent=e.message;}finally{b.disabled=false;}});controls.append(b);};const rpc=async(name,args)=>{const {error}=await db.rpc(name,args);if(error)throw error;};if(c&&mitraApproved){const corrections=c.corrections||[];const settled=corrections.filter(r=>r.status==="approved"&&r.decided_by&&Date.parse(r.requested_at)>=Date.parse(c.paid_at)).sort((a,b)=>Date.parse(b.decided_at)-Date.parse(a.decided_at)||b.id.localeCompare(a.id));if(c.status!=="cancelled"&&!corrections.some(r=>r.status==="pending"))action(c.status==="paid"?"Ajukan Koreksi":"Edit Komisi",async()=>{const x=await editCommissionAmount(c.status==="paid"?(settled[0]?.new_amount??c.amount):c.amount,c.status==="paid");if(x&&current())await rpc("request_commission_correction",{p_id:c.id,p_amount:x.amount,p_reason:x.reason});});if(c.status==="pending"||c.status==="approved")action("Catat Pembayaran",async()=>{if(!confirm("Catat komisi sebagai sudah dibayar?"))return;if(c.status==="pending")await rpc("approve_commission",{p_commission_id:c.id});await rpc("pay_commission",{p_commission_id:c.id,p_payment_proof_url:null});});if(corrections.some(r=>r.status==="pending")){commission.append(operationNode("p","Menunggu persetujuan koreksi Driver"));if(!c.linked)commission.append(operationNode("p","Driver belum memiliki akun terhubung. Informasikan agar mendaftar dan login."));}}controls.append(operationButton("Riwayat / Koreksi",()=>openCommissionDriverHistory(v.id,v.driver_name)));commission.classList.add("commission-cell");commission.prepend(actionMenu("Aksi komisi",Array.from(controls.children)));}
       return [...(partner && !undetermined ? [i+1] : []), v.visit_date, v.created_at ? time.format(new Date(v.created_at)) : null,
         partner ? v.driver_name : v.drivers?.name, ...(partner ? [v.driver_phone,v.reference_code] : []), v.guest_count, v.guest_origin,
         v.accommodation, ...(partner ? [undetermined ? commission : v.notes] : [v.notes, v.partners?.name])];

@@ -495,13 +495,6 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 .operational-content { min-width: 0; }
 .operational-content table { min-width: 620px; }
 .operational-content .actions { flex-wrap: wrap; }
-.commission-action-menu { display:flex; flex-direction:column; align-items:stretch; gap:6px; min-width:150px; }
-.commission-action-menu .commission-action-options { display:flex; flex-direction:column; flex-wrap:nowrap; align-items:stretch; gap:6px; margin:0; }
-.commission-action-menu button, .commission-action-menu .commission-action-options > button { display:block; width:100%; flex:none; margin:0; background:#176b50; color:#fff; border:1px solid #176b50; text-align:left; white-space:normal; }
-.commission-action-menu button:hover:not(:disabled) { background:#11553f; border-color:#11553f; }
-.commission-action-menu .commission-action-options { margin-left:14px; padding-left:8px; border-left:2px solid #b9d8ca; }
-.commission-action-menu .commission-action-options > button { background:#d9eee4; color:#176b50; border-color:#b9d8ca; }
-.commission-action-menu .commission-action-options > button:hover:not(:disabled) { background:#c3e3d3; color:#11553f; border-color:#8dbda7; }
 #mitraCommissionResults { margin-top:16px; }
 #mitraCommissionResultsTitle { margin:0 0 10px; }
 #mitraCommissionList > .card { margin:0 0 8px; padding:12px; }
@@ -512,15 +505,40 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 #mitraAllRegistrations > .actions { display:none; }
 #mitraAllToggle { margin-top:16px; }
 #mitraAllBody { margin-top:12px; }
-.commission-cell { display:grid; grid-template-columns:minmax(0,1fr) 28px; align-items:start; column-gap:4px; }
+.commission-cell { display:grid; grid-template-columns:minmax(0,1fr) 30px; align-items:start; column-gap:4px; }
 .commission-cell > p { grid-column:1; margin:4px 0; white-space:normal; }
 .commission-cell > p:first-of-type { grid-row:1; white-space:nowrap; font-variant-numeric:tabular-nums; }
-.commission-cell > .commission-action-menu { grid-column:2; grid-row:1 / span 3; }
-.commission-action-menu { min-width:0; position:relative; align-items:flex-start; }
-.commission-action-menu > .commission-dot-toggle { width:28px; height:30px; padding:0; text-align:center; font-size:20px; line-height:1; border:1px solid #b9d8ca; background:#e4f1e9; color:#176b50; }
-.commission-action-menu > .commission-dot-toggle:hover:not(:disabled) { background:#d9eee4; color:#176b50; }
-.commission-action-menu .commission-action-options { min-width:165px; margin-left:0; padding:6px; border:1px solid #b9d8ca; border-radius:6px; background:#fff; }
-.commission-cell:has(.commission-action-options:not(.hidden)) { grid-template-columns:minmax(0,1fr) minmax(165px,auto); }
+.commission-cell > .bdg-action-menu { grid-column:2; grid-row:1 / span 3; }
+.bdg-action-menu {display:inline-flex; vertical-align:middle;}
+.bdg-action-menu > .bdg-action-toggle {
+  box-sizing:border-box;display:grid;place-items:center;position:relative;
+  width:30px;height:28px;min-height:0;margin:0;padding:0;border:1px solid #bdd8ca;
+  border-radius:6px;background:#dcece4;color:#245743;
+}
+.bdg-action-toggle:hover:not(:disabled),.bdg-action-toggle[aria-expanded="true"] {background:#cce3d7;color:#245743;}
+.bdg-action-menu svg {width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;}
+.bdg-action-toggle[aria-expanded="true"] svg {transform:rotate(180deg);}
+.bdg-action-panel {
+  box-sizing:border-box;position:fixed;inset:auto;margin:0;z-index:1000;
+  display:grid;align-content:start;gap:4px;width:max-content;min-width:110px;max-width:180px;
+  padding:5px;border:1px solid #bdd8ca;border-radius:6px;background:#fff;
+  box-shadow:0 3px 12px #1b382620;overflow:auto;overscroll-behavior:contain;
+}
+.bdg-action-panel[hidden] {display:none;}
+.bdg-action-panel > .bdg-action-option {
+  box-sizing:border-box;display:flex;align-items:center;gap:6px;width:100%;min-height:30px;margin:0;
+  border:0;border-radius:6px;padding:5px 7px;background:#edf3ef;color:#245743;
+  font-size:12px;line-height:16px;text-align:left;white-space:normal;overflow-wrap:anywhere;
+}
+.bdg-action-panel > .bdg-action-option:hover:not(:disabled) {background:#cce3d7;color:#245743;}
+.bdg-action-panel > .bdg-action-option.danger {background:#f9e5e5;color:#982b2b;}
+.bdg-action-panel > .bdg-action-option.danger:hover:not(:disabled) {background:#f2d2d2;color:#982b2b;}
+.bdg-action-menu button:focus-visible {outline:2px solid #245743;outline-offset:1px;}
+.bdg-action-menu button[aria-busy="true"] {cursor:progress;}
+@media (pointer:coarse) {
+  .bdg-action-toggle::after {content:"";position:absolute;left:-8px;right:-8px;top:-8px;bottom:-8px;}
+  .bdg-action-panel > .bdg-action-option {min-height:44px;}
+}
 .visit-summary {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0 18px;}
 .visit-summary > div {background:#e5f2eb;color:#176b50;padding:16px;border-radius:10px;}
 .visit-summary strong {font-size:12px;}
@@ -531,11 +549,6 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 .mitra-driver-details dt {color:#68757b;}
 .mitra-driver-details dd {margin:0;overflow-wrap:anywhere;font-weight:600;}
 .profile-edit-actions {display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px;} .profile-edit-actions button {width:100%;}
-.owner-driver-actions summary {list-style:none;cursor:pointer;display:inline-block;padding:5px 12px;border:1px solid #d4ded9;border-radius:6px;background:#edf1ef;color:#40534b;}
-.owner-driver-actions summary::-webkit-details-marker {display:none;}
-.owner-driver-actions[open] summary {background:#dce5e0;}
-.owner-driver-options {display:grid;gap:5px;margin-top:6px;min-width:130px;}
-.owner-driver-options button {font-size:12px;padding:7px 10px;width:100%;}
 
 /* Consistent soft action palette */
 .primary {background:#28745d;color:#fff;}
@@ -546,8 +559,6 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 .danger:hover:not(:disabled){background:#f2d2d2;color:#812323;}
 #logoutButton,#driverLogoutButton,#mitraLogout,.bdg-exit {background:#edf3ef;color:#40534b;border:1px solid #d4ded9;font-size:12px;padding:7px 12px;min-height:36px;width:auto;flex:0 0 auto;}
 #logoutButton:hover,#driverLogoutButton:hover,#mitraLogout:hover,.bdg-exit:hover{background:#dce5e0;}
-.owner-driver-actions summary,.owner-driver-options .primary,.owner-driver-options .secondary,.commission-action-menu > .commission-dot-toggle {background:#dcece4;color:#245743;border:1px solid #bdd8ca;}
-.owner-driver-options .primary:hover,.owner-driver-options .secondary:hover{background:#cce3d7;}
 #driverActivityDialog {padding:0;max-height:85vh;}
 #driverActivityDialog .activity-header {position:sticky;top:0;z-index:2;background:#fff;padding:14px 20px 10px;border-bottom:1px solid #dce5e0;}
 #driverActivityDialog .activity-heading {display:flex;align-items:center;justify-content:space-between;gap:10px;}
@@ -567,7 +578,6 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 #ownerPreviewDialog .preview-heading h2 {margin:0;font-size:20px;}
 #ownerPreviewDialog .preview-header p {margin:6px 0;}
 #ownerPreviewDialog .actions .secondary {background:#dcece4;color:#245743;}
-#page-partners .owner-driver-options .danger {background:#f9e5e5;color:#982b2b;}
 </style>
 </head>
 
@@ -1168,7 +1178,7 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
   </div>
   <div id="mitraSummary"></div>
 </div><div class="card" id="mitraProfilePanel"><h2>Pengaturan Profil</h2><button id="mitraEditProfile" class="primary hidden" type="button">Edit Profil Objek Wisata</button><form id="mitraForm" class="hidden"><div class="grid"><div><label for="mitra_name">Nama objek wisata</label><input id="mitra_name" required ></div><div><label for="mitra_kabupaten">Kabupaten/Kota</label><select id="mitra_kabupaten"></select></div><div><label for="mitra_address">Alamat</label><input id="mitra_address"  ></div><div><label for="mitra_contact_name">Nama penanggung jawab</label><input id="mitra_contact_name"  ></div><div><label for="mitra_phone">WhatsApp</label><input id="mitra_phone"  ></div><div><label for="mitra_email">Email</label><input id="mitra_email"  type="email"></div></div><div class="actions"><button id="mitraSave" class="primary" type="submit" disabled>Simpan</button><button id="mitraCancelProfile" class="secondary" type="button">Batal</button></div></form></div><div class="card" id="mitraSearchPanel"><h3>Registrasi Driver</h3><p id="mitraServices">Pencarian driver tersedia setelah mitra disetujui.</p><form id="mitraSearchForm" class="hidden"><label for="mitraKeyword">Nama atau nomor WhatsApp driver</label><input id="mitraKeyword" required minlength="3" maxlength="100" placeholder="Minimal 3 karakter"><div class="actions"><button id="mitraSearchButton" class="primary" type="submit">Cari Driver</button></div></form><p id="mitraSearchMessage" role="status"></p><button id="mitraAddDriver" type="button" class="primary hidden">+ Tambah Driver Baru</button><div id="mitraDriverIntake"></div><div class="table-wrap"><table id="mitraSearchTable" class="hidden"><thead><tr><th>No.</th><th>Nama</th><th>WhatsApp</th><th>Kabupaten</th><th>Kendaraan</th><th>Plat</th><th>Registrasi</th></tr></thead><tbody id="mitraSearchRows"></tbody></table></div><form id="mitraVisitForm" class="hidden"><h3>Registrasi Kedatangan Driver</h3><p>Driver: <strong id="visitDriverName"></strong></p><p>Kedatangan <time id="visitArrival"></time></p><div class="grid"><div><label for="visitGuestCount">Jumlah tamu</label><input id="visitGuestCount" type="number" min="1" max="2147483647" step="1" required></div><div><label for="visitOrigin">Asal tamu</label><input id="visitOrigin" required maxlength="200"></div><div><label for="visitAccommodation">Tempat menginap</label><input id="visitAccommodation" required maxlength="200"></div><div><label for="visitReference">Kode Referensi (opsional)</label><input id="visitReference" maxlength="100" placeholder="Kode internal objek wisata"><label for="visitNotes">Catatan (opsional)</label><input id="visitNotes" maxlength="500"></div></div><div class="actions"><button id="visitSave" type="submit" class="primary">Simpan Registrasi</button><button id="visitCancel" type="button" class="secondary">Batal</button></div></form><p id="visitMessage" role="status"></p></div><div class="card" id="mitraCommissionPanel"><h3>Pengelolaan Komisi</h3><label for="mitraCommissionKeyword">Cari Driver yang sudah registrasi</label><input id="mitraCommissionKeyword" placeholder="Nama, WhatsApp atau Kode Referensi"><label for="mitraCommissionDate">Tanggal kunjungan</label><input type="date" id="mitraCommissionDate"><section id="mitraCommissionResults"><h3 id="mitraCommissionResultsTitle">Daftar komisi kunjungan</h3><div id="mitraCommissionExisting" class="hidden"><p id="mitraCommissionMsg" role="status"></p><div id="mitraCommissionList"></div></div><div id="mitraUndetermined"></div></section><button type="button" id="mitraAllToggle" class="primary" aria-expanded="false" aria-controls="mitraAllBody">Lihat Seluruh Registrasi ▾</button><div id="mitraAllBody" class="hidden"><button type="button" id="mitraCommissionReload" class="secondary">Muat ulang</button><div id="mitraAllRegistrations"></div></div></div><div class="card" id="mitraToday"></div><div class="card" id="mitraVisits"></div><div class="card" id="mitraReport"></div></div>
-<script src="operations.js?v=25"></script>
+<script src="operations.js?v=26"></script>
 <script>
 "use strict";
 
@@ -1844,23 +1854,24 @@ function renderDrivers() {
         <td>${escapeHTML(d.vehicle_type)}</td>
         <td>${escapeHTML(d.plate_no)}</td>
         <td><span class="driver-status" data-status="${escapeHTML(d.status)}">${escapeHTML(d.status)}</span></td>
-        <td>
-          <details class="owner-driver-actions">
-            <summary aria-label="Aksi Driver">▾</summary>
-            <div class="owner-driver-options" onclick="this.parentElement.open=false">
-              <button class="primary" onclick="showDriverDetail('${d.id}')">Detail</button>
-              <button class="secondary" onclick="editDriver('${d.id}')">Edit</button>
-              <button class="secondary" onclick="openDriverActivity('${d.id}')">Riwayat Aktivitas Driver</button>
-              ${window.currentRole === "owner" ? `
-                <button class="secondary" onclick="openOwnerPreview('driver','${d.id}')">Lihat Dashboard Driver</button>
-                <button class="danger" onclick="deleteDriver('${d.id}')">Hapus</button>
-              ` : ""}
-            </div>
-          </details>
-        </td>
+        <td></td>
       </tr>
     `;
   }).join("");
+
+  for (const [index,driver] of filtered.entries()) {
+    const buttons = [
+      operationButton("Detail",() => showDriverDetail(driver.id)),
+      operationButton("Edit",() => editDriver(driver.id)),
+      operationButton("Riwayat Aktivitas Driver",() => openDriverActivity(driver.id))
+    ];
+    if (window.currentRole === "owner") {
+      buttons.push(operationButton("Lihat Dashboard Driver",() => openOwnerPreview("driver",driver.id)),
+        operationButton("Hapus",() => deleteDriver(driver.id)));
+    }
+    tbody.rows[index].lastElementChild.append(actionMenu("Aksi Driver",buttons));
+  }
+
 
   message(
     "listMessage",
@@ -2371,11 +2382,8 @@ function renderPartners() {
     const row = tbody.insertRow();
     for (const value of [p.name,p.kabupaten,p.phone,partnerStatuses[p.status] || p.status,partnerAccountLabels[p.account?.state]]) row.insertCell().textContent = value || "—";
     const cell = row.insertCell();
-    const dropdown=operationNode("details");dropdown.className="owner-driver-actions";
-    const toggle=operationNode("summary","▾");toggle.setAttribute("aria-label","Aksi Mitra");
-    const actions=operationNode("div");actions.className="owner-driver-options";
-    dropdown.append(toggle,actions);cell.append(dropdown);
-    const add = (label, handler) => {const button=operationButton(label,()=>{dropdown.open=false;handler();});if(["Nonaktifkan","Tolak","Hapus Mitra"].includes(label))button.className="danger";actions.append(button);};
+    const buttons = [];
+    const add = (label,handler) => buttons.push(operationButton(label,handler));
     add("Detail", () => showStaffDataDetail("Detail Mitra", [
       ["Nama objek wisata",p.name],["Kabupaten/Kota",p.kabupaten],["Alamat",p.address],
       ["Nama Admin Mitra",p.contact_name],["WhatsApp",p.phone],["Email kontak",p.email],
@@ -2397,6 +2405,7 @@ function renderPartners() {
       if (p.status === "approved") add("Nonaktifkan", () => partnerAction("owner_change_partner_status",{p_partner_id:p.id,p_new_status:"suspended"}));
       if (p.status === "pending") add("Tolak", () => partnerAction("owner_change_partner_status",{p_partner_id:p.id,p_new_status:"rejected"}));
     }
+    cell.append(actionMenu("Aksi Mitra",buttons));
   }
   message("partnerListMessage",rows.length ? rows.length+" mitra" : "Belum ada mitra yang cocok.");
 }
@@ -2588,18 +2597,14 @@ function renderAdminOwners() {
     for (const value of [index+1,admin.full_name,admin.email,admin.whatsapp,admin.status,
       driverDate(admin.appointed_at),admin.source]) row.insertCell().textContent = value || "—";
     const cell = row.insertCell();
-    const dropdown = operationNode("details"); dropdown.className = "owner-driver-actions";
-    const toggle = operationNode("summary","▾"); toggle.setAttribute("aria-label","Aksi Admin Owner");
-    const actions = operationNode("div"); actions.className = "owner-driver-options";
-    dropdown.append(toggle,actions); cell.append(dropdown);
-    const edit = operationButton("Edit", () => { dropdown.open = false; openAdminOwnerManagement(admin); });
-    const remove = operationButton("Hapus", () => { dropdown.open = false; openAdminOwnerManagement(admin,true); });
-    remove.className = "danger";
-    actions.append(operationButton("Detail", () => { dropdown.open = false; adminOwnerDetail(admin); }),edit,remove);
+    const buttons = [
+      operationButton("Detail",() => adminOwnerDetail(admin)),
+      operationButton("Edit",() => openAdminOwnerManagement(admin)),
+      operationButton("Hapus",() => openAdminOwnerManagement(admin,true))
+    ];
     if (admin.status === "Menunggu Aktivasi" && admin.source === "Pendaftaran Langsung oleh Owner") {
       const resend = operationButton("Kirim Ulang Undangan", async () => {
         if (window.currentRole !== "owner" || resend.disabled || !confirm("Kirim ulang undangan ke "+admin.email+"?")) return;
-        dropdown.open = false;
         resend.disabled = true;
         try {
           await sendAdminInvitation({action:"resend",email:admin.email});
@@ -2610,8 +2615,9 @@ function renderAdminOwners() {
           resend.disabled = false;
         }
       });
-      actions.append(resend);
+      buttons.push(resend);
     }
+    cell.append(actionMenu("Aksi Admin Owner",buttons));
   }
   message("adminListMessage",rows.length ? rows.length+" Admin Owner" : "Belum ada Admin Owner yang cocok.");
 }
@@ -2951,9 +2957,7 @@ function openMitraDriverActions(driver) {
   document.body.append(dialog);
   dialog.showModal();
 }
-function commissionActionMenu(controls){
- const root=operationNode("div");root.className="commission-action-menu";controls.classList.add("commission-action-options");const toggle=operationButton("▾",()=>{const hidden=controls.classList.toggle("hidden");toggle.textContent=hidden?"▾":"▴";toggle.setAttribute("aria-expanded",String(!hidden));});toggle.className="commission-dot-toggle";toggle.setAttribute("aria-label","Aksi komisi");toggle.title="Aksi komisi";toggle.setAttribute("aria-expanded","false");controls.classList.add("hidden");root.append(toggle,controls);return root;
-}
+
 async function openCommissionDriverHistory(visitId,name){
  if(window.currentRole!=="partner_admin"||!mitraApproved||!mitraId)return;const partner=mitraId;
  const {data,error}=await db.from("visits").select("driver_id").eq("id",visitId).eq("partner_id",partner).maybeSingle();
@@ -3138,8 +3142,8 @@ async function loadCommissionPanel(id){
  for(const c of rows){
  const card=document.createElement("div");card.className="card";box.append(card);
  const line=t=>{const p=document.createElement("p");p.textContent=t;card.append(p);};
- const actionMenu=operationNode("div");actionMenu.className="actions";
- const action=(label,fn)=>{const b=document.createElement("button");b.type="button";b.className="secondary";b.textContent=label;(role==="partner_admin"?actionMenu:card).append(b);b.onclick=async()=>{if(b.disabled||role!==window.currentRole)return;b.disabled=true;try{await fn();await loadCommissionPanel(id);}catch(e){msg.textContent=e.message||"Gagal";}finally{b.disabled=false;}};};
+ const commissionActions=operationNode("div");
+ const action=(label,fn)=>{const b=document.createElement("button");b.type="button";b.className="secondary";b.textContent=label;(role==="partner_admin"?commissionActions:card).append(b);b.onclick=async()=>{if(b.disabled||role!==window.currentRole)return;b.disabled=true;try{await fn();await loadCommissionPanel(id);}catch(e){msg.textContent=e.message||"Gagal";}finally{b.disabled=false;}};};
  const rpc=async(name,args)=>{const {error}=await db.rpc(name,args);if(error)throw error;};
  const corrections=c.corrections||[];
  const settled = corrections.filter(r=>r.status==="approved"&&r.decided_by&&Date.parse(r.requested_at)>=Date.parse(c.paid_at))
@@ -3173,8 +3177,8 @@ async function loadCommissionPanel(id){
  }
  if(mitraApproved&&c.status==="pending")action("Setujui komisi",async()=>{if(confirm("Setujui komisi?"))await rpc("approve_commission",{p_commission_id:c.id});});
  if(mitraApproved&&c.status==="approved")action("Catat pembayaran",async()=>{const proof=prompt("URL bukti pembayaran (opsional)");if(proof===null)return;if(confirm("Pastikan pembayaran benar-benar telah dilakukan."))await rpc("pay_commission",{p_commission_id:c.id,p_payment_proof_url:proof||null});});
- actionMenu.append(operationButton("Riwayat / Koreksi",()=>openCommissionDriverHistory(c.visit_id,c.driver)));
- if(actionMenu.children.length)card.append(commissionActionMenu(actionMenu));
+ commissionActions.append(operationButton("Riwayat / Koreksi",()=>openCommissionDriverHistory(c.visit_id,c.driver)));
+ if(commissionActions.children.length)card.append(actionMenu("Aksi komisi",Array.from(commissionActions.children)));
  }
  }
  }catch(e){if(epoch===commissionEpoch)msg.textContent="Gagal memuat: "+e.message;}

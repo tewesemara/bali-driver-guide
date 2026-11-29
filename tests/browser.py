@@ -22,7 +22,7 @@ with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=os.environ.get('BDG_CHROMIUM'), args=['--no-sandbox'])
     for viewport in [{'width': 1440, 'height': 900}, {'width': 768, 'height': 1024}, {'width': 390, 'height': 844}]:
         for role in ['owner', 'admin_owner', 'partner_admin', 'driver']:
-            page = browser.new_page(viewport=viewport, accept_downloads=True)
+            page = browser.new_page(viewport=viewport, accept_downloads=True, has_touch=viewport['width'] == 390)
             page.on('pageerror', lambda error: errors.append(str(error)))
             dialog_choices = {'discard': True}
             def answer(dialog):
@@ -229,11 +229,13 @@ with sync_playwright() as playwright:
                     expect(page.locator('#adminOwnerNav')).to_be_hidden()
                 page.locator('[data-page="page-partners"]').click()
                 expect(page.locator('#partnerEditor')).to_be_hidden()
-                page.locator('#partnerRows').locator('summary[aria-label="Aksi Mitra"]').click()
+                page.locator('#partnerRows').locator('button[aria-label="Aksi Mitra"]').click()
+                if role == 'owner' and os.environ.get('BDG_DROPDOWN_SCREENSHOTS'):
+                    page.screenshot(path=str(Path(os.environ['BDG_DROPDOWN_SCREENSHOTS']) / f"sesudah-{viewport['width']}.png"))
                 page.locator('#partnerRows').get_by_role('button', name='Detail', exact=True).click()
                 expect(page.locator('#staffDataDetailFields')).to_contain_text('Mitra Fixture')
                 page.locator('#closeStaffDataDetail').click()
-                page.locator('#partnerRows').locator('summary[aria-label="Aksi Mitra"]').click()
+                page.locator('#partnerRows').locator('button[aria-label="Aksi Mitra"]').click()
                 page.locator('#partnerRows').get_by_role('button', name='Edit', exact=True).click()
                 expect(page.locator('#partner_kabupaten')).to_have_value('Kota Denpasar')
                 page.locator('#partnerForm').get_by_role('button', name='Batal').click()
@@ -252,16 +254,16 @@ with sync_playwright() as playwright:
                 expect(page.locator('#partnerRows')).not_to_contain_text('Mitra Fixture')
                 page.locator('#partnerStatusFilter').select_option('')
                 recent_partner = page.locator('#partnerRows tr').filter(has_text='Mitra Modal')
-                recent_partner.locator('summary[aria-label="Aksi Mitra"]').click()
+                recent_partner.locator('button[aria-label="Aksi Mitra"]').click()
                 recent_partner.get_by_role('button',name='Setujui').click()
                 expect(recent_partner).to_contain_text('Disetujui')
                 expect(recent_partner).to_contain_text('Email aktivasi gagal dikirim')
-                recent_partner.locator('summary[aria-label="Aksi Mitra"]').click()
+                recent_partner.locator('button[aria-label="Aksi Mitra"]').click()
                 recent_partner.get_by_role('button',name='Kirim Ulang Email Aktivasi').click()
                 expect(recent_partner).to_contain_text('Email belum dikonfirmasi')
                 expect(page.locator('#partnerListMessage')).to_contain_text('berhasil dikirim')
                 expect(page.locator('#partnerRows').get_by_role('button',name='Tautkan Admin')).to_have_count(0)
-                recent_partner.locator('summary').click()
+                recent_partner.locator('.bdg-action-toggle').click()
                 if role == 'owner':
                     recent_partner.get_by_role('button',name='Hapus Mitra',exact=True).click()
                     expect(page.locator('#partnerListMessage')).to_contain_text('Mitra berhasil dihapus')
@@ -293,10 +295,10 @@ with sync_playwright() as playwright:
                     expect(page.locator('#adminEditor')).to_be_hidden()
                     expect(page.locator('#adminRows')).to_contain_text('Menunggu Aktivasi')
                     page.locator('#adminSearch').fill('candidate')
-                    page.locator("#adminRows summary").click()
+                    page.locator("#adminRows .bdg-action-toggle").click()
                     page.locator('#adminRows').get_by_role('button',name='Kirim Ulang Undangan').click()
                     expect(page.locator('#adminListMessage')).to_contain_text('berhasil dikirim ulang')
-                    page.locator("#adminRows summary").click()
+                    page.locator("#adminRows .bdg-action-toggle").click()
                     page.locator('#adminRows').get_by_role('button',name='Detail').click()
                     expect(page.locator('#staffDataDetailFields')).to_contain_text('Admin Owner')
                     page.locator('#closeStaffDataDetail').click()
@@ -307,25 +309,25 @@ with sync_playwright() as playwright:
                     page.get_by_role('button',name='Lihat Detail Admin Owner').click()
                     page.locator('#closeStaffDataDetail').click()
                     admin_row = page.locator('#adminRows tr')
-                    admin_row.locator('summary').click()
+                    admin_row.locator('.bdg-action-toggle').click()
                     admin_row.get_by_role('button',name='Edit',exact=True).click()
                     edit_dialog = page.get_by_role('dialog').filter(has_text='Edit Admin Owner')
                     expect(edit_dialog.get_by_label('Nama lengkap')).to_have_value('Admin Fixture')
                     edit_dialog.get_by_role('button',name='Exit').click()
                     expect(edit_dialog).to_have_count(0)
-                    admin_row.locator('summary').click()
+                    admin_row.locator('.bdg-action-toggle').click()
                     admin_row.get_by_role('button',name='Edit',exact=True).click()
                     edit_dialog.get_by_label('Nama lengkap').fill('Admin Diperbarui')
                     edit_dialog.get_by_label('Alamat').fill('Alamat Pengujian')
                     edit_dialog.get_by_role('button',name='Simpan Perubahan').click()
                     expect(admin_row).to_contain_text('Admin Diperbarui')
-                    admin_row.locator('summary').click()
+                    admin_row.locator('.bdg-action-toggle').click()
                     admin_row.get_by_role('button',name='Hapus',exact=True).click()
                     delete_dialog = page.get_by_role('dialog').filter(has_text='Hapus Admin Owner')
                     expect(delete_dialog).to_contain_text('candidate@example.test')
                     delete_dialog.get_by_role('button',name='Batal').click()
                     expect(admin_row).to_have_count(1)
-                    admin_row.locator('summary').click()
+                    admin_row.locator('.bdg-action-toggle').click()
                     admin_row.get_by_role('button',name='Hapus',exact=True).click()
                     delete_dialog.get_by_role('button',name='Hapus Admin Owner').click()
                     expect(admin_row).to_have_count(0)
@@ -341,7 +343,7 @@ with sync_playwright() as playwright:
                 for keyword in ['I WAYAN SURYA','i wayan surya','Wayan  Sur','081234500022','+62 812-3450-0022']:
                     page.locator('#search').fill(keyword)
                     expect(page.locator('#driverRows')).to_contain_text('Menunggu')
-                page.locator('#driverRows summary[aria-label="Aksi Driver"]').click()
+                page.locator('#driverRows button[aria-label="Aksi Driver"]').click()
                 page.locator('#driverRows').get_by_role('button', name='Detail').click()
                 expect(page.locator('#detailAccount')).to_have_text('Belum Terhubung')
                 expect(page.locator('#driverProvenance')).to_contain_text('Ditambahkan oleh Admin Mitra')
@@ -379,7 +381,7 @@ with sync_playwright() as playwright:
                 expect(page.locator('#driverRows')).to_contain_text('I Wayan')
                 page.locator('#driverStatusFilter').select_option('')
                 expect(page.locator('#driverEditor')).to_be_hidden()
-                page.locator('#driverRows summary[aria-label="Aksi Driver"]').click()
+                page.locator('#driverRows button[aria-label="Aksi Driver"]').click()
                 page.locator('#driverRows').get_by_role('button',name='Edit').click()
                 expect(page.locator('#formTitle')).to_have_text('Edit Data Driver')
                 expect(page.locator('#nama')).to_have_value('I Wayan  Surya')
@@ -391,7 +393,7 @@ with sync_playwright() as playwright:
                 dialog_choices['discard'] = True
                 page.keyboard.press('Escape')
                 expect(page.locator('#driverEditor')).to_be_hidden()
-                page.locator('#driverRows summary[aria-label="Aksi Driver"]').click()
+                page.locator('#driverRows button[aria-label="Aksi Driver"]').click()
                 page.locator('#driverRows').get_by_role('button',name='Edit').click()
                 page.locator('#alamat').fill('Alamat disimpan')
                 page.locator('#saveButton').click()
@@ -491,11 +493,18 @@ with sync_playwright() as playwright:
                 expect(page.locator('#mitraToday')).to_be_visible()
                 page.locator('[data-mitra-page="mitraCommissionPanel"]').click()
                 page.locator('#mitraCommissionKeyword').fill('Driver Fixture')
-                page.locator('#mitraUndetermined .commission-dot-toggle').click()
+                page.locator('#mitraUndetermined .bdg-action-toggle').click()
                 page.locator('#mitraUndetermined').get_by_role('button', name='Tidak Ada Komisi').click()
                 expect(page.locator('#mitraMessage')).to_contain_text('Status komisi berhasil diperbarui')
                 assert any(name == 'set_visit_commission_payment' and payload['p_no_commission'] is True
                            for name, payload in calls)
+                page.locator('#mitraAllToggle').click()
+                all_registrations = page.locator('#mitraAllRegistrations')
+                all_registrations.get_by_role('button',name='Aksi komisi',exact=True).click()
+                expect(all_registrations.get_by_role('button',name='Input Komisi',exact=True)).to_be_visible()
+                page.keyboard.press('Escape')
+                expect(all_registrations.get_by_role('button',name='Input Komisi',exact=True)).to_be_hidden()
+
                 page.locator('[data-mitra-page="mitraReport"]').click()
                 report = '#mitraReport'
                 expect(page.locator(report)).to_contain_text('Jumlah kunjungan: 1')
@@ -521,6 +530,68 @@ with sync_playwright() as playwright:
                 expected = ([today_wita,'REF-1','Driver Fixture','628123456789',3,120000,'Paid']
                             if role == 'partner_admin' else ['2026-11',1,3,1,0,120000,0,100000,20000])
                 assert exported[1] == expected, exported
+            if role == 'owner':
+                assert page.evaluate('''Promise.race([
+                  navigator.serviceWorker.ready.then(reg => Boolean(reg.active)),
+                  new Promise(resolve => setTimeout(() => resolve(false), 5000))
+                ])''')
+                page.evaluate("""() => {
+                    const dialog = document.createElement('dialog');
+                    dialog.id = 'test-action-dialog';
+                    dialog.style.cssText = 'width:min(320px,90vw);max-height:90vh;position:fixed;top:auto;bottom:8px;margin:0 auto';
+                    const wrapper = document.createElement('div');
+                    wrapper.style.cssText = 'height:210px;overflow:auto';
+                    const table = wrapper.appendChild(document.createElement('table'));
+                    for (let index = 0; index < 25; index++) {
+                      const row = table.insertRow();
+                      row.insertCell().textContent = 'Baris ' + index;
+                      const disabled = operationButton('Tidak tersedia', () => { window.testWrongAction = true; });
+                      disabled.disabled = true;
+                      row.insertCell().append(actionMenu('Aksi uji ' + index, [
+                        disabled, operationButton('Lihat Dashboard Admin Owner dengan label panjang', () => {}),
+                        operationButton('Hapus', () => { window.testAction = index; })
+                      ]));
+                    }
+                    dialog.append(wrapper);
+                    document.body.append(dialog);
+                    dialog.showModal();
+                }""")
+                modal = page.locator('#test-action-dialog')
+                first = modal.get_by_role('button',name='Aksi uji 0',exact=True)
+                second = modal.get_by_role('button',name='Aksi uji 1',exact=True)
+                initial = modal.locator('tr').first.bounding_box()
+                initial_width = page.evaluate('document.documentElement.scrollWidth')
+                first.press('ArrowDown')
+                expect(modal.get_by_role('button',name='Lihat Dashboard Admin Owner dengan label panjang')).to_be_focused()
+                current_row = modal.locator("tr").first.bounding_box()
+                assert (current_row["height"],current_row["width"]) == (initial["height"],initial["width"]), (current_row,initial)
+                assert page.evaluate('document.documentElement.scrollWidth') == initial_width
+                panel = modal.get_by_role('group',name='Aksi uji 0',exact=True)
+                bounds = panel.bounding_box()
+                assert 110 <= bounds['width'] <= 180
+                assert bounds['x'] >= 0 and bounds['x'] + bounds['width'] <= viewport['width']
+                assert bounds['y'] >= 0 and bounds['y'] + bounds['height'] <= viewport['height']
+                expect(panel.get_by_role('button',name='Tidak tersedia')).to_be_disabled()
+                page.keyboard.press('Escape')
+                expect(first).to_be_focused()
+                expect(modal).to_be_visible()
+                expect(panel).to_be_hidden()
+                first.click()
+                second.press('Enter')
+                expect(panel).to_be_hidden()
+                expect(second).to_have_attribute('aria-expanded','true')
+                modal.locator('tr').first.locator('td').first.click()
+                expect(second).to_have_attribute('aria-expanded','false')
+                last = modal.get_by_role('button',name='Aksi uji 24',exact=True)
+                last.scroll_into_view_if_needed()
+                last.press('ArrowUp')
+                last_panel = modal.get_by_role('group',name='Aksi uji 24',exact=True).bounding_box()
+                assert last_panel['y'] + last_panel['height'] <= last.bounding_box()['y']
+                expect(modal.get_by_role('button',name='Hapus',exact=True)).to_be_focused()
+                page.keyboard.press('Enter')
+                assert page.evaluate('window.testAction === 24 && !window.testWrongAction')
+                expect(last).to_have_attribute('aria-expanded','false')
+                modal.evaluate('dialog => { dialog.close(); dialog.remove(); }')
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (role,viewport)
             print(role, viewport['width'], 'OK')
             page.close()
