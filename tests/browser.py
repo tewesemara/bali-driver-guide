@@ -490,8 +490,9 @@ with sync_playwright() as playwright:
                 expect(page.locator('#mitraForm')).to_be_hidden()
                 expect(page.locator('[data-mitra-page="mitraSearchPanel"]')).to_be_hidden()
                 partner_profile['status'] = 'approved'
-                page.locator('#mitraReload').click()
+                page.reload()
                 expect(page.locator('#mitraSummary')).to_contain_text('Kunjungan hari ini')
+                expect(page.get_by_role('button',name='Muat ulang status',exact=True)).to_have_count(0)
                 expect(page.locator('#mitraHome')).not_to_contain_text('Mitra Fixture')
                 expect(page.locator('#mitraStatus')).to_be_hidden()
                 page.locator('[data-mitra-page="mitraVisits"]').click()
@@ -603,7 +604,7 @@ with sync_playwright() as playwright:
                 expect(page.locator('#mitraIdentityAddress')).to_have_text('Jalan Mitra Kedua, Singaraja')
                 expect(page.locator('.mitra-identity-card')).not_to_contain_text('UC SILVER Uji')
                 partner_profile.update(name=" ",address=" ")
-                page.locator('#mitraReload').click()
+                page.reload()
                 expect(page.locator('#mitraIdentityName')).to_have_text('Profil Mitra')
                 expect(page.locator('#mitraIdentityAddress')).to_have_text('Alamat belum diisi')
             if role == 'owner':
