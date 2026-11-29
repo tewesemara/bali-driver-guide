@@ -287,6 +287,13 @@ with sync_playwright() as playwright:
                 expect(page.locator('#partnerRows').get_by_role('button',name='Tautkan Admin')).to_have_count(0)
                 recent_partner.locator('.bdg-action-toggle').click()
                 if role == 'owner':
+                    recent_partner.get_by_role('button',name='Lihat Dashboard Mitra',exact=True).click()
+                    preview = page.locator('#ownerPreviewDialog')
+                    expect(preview.get_by_role('heading',name='Mitra Modal',exact=True)).to_have_count(1)
+                    expect(preview).to_contain_text('Kunjungan hari ini')
+                    expect(preview).not_to_contain_text('Status:')
+                    preview.get_by_role('button',name='Exit').click()
+                    recent_partner.locator('.bdg-action-toggle').click()
                     recent_partner.get_by_role('button',name='Hapus Permanen',exact=True).click()
                     deletion = page.locator('#permanentDeletionDialog')
                     expect(deletion.get_by_role('button',name='Hapus Permanen')).to_be_disabled()
@@ -485,6 +492,8 @@ with sync_playwright() as playwright:
                 partner_profile['status'] = 'approved'
                 page.locator('#mitraReload').click()
                 expect(page.locator('#mitraSummary')).to_contain_text('Kunjungan hari ini')
+                expect(page.locator('#mitraHome')).not_to_contain_text('Mitra Fixture')
+                expect(page.locator('#mitraStatus')).to_be_hidden()
                 page.locator('[data-mitra-page="mitraVisits"]').click()
                 expect(page.locator('#mitraVisits')).to_contain_text('Driver Fixture')
                 page.locator('[data-mitra-page="mitraProfilePanel"]').click()

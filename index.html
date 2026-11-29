@@ -464,9 +464,14 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 #adminEmail { overflow-wrap:anywhere; }
 .topbar > div { min-width:0; }
 .mitra-identity-card {flex-wrap:nowrap;}
+.mitra-identity-card > div {min-width:0;}
+.mitra-identity-card h2 {overflow-wrap:anywhere;}
 .mitra-identity-card h3,.mitra-identity-card p {overflow-wrap:anywhere;}
 .mitra-identity-card h3 {margin:0;}
 .mitra-identity-card p {margin:4px 0 0;white-space:pre-line;}
+#mitraMessage:empty,#mitraStatus:empty {display:none;}
+#mitraHome > .actions {justify-content:space-between;margin:0 0 12px;}
+#mitraReload {margin-left:auto;}
 @media(max-width:1050px) { .stats-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:650px) {
   .card { padding:16px; }
@@ -1177,7 +1182,6 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 </nav>
 <p id="mitraMessage" role="status" class="message"></p>
 <div class="card" id="mitraHome">
-  <h2 id="mitraTitle">Objek Wisata</h2>
   <p id="mitraStatus" role="status"></p>
   <div class="actions">
     <button id="mitraCreateProfile" class="primary hidden" type="button">+ Tambah Objek Wisata</button>
@@ -2855,9 +2859,20 @@ let visitSaving=false;
 let visitRequestId=null;
 function clearVisit(){selectedVisitDriver=null;visitRequestId=null;elBDG("mitraVisitForm").reset();elBDG("mitraVisitForm").classList.add("hidden");elBDG("visitDriverName").textContent="";}
 function resetMitraSearch(){clearVisit();resetDriverIntake();elBDG("visitMessage").textContent="";searchEpoch++;mitraApproved=false;elBDG("mitraSearchForm").classList.add("hidden");elBDG("mitraSearchTable").classList.add("hidden");elBDG("mitraSearchRows").replaceChildren();elBDG("mitraSearchForm").reset();elBDG("mitraSearchMessage").textContent="";elBDG("mitraSearchButton").disabled=false;}
+function mitraIdentity(profile) {
+  return {
+    name:profile?.name?.trim() || "Profil Mitra",
+    address:profile?.address?.trim() || "Alamat belum diisi"
+  };
+}
 function renderMitraIdentity(profile) {
-  elBDG("mitraIdentityName").textContent=profile?.name?.trim() || "Profil Mitra";
-  elBDG("mitraIdentityAddress").textContent=profile?.address?.trim() || "Alamat belum diisi";
+  const {name,address}=mitraIdentity(profile);
+  elBDG("mitraIdentityName").textContent=name;
+  elBDG("mitraIdentityAddress").textContent=address;
+}
+function mitraStatusNotice(status) {
+  const label=({pending:"Menunggu persetujuan Owner atau Admin Owner",rejected:"Ditolak",suspended:"Nonaktif"})[status];
+  return label ? "Status: "+label : "";
 }
 let mitraBusy=false;
 async function openMitraDashboard(){
@@ -2870,7 +2885,7 @@ async function openMitraDashboard(){
 async function loadMitraProfile(){
  if(window.currentRole!=="partner_admin"||mitraBusy)return;
  mitraBusy=true;mitraId=null;mitraProfile=null;renderMitraIdentity();resetMitraSearch();elBDG("mitraSave").disabled=true;
- elBDG("mitraTitle").textContent="Objek Wisata";elBDG("mitraStatus").textContent="Memuat profil…";
+ elBDG("mitraStatus").textContent="Memuat profil…";
  elBDG("mitraMenu").classList.add("hidden");elBDG("mitraCreateProfile").classList.add("hidden");
  mitraSummary.clear();closeMitraProfile();
  try{
@@ -2896,8 +2911,8 @@ async function loadMitraProfile(){
    if(temporaryPasswordPartnerId) message("loginMessage","Ganti password sementara sebelum membuka Dashboard Mitra.");
    return;
  }
- mitraId=p.id;mitraProfile=p;renderMitraIdentity(p);elBDG("mitraTitle").textContent=p.name;mitraApproved=p.status==="approved";elBDG("mitraSearchForm").classList.toggle("hidden",!mitraApproved);elBDG("mitraServices").textContent=mitraApproved?"Cari driver berdasarkan nama atau WhatsApp.":"Pencarian driver tersedia setelah mitra disetujui.";fillPartnerForm("mitra", p);
- elBDG("mitraStatus").textContent="Status: "+(({pending:"Menunggu persetujuan Owner atau Admin Owner",approved:"Aktif",rejected:"Ditolak",suspended:"Nonaktif"})[p.status]||p.status);
+ mitraId=p.id;mitraProfile=p;renderMitraIdentity(p);mitraApproved=p.status==="approved";elBDG("mitraSearchForm").classList.toggle("hidden",!mitraApproved);elBDG("mitraServices").textContent=mitraApproved?"Cari driver berdasarkan nama atau WhatsApp.":"Pencarian driver tersedia setelah mitra disetujui.";fillPartnerForm("mitra", p);
+ elBDG("mitraStatus").textContent=mitraStatusNotice(p.status);
  elBDG("mitraMenu").classList.remove("hidden");
  for (const button of mitraPages) if (button.hasAttribute("data-active-mitra")) button.classList.toggle("hidden",!mitraApproved);
  }
@@ -3353,8 +3368,18 @@ async function openOwnerPreview(kind,id) {
   dialog.style.width="min(1100px, 95vw)";dialog.style.maxWidth="95vw";
   const body=operationNode("div"),nav=operationNode("div");nav.className="actions";
   const close=operationButton("Exit",()=>dialog.close());close.classList.add("bdg-exit");
-  const heading=operationNode("div");heading.className="preview-heading";heading.append(operationNode("h2",partner?"Dashboard Admin Mitra":"Dashboard Driver"),close);
-  const header=operationNode("div");header.className="preview-header";header.append(heading,operationNode("p",(partner?"PRATINJAU OWNER · Hanya baca · ":"PRATINJAU OWNER · Profil dapat diedit · ")+entity.name));
+  const heading=operationNode("div");heading.className="preview-heading";
+  const identity=partner ? mitraIdentity(entity) : null;
+  if (identity) {
+    const text=operationNode("div");
+    text.append(operationNode("h2",identity.name),operationNode("p",identity.address));
+    heading.classList.add("mitra-identity-card");
+    heading.append(text,close);
+  } else {
+    heading.append(operationNode("h2","Dashboard Driver"),close);
+  }
+  const header=operationNode("div");header.className="preview-header";
+  header.append(heading,operationNode("p",partner?"PRATINJAU OWNER · Hanya baca":"PRATINJAU OWNER · Profil dapat diedit · "+entity.name));
   if(!partner)header.append(operationButton("Edit Data Driver",()=>{if(window.currentRole!=="owner")return;dialog.close();editDriver(id);}));
   dialog.append(header,nav,body);
   dialog.addEventListener("close",()=>{body.replaceChildren();dialog.remove();},{once:true});
@@ -3380,7 +3405,10 @@ async function openOwnerPreview(kind,id) {
         const byVisit=new Map(commissions.map(c=>[c.visit_id,c]));
         const visitRows=(rows,commissionView=false)=>table([...(partner&&!commissionView?["No."]:[]),"Tanggal","Jam (WITA)",partner?"Driver":"Objek wisata",...(partner?["No. WA","Kode Referensi"]:[]),"Tamu","Asal","Menginap",partner&&!commissionView?"Catatan":"Komisi"],rows.map((v,i)=>{const c=byVisit.get(v.id);return [...(partner&&!commissionView?[i+1]:[]),v.visit_date,new Intl.DateTimeFormat("id-ID",{timeZone:"Asia/Makassar",timeStyle:"short"}).format(new Date(v.created_at)),partner?v.drivers?.name:v.partners?.name,...(partner?[v.drivers?.phone,v.reference_code]:[]),v.guest_count,v.guest_origin,v.accommodation,partner&&!commissionView?v.notes:c?money(c.amount)+" · "+(commissionLabels[c.status]||c.status):v.no_commission_at?"Tidak Ada Komisi":"Perlu Input Komisi"];}));
         if(page==="Dashboard"){
-          const today=visits.filter(v=>v.visit_date===baliDate());out.append(operationNode("h3",entity.name),operationNode("p","Status: "+entity.status),table(["Ringkasan","Nilai"],[["Kunjungan hari ini",today.length],["Tamu hari ini",today.reduce((s,v)=>s+Number(v.guest_count),0)],["Komisi belum dibayar",money(commissions.filter(c=>["pending","approved"].includes(c.status)).reduce((s,c)=>s+Number(c.amount),0))],["Komisi sudah dibayar",money(commissions.filter(c=>c.status==="paid").reduce((s,c)=>s+Number(c.amount),0))]]));
+          const today=visits.filter(v=>v.visit_date===baliDate());
+          const notice=mitraStatusNotice(entity.status);
+          if (notice) out.append(operationNode("p",notice));
+          out.append(table(["Ringkasan","Nilai"],[["Kunjungan hari ini",today.length],["Tamu hari ini",today.reduce((s,v)=>s+Number(v.guest_count),0)],["Komisi belum dibayar",money(commissions.filter(c=>["pending","approved"].includes(c.status)).reduce((s,c)=>s+Number(c.amount),0))],["Komisi sudah dibayar",money(commissions.filter(c=>c.status==="paid").reduce((s,c)=>s+Number(c.amount),0))]]));
         }else if(page==="Kunjungan Hari Ini"||page==="Riwayat Kunjungan"){
           out.append(visitRows(page==="Kunjungan Hari Ini"?visits.filter(v=>v.visit_date===baliDate()):visits));
         }else if(page==="Laporan"){
