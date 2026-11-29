@@ -796,7 +796,7 @@ function commissionPaymentDialog(){
   function choose(isPaid){if(result||!form.reportValidity())return;result={amount:Number(amount.value),paid:isPaid};paid.disabled=unpaid.disabled=true;dialog.close();}
   paid.onclick=()=>choose(true);unpaid.onclick=()=>choose(false);
   form.onsubmit=e=>e.preventDefault();
-  form.append(label,operationNode("p","Pilih Bayar hanya jika pembayaran benar-benar telah dilakukan. Pilihan langsung disimpan. Tekan Esc untuk membatalkan."),actions);
+  form.append(label,actions);
   dialog.append(operationNode("h3","Input Komisi"),form);
   dialog.addEventListener("close",()=>{dialog.remove();resolve(result);},{once:true});
   dialog.addEventListener("click",e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});
