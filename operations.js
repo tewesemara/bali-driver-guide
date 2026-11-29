@@ -154,7 +154,8 @@ const commissionLabels = {
 
 function createVisitPanel(id, partner, today = false, undetermined = false, allRegistrations = false) {
   const title = allRegistrations ? "Seluruh Registrasi Driver" : undetermined ? "Input Komisi Kunjungan" : today ? "Kunjungan hari ini" : "Riwayat kunjungan";
-  return operationPanel(id, title, async (reload, current, status) => {
+  const date=operationNode("input");date.type="date";date.value=baliDate();
+  const panel=operationPanel(id, title, async (reload, current, status) => {
     const partnerId = mitraId;
     let visits;
     if (partner) {
@@ -162,7 +163,7 @@ function createVisitPanel(id, partner, today = false, undetermined = false, allR
       if (!mitraApproved || !partnerId) return operationNode("p", "Riwayat tersedia setelah persetujuan Mitra.");
       visits = await operationPages(() => {
         let query = db.rpc("partner_visit_rows_with_reference", {p_partner_id: partnerId}).order("created_at", {ascending:false}).order("id");
-        if (today) query = query.eq("visit_date", baliDate());
+        if (today) query = query.eq("visit_date", date.value || baliDate());
         if (undetermined && !allRegistrations) query = query.eq("visit_date", commissionFilterDate());
         return query;
       });
@@ -175,7 +176,9 @@ function createVisitPanel(id, partner, today = false, undetermined = false, allR
     if (partner && undetermined && !allRegistrations) visits=visits.filter(v=>matchesCommissionDriver(v.driver_name,v.driver_phone,v.reference_code,v.visit_date));
     let commissionRows=new Map();
     if(partner&&undetermined&&visits.length){const {data,error}=await db.rpc("list_commission_management");if(error)throw error;commissionRows=new Map(data.map(c=>[c.visit_id,c]));}
-    if (!visits.length) return operationNode("p", "Belum ada kunjungan yang cocok.");
+    const summary=operationNode("div");
+    if(partner&&!undetermined){summary.className="visit-summary";for(const [label,value,unit] of [["TOTAL TAMU",visits.reduce((n,v)=>n+Number(v.guest_count||0),0),"Orang"],["TOTAL KEDATANGAN DRIVER",visits.length,"Kunjungan"]]){const card=operationNode("div");card.append(operationNode("strong",label),operationNode("h2",value.toLocaleString("id-ID")),operationNode("span",unit));summary.append(card);}}
+    if (!visits.length){const empty=operationNode("div");empty.append(summary,operationNode("p","Belum ada kunjungan yang cocok."));return empty;}
     const columns = [...(partner && !undetermined ? ["No."] : []), "Tanggal", "Jam (WITA)", "Driver", ...(partner ? ["No. WA","Kode Referensi"] : []), "Tamu", "Asal", "Menginap", ...(partner ? [undetermined ? "Komisi" : "Catatan"] : ["Catatan", "Mitra"])];
     const time = new Intl.DateTimeFormat("id-ID", {timeZone:"Asia/Makassar", timeStyle:"short"});
     const table=operationTable(columns, visits.map((v,i) => {
@@ -224,8 +227,10 @@ function createVisitPanel(id, partner, today = false, undetermined = false, allR
         partner ? v.driver_name : v.drivers?.name, ...(partner ? [v.driver_phone,v.reference_code] : []), v.guest_count, v.guest_origin,
         v.accommodation, ...(partner ? [undetermined ? commission : v.notes] : [v.notes, v.partners?.name])];
     }));
-    if(partner&&undetermined){const section=operationNode("div");section.append(operationNode("p",`Menampilkan ${visits.length} dari ${total} kunjungan`),table);return section;}return table;
+    if(partner&&undetermined){const section=operationNode("div");section.append(operationNode("p",`Menampilkan ${visits.length} dari ${total} kunjungan`),table);return section;}if(partner&&!undetermined){const section=operationNode("div");section.append(summary,table);return section;}return table;
   });
+  if(today&&partner){const label=operationNode("label","Tanggal kunjungan");label.append(date);panel.controls.prepend(label);date.onchange=()=>{if(!date.value)date.value=baliDate();panel.reload();};const reload=panel.reload;panel.reload=()=>{if(!date.value)date.value=baliDate();return reload();};const clear=panel.clear;panel.clear=()=>{date.value=baliDate();clear();};}
+  return panel;
 }
 
 function createReportPanel(id, partner) {
