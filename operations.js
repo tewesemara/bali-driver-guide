@@ -162,7 +162,7 @@ function createVisitPanel(id, partner, today = false, undetermined = false) {
       visits = await operationPages(() => {
         let query = db.rpc("partner_visit_rows_with_reference", {p_partner_id: partnerId}).order("created_at", {ascending:false}).order("id");
         if (today) query = query.eq("visit_date", baliDate());
-        if (undetermined) query = query.eq("commission_status", "undetermined");
+        if (undetermined) query = query.eq("visit_date", commissionFilterDate());
         return query;
       });
     } else {
@@ -170,11 +170,14 @@ function createVisitPanel(id, partner, today = false, undetermined = false) {
         .select("id,visit_date,created_at,guest_count,guest_origin,accommodation,notes,partners(name),drivers(name)")
         .order("created_at", {ascending:false}).order("id"));
     }
+    const total=visits.length;
     if (partner && undetermined) visits=visits.filter(v=>matchesCommissionDriver(v.driver_name,v.driver_phone,v.reference_code,v.visit_date));
+    let commissionRows=new Map();
+    if(partner&&undetermined&&visits.length){const {data,error}=await db.rpc("list_commission_management");if(error)throw error;commissionRows=new Map(data.map(c=>[c.visit_id,c]));}
     if (!visits.length) return operationNode("p", "Belum ada kunjungan yang cocok.");
     const columns = [...(partner && !undetermined ? ["No."] : []), "Tanggal", "Jam (WITA)", "Driver", ...(partner ? ["No. WA","Kode Referensi"] : []), "Tamu", "Asal", "Menginap", ...(partner ? [undetermined ? "Komisi" : "Catatan"] : ["Catatan", "Mitra"])];
     const time = new Intl.DateTimeFormat("id-ID", {timeZone:"Asia/Makassar", timeStyle:"short"});
-    return operationTable(columns, visits.map((v,i) => {
+    const table=operationTable(columns, visits.map((v,i) => {
       let commission = commissionLabels[v.commission_status];
       if (partner && undetermined && v.commission_status === "undetermined") {
         commission = operationNode("div");
@@ -199,7 +202,7 @@ function createVisitPanel(id, partner, today = false, undetermined = false) {
             if (current()) {
               await reload();
               message("mitraMessage", "Status komisi berhasil diperbarui.", "success");
-              if (undetermined) loadCommissionPanel("mitraCommission");
+              
             }
           } catch (error) {
             if (current()) status.textContent = error.message;
@@ -214,10 +217,12 @@ function createVisitPanel(id, partner, today = false, undetermined = false) {
         controls.append(operationButton("Riwayat / Koreksi",()=>openCommissionDriverHistory(v.id,v.driver_name)));
         commission.append(commissionActionMenu(controls));
       }
+      if(partner&&undetermined&&v.commission_status!=="undetermined"){commission=operationNode("div");const c=commissionRows.get(v.id);commission.append(operationNode("p",c?formatRupiah(c.amount)+" · "+(c.status==="paid"?"Paid": ["pending","approved"].includes(c.status)?"Unpaid":commissionLabels[c.status]||c.status):commissionLabels[v.commission_status]||v.commission_status));const controls=operationNode("div");controls.className="actions";const action=(label,fn)=>{const b=operationButton(label,async()=>{if(!current()||b.disabled)return;b.disabled=true;try{await fn();if(current())await reload();}catch(e){if(current())status.textContent=e.message;}finally{b.disabled=false;}});controls.append(b);};const rpc=async(name,args)=>{const {error}=await db.rpc(name,args);if(error)throw error;};if(c&&mitraApproved){const corrections=c.corrections||[];const settled=corrections.filter(r=>r.status==="approved"&&r.decided_by&&Date.parse(r.requested_at)>=Date.parse(c.paid_at)).sort((a,b)=>Date.parse(b.decided_at)-Date.parse(a.decided_at)||b.id.localeCompare(a.id));if(c.status!=="cancelled"&&!corrections.some(r=>r.status==="pending"))action(c.status==="paid"?"Ajukan Koreksi":"Edit Komisi",async()=>{const x=await editCommissionAmount(c.status==="paid"?(settled[0]?.new_amount??c.amount):c.amount,c.status==="paid");if(x&&current())await rpc("request_commission_correction",{p_id:c.id,p_amount:x.amount,p_reason:x.reason});});if(c.status==="pending"||c.status==="approved")action("Catat Pembayaran",async()=>{if(!confirm("Catat komisi sebagai sudah dibayar?"))return;if(c.status==="pending")await rpc("approve_commission",{p_commission_id:c.id});await rpc("pay_commission",{p_commission_id:c.id,p_payment_proof_url:null});});if(corrections.some(r=>r.status==="pending")){commission.append(operationNode("p","Menunggu persetujuan koreksi Driver"));if(!c.linked)commission.append(operationNode("p","Driver belum memiliki akun terhubung. Informasikan agar mendaftar dan login."));}}controls.append(operationButton("Riwayat / Koreksi",()=>openCommissionDriverHistory(v.id,v.driver_name)));commission.append(commissionActionMenu(controls));}
       return [...(partner && !undetermined ? [i+1] : []), v.visit_date, v.created_at ? time.format(new Date(v.created_at)) : null,
         partner ? v.driver_name : v.drivers?.name, ...(partner ? [v.driver_phone,v.reference_code] : []), v.guest_count, v.guest_origin,
         v.accommodation, ...(partner ? [undetermined ? commission : v.notes] : [v.notes, v.partners?.name])];
     }));
+    if(partner&&undetermined){const section=operationNode("div");section.append(operationNode("p",`Menampilkan ${visits.length} dari ${total} kunjungan`),table);return section;}return table;
   });
 }
 
