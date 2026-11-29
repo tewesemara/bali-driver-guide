@@ -485,6 +485,10 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 .operational-content { min-width: 0; }
 .operational-content table { min-width: 620px; }
 .operational-content .actions { flex-wrap: wrap; }
+.commission-action-menu { display:flex; flex-direction:column; align-items:stretch; gap:6px; min-width:150px; }
+.commission-action-menu .commission-action-options { display:flex; flex-direction:column; flex-wrap:nowrap; align-items:stretch; gap:6px; margin:0; }
+.commission-action-menu button, .commission-action-menu .commission-action-options > button { display:block; width:100%; flex:none; margin:0; background:#176b50; color:#fff; border:1px solid #176b50; text-align:left; white-space:normal; }
+.commission-action-menu button:hover:not(:disabled) { background:#11553f; border-color:#11553f; }
 </style>
 </head>
 
@@ -2613,7 +2617,7 @@ function openMitraDriverActions(driver) {
   dialog.showModal();
 }
 function commissionActionMenu(controls){
- const root=operationNode("div");const toggle=operationButton("Aksi ▾",()=>{const hidden=controls.classList.toggle("hidden");toggle.setAttribute("aria-expanded",String(!hidden));});toggle.className="primary";toggle.setAttribute("aria-expanded","false");controls.classList.add("hidden");root.append(toggle,controls);return root;
+ const root=operationNode("div");root.className="commission-action-menu";controls.classList.add("commission-action-options");const toggle=operationButton("Aksi ▾",()=>{const hidden=controls.classList.toggle("hidden");toggle.setAttribute("aria-expanded",String(!hidden));});toggle.className="primary";toggle.setAttribute("aria-expanded","false");controls.classList.add("hidden");root.append(toggle,controls);return root;
 }
 async function openCommissionDriverHistory(visitId,name){
  if(window.currentRole!=="partner_admin"||!mitraApproved||!mitraId)return;const partner=mitraId;
