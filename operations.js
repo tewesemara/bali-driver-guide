@@ -182,18 +182,18 @@ function createVisitPanel(id, partner, today = false, undetermined = false) {
         controls.className = "actions";
         async function setCommission(noCommission) {
           if (!current()) return;
-          const value = noCommission ? null : prompt("Nominal komisi (Rp)");
-          if (!noCommission && (value === null || !value.trim())) return;
-          const amount = noCommission ? null : Number(value);
+          const choice = noCommission ? {amount:null,paid:false} : await commissionPaymentDialog();
+          if (!choice || !current()) return;
+          const {amount,paid}=choice;
           if (!noCommission && (!Number.isSafeInteger(amount) || amount < 0 || amount > 999999999999)) {
             status.textContent = "Masukkan nominal komisi yang valid.";
             return;
           }
-          if (!confirm(noCommission ? "Tandai kunjungan sebagai Tidak Ada Komisi?" : "Simpan nominal komisi?")) return;
+          if (!confirm(noCommission ? "Tandai kunjungan sebagai Tidak Ada Komisi?" : paid ? "Pastikan komisi benar-benar sudah dibayarkan. Simpan pembayaran?" : "Simpan komisi sebagai belum dibayar?")) return;
           input.disabled = none.disabled = true;
           try {
-            const {error} = await db.rpc("set_visit_commission", {
-              p_visit_id:v.id, p_amount:amount, p_no_commission:noCommission
+            const {error} = await db.rpc("set_visit_commission_payment", {
+              p_visit_id:v.id, p_amount:amount, p_no_commission:noCommission,p_paid:paid
             });
             if (error) throw error;
             if (current()) {
@@ -275,8 +275,8 @@ function createReportPanel(id, partner) {
     if (partner) {
       if (!Array.isArray(data.driver_series)) throw Error("Backend laporan Driver belum diperbarui.");
       const columns = ["Periode", "Nama Driver", "No. WA", "Kunjungan", "Tamu", "Tidak Ada Komisi", "Komisi (Rp)"];
-      const visitColumns=["Tanggal kunjungan","Kode Referensi","Driver","No. WA","Tamu","Komisi (Rp)","Status"];
-      const visitDetails=(data.visit_details||[]).map(v=>[v.visit_date,v.reference_code,v.driver,v.driver_phone,v.guest_count,v.effective_amount,v.status]);
+      const visitColumns=["Tanggal kunjungan","Kode Referensi","Driver","No. WA","Tamu","Komisi (Rp)","Status Pembayaran"];
+      const visitDetails=(data.visit_details||[]).map(v=>[v.visit_date,v.reference_code,v.driver,v.driver_phone,v.guest_count,v.effective_amount,v.status==="paid"?"Paid": ["pending","approved"].includes(v.status)?"Tertunda":v.status==="cancelled"?"Dibatalkan":"Belum ditentukan / tidak ada komisi"]);
       const detailColumns = ["Periode", "Nama Driver", "No. WA", "Belum dibayar (Rp)", "Sudah dibayar (Rp)", "Koreksi disetujui (Rp)"];
       const rows = data.driver_series.map(r => [r.period,r.driver,r.driver_phone,Number(r.visits),Number(r.guests),Number(r.no_commission),Number(r.commission)]);
       const details = data.driver_series.map(r => [r.period,r.driver,r.driver_phone,Number(r.unpaid),Number(r.paid),Number(r.corrections)]);
@@ -782,3 +782,5 @@ function showStaffDataDetail(title, fields) {
   ]));
   elBDG("staffDataDetail").showModal();
 }
+
+function commissionPaymentDialog(){return new Promise(resolve=>{const dialog=operationNode("dialog");dialog.className="driver-detail-modal";const form=operationNode("form");const amount=operationNode("input");amount.type="number";amount.min="0";amount.max="999999999999";amount.step="1";amount.required=true;const label=operationNode("label","Nominal Komisi (Rp)");label.append(amount);const payment=operationNode("select");for(const [value,title] of [["pending","Belum Dibayar"],["paid","Bayar Sekarang"]]){const option=operationNode("option",title);option.value=value;payment.append(option);}const pl=operationNode("label","Status Pembayaran");pl.append(payment);const save=operationNode("button","Simpan");save.type="submit";save.className="primary";let result=null;form.append(label,pl,save,operationButton("Batal",()=>dialog.close()));form.onsubmit=e=>{e.preventDefault();result={amount:Number(amount.value),paid:payment.value==="paid"};dialog.close();};dialog.append(operationNode("h3","Input Komisi"),form);dialog.addEventListener("close",()=>{dialog.remove();resolve(result);},{once:true});document.body.append(dialog);dialog.showModal();});}
