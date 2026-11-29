@@ -189,7 +189,7 @@ function createVisitPanel(id, partner, today = false, undetermined = false) {
             status.textContent = "Masukkan nominal komisi yang valid.";
             return;
           }
-          if (!confirm(noCommission ? "Tandai kunjungan sebagai Tidak Ada Komisi?" : paid ? "Pastikan komisi benar-benar sudah dibayarkan. Simpan pembayaran?" : "Simpan komisi sebagai belum dibayar?")) return;
+          if (noCommission && !confirm("Tandai kunjungan sebagai Tidak Ada Komisi?")) return;
           input.disabled = none.disabled = true;
           try {
             const {error} = await db.rpc("set_visit_commission_payment", {
@@ -783,4 +783,23 @@ function showStaffDataDetail(title, fields) {
   elBDG("staffDataDetail").showModal();
 }
 
-function commissionPaymentDialog(){return new Promise(resolve=>{const dialog=operationNode("dialog");dialog.className="driver-detail-modal";const form=operationNode("form");const amount=operationNode("input");amount.type="number";amount.min="0";amount.max="999999999999";amount.step="1";amount.required=true;const label=operationNode("label","Nominal Komisi (Rp)");label.append(amount);const payment=operationNode("select");for(const [value,title] of [["pending","Belum Dibayar"],["paid","Bayar Sekarang"]]){const option=operationNode("option",title);option.value=value;payment.append(option);}const pl=operationNode("label","Status Pembayaran");pl.append(payment);const save=operationNode("button","Simpan");save.type="submit";save.className="primary";let result=null;form.append(label,pl,save,operationButton("Batal",()=>dialog.close()));form.onsubmit=e=>{e.preventDefault();result={amount:Number(amount.value),paid:payment.value==="paid"};dialog.close();};dialog.append(operationNode("h3","Input Komisi"),form);dialog.addEventListener("close",()=>{dialog.remove();resolve(result);},{once:true});document.body.append(dialog);dialog.showModal();});}
+function commissionPaymentDialog(){
+ return new Promise(resolve=>{
+  const dialog=operationNode("dialog");dialog.className="driver-detail-modal";
+  const form=operationNode("form");
+  const amount=operationNode("input");amount.type="number";amount.min="0";amount.max="999999999999";amount.step="1";amount.required=true;
+  const label=operationNode("label","Nominal Komisi (Rp)");label.append(amount);
+  const paid=operationNode("button","Bayar (Paid)");paid.type="button";paid.className="primary";
+  const unpaid=operationNode("button","Belum Dibayar (Unpaid)");unpaid.type="button";unpaid.className="secondary";
+  const actions=operationNode("div");actions.className="actions";actions.append(paid,unpaid);
+  let result=null;
+  function choose(isPaid){if(result||!form.reportValidity())return;result={amount:Number(amount.value),paid:isPaid};paid.disabled=unpaid.disabled=true;dialog.close();}
+  paid.onclick=()=>choose(true);unpaid.onclick=()=>choose(false);
+  form.onsubmit=e=>e.preventDefault();
+  form.append(label,operationNode("p","Pilih Bayar hanya jika pembayaran benar-benar telah dilakukan. Pilihan langsung disimpan. Tekan Esc untuk membatalkan."),actions);
+  dialog.append(operationNode("h3","Input Komisi"),form);
+  dialog.addEventListener("close",()=>{dialog.remove();resolve(result);},{once:true});
+  dialog.addEventListener("click",e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});
+  document.body.append(dialog);dialog.showModal();
+ });
+}
