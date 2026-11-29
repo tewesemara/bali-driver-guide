@@ -226,8 +226,7 @@ select pg_temp.denied($query$select public.partner_add_driver('10000000-0000-000
 select pg_temp.check_result(not exists(select 1 from public.drivers where id=:'intake_driver'), 'direct partner reads deny private driver fields');
 with edited as (update public.drivers set name='Perubahan tidak sah' where id=:'intake_driver' returning id)
 select pg_temp.check_result(not exists(select 1 from edited), 'direct update denied');
-with removed as (delete from public.drivers where id=:'intake_driver' returning id)
-select pg_temp.check_result(not exists(select 1 from removed), 'direct delete denied');
+select pg_temp.denied(format('delete from public.drivers where id=%L', :'intake_driver'), 'permission denied');
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
 select pg_temp.check_result((select user_id is null and status='Aktif' and name='I Wayan  Surya'
   from public.drivers where id=:'intake_driver'), 'intake preserves name and creates no account');
@@ -380,21 +379,30 @@ select pg_temp.check_result((select count(*) = 3 from public.audit_logs where pa
   and action in ('create_partner_admin','activate_partner_admin','approve_partner')), 'account creation, activation and approval audited');
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
-select pg_temp.denied(format('select public.owner_delete_partner(%L)', :'onboarded_partner'), 'Hanya Owner');
+select pg_temp.denied(format('select public.erase_bdg_account(%L,%L,gen_random_uuid(),%L)', 'partner', :'onboarded_partner','HAPUS'), 'Hanya Owner');
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',true);
-select pg_temp.denied(format('select public.owner_delete_partner(%L)', :'onboarded_partner'), 'Hanya Owner');
+select pg_temp.denied(format('select public.erase_bdg_account(%L,%L,gen_random_uuid(),%L)', 'partner', :'onboarded_partner','HAPUS'), 'Hanya Owner');
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
-select pg_temp.denied($query$select public.owner_delete_partner('10000000-0000-0000-0000-000000000001')$query$, 'riwayat operasional');
+select pg_temp.check_result((public.erase_bdg_account('partner','10000000-0000-0000-0000-000000000001',gen_random_uuid())->>'archived')='true',
+  'partner with history will be anonymized');
 select pg_temp.denied(format('delete from public.partners where id=%L', :'onboarded_partner'), 'permission denied');
-select public.owner_delete_partner(:'onboarded_partner');
+select public.erase_bdg_account('partner',:'onboarded_partner','9351687e-b7ea-46e7-9ffa-56638a8902e5','HAPUS');
+select pg_temp.check_result((public.erase_bdg_account('partner',:'onboarded_partner',
+  '9351687e-b7ea-46e7-9ffa-56638a8902e5','HAPUS')->>'accounts')='1','retry returns the completed operation');
 select pg_temp.check_result(not exists(select 1 from public.partners where id=:'onboarded_partner'), 'Owner deletes empty partner');
-select pg_temp.check_result(exists(select 1 from public.audit_logs where target_id=:'onboarded_partner'
-  and action='delete_partner' and actor_id=auth.uid()), 'Owner deletion audited');
+select pg_temp.check_result(exists(select 1 from public.audit_logs where target_id='9351687e-b7ea-46e7-9ffa-56638a8902e5'
+  and action='erase_bdg_account' and actor_id=auth.uid()), 'Owner deletion audited');
 reset role;
-select pg_temp.check_result(exists(select 1 from auth.users where id='00000000-0000-0000-0000-000000000092'),
-  'deleting partner preserves Auth account');
+select pg_temp.check_result(not exists(select 1 from auth.users where id='00000000-0000-0000-0000-000000000092'),
+  'deleting partner removes Auth account');
+select pg_temp.check_result(not exists(select 1 from bdg_private.partner_onboarding where email='new-partner@example.test'),
+  'deleting partner frees email reservation');
+insert into auth.users(id,email,raw_user_meta_data)
+values ('00000000-0000-0000-0000-000000000098','new-partner@example.test','{"whatsapp":"081234500098"}');
+select pg_temp.check_result((select role='driver' from public.profiles where id='00000000-0000-0000-0000-000000000098'),
+  'previous partner email reusable as Driver');
 set local role anon;
-select pg_temp.denied(format('select public.owner_delete_partner(%L)', :'onboarded_partner'), 'permission denied');
+select pg_temp.denied(format('select public.erase_bdg_account(%L,%L,gen_random_uuid(),%L)', 'partner', :'onboarded_partner','HAPUS'), 'permission denied');
 reset role;
 set local role service_role;
 select pg_temp.denied($query$select public.manage_admin_owner('00000000-0000-0000-0000-000000000087',
@@ -452,4 +460,38 @@ select pg_temp.denied($query$update auth.users set recovery_token='synthetic-tok
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000096',true);
 select pg_temp.denied($query$select public.finish_partner_password_setup('00000000-0000-0000-0000-000000000096')$query$,'permission denied');
+reset role;
+insert into public.drivers(id,name,phone) values
+  ('10000000-0000-0000-0000-000000000098','Driver tanpa login','081234500099');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+select pg_temp.denied($query$select public.erase_bdg_account('admin_owner','00000000-0000-0000-0000-000000000001',gen_random_uuid(),'HAPUS')$query$,'Owner');
+select public.erase_bdg_account('driver','10000000-0000-0000-0000-000000000098',gen_random_uuid(),'HAPUS');
+select public.erase_bdg_account('admin_owner','00000000-0000-0000-0000-000000000087',gen_random_uuid(),'HAPUS');
+reset role;
+select pg_temp.check_result(not exists(select 1 from public.drivers where id='10000000-0000-0000-0000-000000000098'),
+  'unlinked driver removed');
+select pg_temp.check_result(not exists(select 1 from auth.users where id='00000000-0000-0000-0000-000000000087'),
+  'Admin Owner is physically removed');
+select pg_temp.check_result(not exists(select 1 from public.audit_logs where target_id='00000000-0000-0000-0000-000000000087'
+  and (old_data is not null or new_data is not null)), 'Admin Owner audit payload scrubbed');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+select (public.operational_report('2025-01-01','2028-01-01','year',null)->'series')::text as original_totals \gset
+select public.erase_bdg_account('driver',:'intake_driver',gen_random_uuid(),'HAPUS');
+select pg_temp.check_result((select name='Driver Terhapus' and phone is null and license_no is null and erased_at is not null
+  from public.drivers where id=:'intake_driver'), 'Driver business history has only anonymous identity');
+select pg_temp.check_result(exists(select 1 from public.visits where driver_id=:'intake_driver'), 'anonymized driver visit retained');
+select pg_temp.denied($query$select public.erase_bdg_account('partner','10000000-0000-0000-0000-000000000001',gen_random_uuid(),'HAPUS')$query$,'akses pengguna lain');
+reset role;
+delete from public.partner_users where partner_id='10000000-0000-0000-0000-000000000093'
+  and user_id='00000000-0000-0000-0000-000000000003';
+set local role authenticated;
+select public.erase_bdg_account('partner','10000000-0000-0000-0000-000000000001',gen_random_uuid(),'HAPUS');
+select pg_temp.check_result((select name='Mitra Terhapus' and email is null and erased_at is not null
+  from public.partners where id='10000000-0000-0000-0000-000000000001'), 'Mitra identity scrubbed');
+select pg_temp.check_result(exists(select 1 from public.commission_records
+  where partner_id='10000000-0000-0000-0000-000000000001'), 'anonymous Mitra commission retained');
+select pg_temp.check_result((public.operational_report('2025-01-01','2028-01-01','year',null)->'series')=:'original_totals'::jsonb,
+  'financial totals unchanged after anonymization');
 rollback;

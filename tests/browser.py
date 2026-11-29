@@ -151,10 +151,18 @@ with sync_playwright() as playwright:
                         assert payload == {'action':'resend','partnerId':visit,'email':'new-partner@example.test'}
                         added_partners[0]['activation'] = 'unconfirmed'
                         result = {'sent':True,'message':'Email aktivasi berhasil dikirim.'}
-                elif path == 'owner_delete_partner':
+                elif path == 'erase_bdg_account':
                     assert role == 'owner'
-                    added_partners[:] = [row for row in added_partners if row['id'] != request.post_data_json['p_partner_id']]
-                    result = None
+                    payload = request.post_data_json
+                    kind = payload['p_kind']
+                    result = dict(accounts=1,target_rows=1,memberships=1,requests=0,
+                                  invitations=1,visits=0,commissions=0,unpaid=0,corrections=0,bookings=0,files=0,
+                                  email='candidate@example.test' if kind=='admin_owner' else None,blocked=None)
+                    if payload.get('p_confirmation') == 'HAPUS':
+                        if kind == 'partner':
+                            added_partners[:] = [row for row in added_partners if row['id'] != payload['p_target']]
+                        elif kind == 'admin_owner':
+                            admin_list.clear()
                 elif path == 'approve_partner':
                     match = next(row for row in added_partners if row['id'] == request.post_data_json['p_partner_id'])
                     match['status'] = 'approved'
@@ -268,12 +276,17 @@ with sync_playwright() as playwright:
                 expect(page.locator('#partnerRows').get_by_role('button',name='Tautkan Admin')).to_have_count(0)
                 recent_partner.locator('.bdg-action-toggle').click()
                 if role == 'owner':
-                    recent_partner.get_by_role('button',name='Hapus Mitra',exact=True).click()
-                    expect(page.locator('#partnerListMessage')).to_contain_text('Mitra berhasil dihapus')
+                    recent_partner.get_by_role('button',name='Hapus Permanen',exact=True).click()
+                    deletion = page.locator('#permanentDeletionDialog')
+                    expect(deletion.get_by_role('button',name='Hapus Permanen')).to_be_disabled()
+                    deletion.get_by_label('Ketik HAPUS untuk mengonfirmasi').fill('HAPUS')
+                    deletion.get_by_role('button',name='Hapus Permanen').click()
+                    expect(page.locator('#partnerListMessage')).to_contain_text('Mitra berhasil dihapus permanen')
                     expect(recent_partner).to_have_count(0)
-                    assert ('owner_delete_partner', {'p_partner_id':visit}) in calls
+                    assert any(name=='erase_bdg_account' and payload.get('p_confirmation')=='HAPUS'
+                               and payload['p_target']==visit for name,payload in calls)
                 else:
-                    expect(recent_partner.get_by_role('button',name='Hapus Mitra',exact=True)).to_have_count(0)
+                    expect(recent_partner.get_by_role('button',name='Hapus Permanen',exact=True)).to_have_count(0)
                 if role == 'owner':
                     page.locator('#adminOwnerNav').click()
                     expect(page.locator('#adminEditor')).to_be_hidden()
@@ -325,14 +338,15 @@ with sync_playwright() as playwright:
                     edit_dialog.get_by_role('button',name='Simpan Perubahan').click()
                     expect(admin_row).to_contain_text('Admin Diperbarui')
                     admin_row.locator('.bdg-action-toggle').click()
-                    admin_row.get_by_role('button',name='Hapus',exact=True).click()
-                    delete_dialog = page.get_by_role('dialog').filter(has_text='Hapus Admin Owner')
+                    admin_row.get_by_role('button',name='Hapus Permanen',exact=True).click()
+                    delete_dialog = page.locator('#permanentDeletionDialog')
                     expect(delete_dialog).to_contain_text('candidate@example.test')
                     delete_dialog.get_by_role('button',name='Batal').click()
                     expect(admin_row).to_have_count(1)
                     admin_row.locator('.bdg-action-toggle').click()
-                    admin_row.get_by_role('button',name='Hapus',exact=True).click()
-                    delete_dialog.get_by_role('button',name='Hapus Admin Owner').click()
+                    admin_row.get_by_role('button',name='Hapus Permanen',exact=True).click()
+                    delete_dialog.get_by_label('Ketik HAPUS untuk mengonfirmasi').fill('HAPUS')
+                    delete_dialog.get_by_role('button',name='Hapus Permanen').click()
                     expect(admin_row).to_have_count(0)
                 page.get_by_role('button', name='Klaim Driver').click()
                 expect(page.locator('#staffClaims')).to_contain_text('driver@example.test')
@@ -347,6 +361,14 @@ with sync_playwright() as playwright:
                     page.locator('#search').fill(keyword)
                     expect(page.locator('#driverRows')).to_contain_text('Menunggu')
                 page.locator('#driverRows button[aria-label="Aksi Driver"]').click()
+                if role == 'owner':
+                    page.locator('#driverRows').get_by_role('button',name='Hapus Permanen',exact=True).click()
+                    deletion = page.locator('#permanentDeletionDialog')
+                    expect(deletion).to_contain_text('I Wayan')
+                    deletion.get_by_role('button',name='Batal').click()
+                    page.locator('#driverRows button[aria-label="Aksi Driver"]').click()
+                else:
+                    expect(page.locator('#driverRows').get_by_role('button',name='Hapus Permanen',exact=True)).to_have_count(0)
                 page.locator('#driverRows').get_by_role('button', name='Detail').click()
                 expect(page.locator('#detailAccount')).to_have_text('Belum Terhubung')
                 expect(page.locator('#driverProvenance')).to_contain_text('Ditambahkan oleh Admin Mitra')

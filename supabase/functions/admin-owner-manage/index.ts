@@ -29,9 +29,9 @@ Deno.serve(async (request) => {
   } catch {
     return reply(400, "Permintaan tidak valid.");
   }
-  if (!payload || !["edit", "revoke"].includes(payload.action) || typeof payload.id !== "string" ||
+  if (!payload || payload.action !== "edit" || typeof payload.id !== "string" ||
       !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(payload.id) ||
-      (payload.action === "edit" && !["name","email","whatsapp","address"].every(key => typeof payload[key] === "string"))) {
+      !["name","email","whatsapp","address"].every(key => typeof payload[key] === "string")) {
     return reply(400, "Permintaan tidak valid.");
   }
   const { error } = await client.rpc("manage_admin_owner", {
@@ -44,14 +44,6 @@ Deno.serve(async (request) => {
     if (error.code === "23505") return reply(409, "Email sudah terdaftar atau sedang digunakan.");
     if (error.code === "P0001") return reply(400, error.message);
     return reply(503, "Perubahan akun belum dapat disimpan. Coba kembali.");
-  }
-  if (payload.action === "revoke") {
-    // GoTrue soft deletion invalidates the login and sessions while retaining the user ID.
-    const { error: authError } = await client.auth.admin.deleteUser(payload.id, true);
-    if (authError && authError.status !== 404) {
-      return reply(502, "Hak Admin Owner sudah dicabut. Klik Hapus Admin Owner lagi untuk menyelesaikan pencabutan sesi.");
-    }
-    return reply(200, "Admin Owner berhasil dihapus.");
   }
   return reply(200, "Perubahan profil Admin Owner tersimpan.");
 });

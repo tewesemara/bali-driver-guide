@@ -1178,7 +1178,7 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
   </div>
   <div id="mitraSummary"></div>
 </div><div class="card" id="mitraProfilePanel"><h2>Pengaturan Profil</h2><button id="mitraEditProfile" class="primary hidden" type="button">Edit Profil Objek Wisata</button><form id="mitraForm" class="hidden"><div class="grid"><div><label for="mitra_name">Nama objek wisata</label><input id="mitra_name" required ></div><div><label for="mitra_kabupaten">Kabupaten/Kota</label><select id="mitra_kabupaten"></select></div><div><label for="mitra_address">Alamat</label><input id="mitra_address"  ></div><div><label for="mitra_contact_name">Nama penanggung jawab</label><input id="mitra_contact_name"  ></div><div><label for="mitra_phone">WhatsApp</label><input id="mitra_phone"  ></div><div><label for="mitra_email">Email</label><input id="mitra_email"  type="email"></div></div><div class="actions"><button id="mitraSave" class="primary" type="submit" disabled>Simpan</button><button id="mitraCancelProfile" class="secondary" type="button">Batal</button></div></form></div><div class="card" id="mitraSearchPanel"><h3>Registrasi Driver</h3><p id="mitraServices">Pencarian driver tersedia setelah mitra disetujui.</p><form id="mitraSearchForm" class="hidden"><label for="mitraKeyword">Nama atau nomor WhatsApp driver</label><input id="mitraKeyword" required minlength="3" maxlength="100" placeholder="Minimal 3 karakter"><div class="actions"><button id="mitraSearchButton" class="primary" type="submit">Cari Driver</button></div></form><p id="mitraSearchMessage" role="status"></p><button id="mitraAddDriver" type="button" class="primary hidden">+ Tambah Driver Baru</button><div id="mitraDriverIntake"></div><div class="table-wrap"><table id="mitraSearchTable" class="hidden"><thead><tr><th>No.</th><th>Nama</th><th>WhatsApp</th><th>Kabupaten</th><th>Kendaraan</th><th>Plat</th><th>Registrasi</th></tr></thead><tbody id="mitraSearchRows"></tbody></table></div><form id="mitraVisitForm" class="hidden"><h3>Registrasi Kedatangan Driver</h3><p>Driver: <strong id="visitDriverName"></strong></p><p>Kedatangan <time id="visitArrival"></time></p><div class="grid"><div><label for="visitGuestCount">Jumlah tamu</label><input id="visitGuestCount" type="number" min="1" max="2147483647" step="1" required></div><div><label for="visitOrigin">Asal tamu</label><input id="visitOrigin" required maxlength="200"></div><div><label for="visitAccommodation">Tempat menginap</label><input id="visitAccommodation" required maxlength="200"></div><div><label for="visitReference">Kode Referensi (opsional)</label><input id="visitReference" maxlength="100" placeholder="Kode internal objek wisata"><label for="visitNotes">Catatan (opsional)</label><input id="visitNotes" maxlength="500"></div></div><div class="actions"><button id="visitSave" type="submit" class="primary">Simpan Registrasi</button><button id="visitCancel" type="button" class="secondary">Batal</button></div></form><p id="visitMessage" role="status"></p></div><div class="card" id="mitraCommissionPanel"><h3>Pengelolaan Komisi</h3><label for="mitraCommissionKeyword">Cari Driver yang sudah registrasi</label><input id="mitraCommissionKeyword" placeholder="Nama, WhatsApp atau Kode Referensi"><label for="mitraCommissionDate">Tanggal kunjungan</label><input type="date" id="mitraCommissionDate"><section id="mitraCommissionResults"><h3 id="mitraCommissionResultsTitle">Daftar komisi kunjungan</h3><div id="mitraCommissionExisting" class="hidden"><p id="mitraCommissionMsg" role="status"></p><div id="mitraCommissionList"></div></div><div id="mitraUndetermined"></div></section><button type="button" id="mitraAllToggle" class="primary" aria-expanded="false" aria-controls="mitraAllBody">Lihat Seluruh Registrasi ▾</button><div id="mitraAllBody" class="hidden"><button type="button" id="mitraCommissionReload" class="secondary">Muat ulang</button><div id="mitraAllRegistrations"></div></div></div><div class="card" id="mitraToday"></div><div class="card" id="mitraVisits"></div><div class="card" id="mitraReport"></div></div>
-<script src="operations.js?v=26"></script>
+<script src="operations.js?v=27"></script>
 <script>
 "use strict";
 
@@ -1639,7 +1639,7 @@ async function loadDashboardStats() {
 
       db
         .from("partners")
-        .select("id", { count: "exact", head: true }),
+        .select("id", { count: "exact", head: true }).is("erased_at",null),
 
       db
         .from("visits")
@@ -1738,7 +1738,7 @@ async function loadDrivers() {
   try {
     const data = await operationPages(() => db.from("drivers")
       .select("id,name,phone,kabupaten,address,vehicle_type,plate_no,license_no,status,created_at,user_id")
-      .order("created_at", { ascending: false }).order("id"));
+      .is("erased_at",null).order("created_at", { ascending: false }).order("id"));
     if (window.currentRole !== role) return;
     drivers = data;
     refreshDriverCounts();
@@ -1827,7 +1827,7 @@ function renderDrivers() {
     ];
     if (window.currentRole === "owner") {
       buttons.push(operationButton("Lihat Dashboard Driver",() => openOwnerPreview("driver",driver.id)),
-        operationButton("Hapus",() => deleteDriver(driver.id)));
+        operationButton("Hapus Permanen",() => openPermanentDeletion("driver",driver)));
     }
     tbody.rows[index].lastElementChild.append(actionMenu("Aksi Driver",buttons));
   }
@@ -1983,34 +1983,6 @@ Object.entries(fields).forEach(function(entry) {
 }
 
 /* HAPUS DRIVER */
-
-async function deleteDriver(id) {
-  if (window.currentRole !== "owner") return;
-
-  const d = drivers.find(function(item) {
-    return String(item.id) === String(id);
-  });
-
-  if (!d) return;
-
-  if (!confirm("Yakin ingin menghapus data driver " + d.name + "?")) {
-    return;
-  }
-
-  const { error } = await db
-    .from("drivers")
-    .delete()
-    .eq("id", id);
-
-  if (error) {
-    message("listMessage", "Gagal menghapus: " + error.message, "error");
-    return;
-  }
-
-  message("listMessage", "Data driver berhasil dihapus.", "success");
-
-  await loadDrivers();
-}
 
 /* KOSONGKAN FORM */
 
@@ -2296,7 +2268,7 @@ async function loadPartners() {
   if (!staffBDG()) return;
   try {
     const data = await operationPages(() => db.from("partners")
-      .select("id,name,kabupaten,address,contact_name,phone,email,status").order("name").order("id"));
+      .select("id,name,kabupaten,address,contact_name,phone,email,status").is("erased_at",null).order("name").order("id"));
     if (!staffBDG()) return;
     const states = new Map();
     for (let offset = 0; offset < data.length; offset += 100) {
@@ -2362,7 +2334,7 @@ function renderPartners() {
     if (p.status === "pending") add("Setujui", () => partnerAction("approve_partner",{p_partner_id:p.id}));
     if (window.currentRole === "owner") {
       add("Lihat Dashboard Mitra", () => openOwnerPreview("partner",p.id));
-      add("Hapus Mitra", () => deletePartner(p));
+      add("Hapus Permanen", () => openPermanentDeletion("partner",p));
       if (p.status === "suspended") add("Aktifkan kembali", () => partnerAction("owner_reactivate_partner",{p_partner_id:p.id}));
       if (p.status === "approved") add("Nonaktifkan", () => partnerAction("owner_change_partner_status",{p_partner_id:p.id,p_new_status:"suspended"}));
       if (p.status === "pending") add("Tolak", () => partnerAction("owner_change_partner_status",{p_partner_id:p.id,p_new_status:"rejected"}));
@@ -2451,20 +2423,86 @@ async function managePartnerAccount(partner, action) {
   }
 }
 
-const partnerDeletions = new Set();
-async function deletePartner(partner) {
-  if (window.currentRole !== "owner" || partnerDeletions.has(partner.id)) return;
-  if (!confirm('Hapus permanen data Mitra "' + partner.name + '" dan tautan akunnya? Akun login tetap tersimpan.')) return;
-  partnerDeletions.add(partner.id);
+const permanentDeletionLabels = {partner:"Mitra",driver:"Driver",admin_owner:"Admin Owner"};
+async function openPermanentDeletion(kind,record) {
+  if (window.currentRole !== "owner" || document.getElementById("permanentDeletionDialog")) return;
+
+  const operation = crypto.randomUUID();
+  const args = {p_kind:kind,p_target:record.id,p_operation:operation};
+  const dialog = operationNode("dialog");
+  dialog.id = "permanentDeletionDialog";
+  dialog.className = "data-dialog";
+  dialog.setAttribute("aria-labelledby","permanentDeletionTitle");
+  const title = operationNode("h3","Hapus Permanen");
+  title.id = "permanentDeletionTitle";
+  const details = operationNode("dl");
+  details.className = "mitra-driver-details";
+  const status = operationNode("p","Memeriksa data terkait…");
+  status.setAttribute("role","status");
+  const form = operationNode("form");
+  const label = operationNode("label","Ketik HAPUS untuk mengonfirmasi");
+  const confirmation = operationNode("input");
+  confirmation.autocomplete = "off";
+  confirmation.required = true;
+  label.append(confirmation);
+  const actions = operationNode("div");
+  actions.className = "actions";
+  const cancel = operationButton("Batal",() => dialog.close());
+  const submit = operationNode("button","Hapus Permanen");
+  submit.type = "submit";
+  submit.className = "danger";
+  submit.disabled = true;
+  actions.append(cancel,submit);
+  form.append(label,actions,status);
+  dialog.append(title,operationNode("p","Nama, email, WhatsApp, dan akun login yang terkait akan dihapus. Tindakan ini tidak dapat dibatalkan."),details,form);
+  dialog.addEventListener("close",() => dialog.remove(),{once:true});
+  let busy = false;
+  let canDelete = false;
+  dialog.addEventListener("cancel",event=>{if (busy) event.preventDefault();});
+  confirmation.addEventListener("input",()=>{submit.disabled=busy || !canDelete || confirmation.value!=="HAPUS";});
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (window.currentRole!=="owner" || busy || !canDelete || confirmation.value!=="HAPUS") return;
+    busy = submit.disabled = cancel.disabled = true;
+    status.textContent = "Sedang menghapus…";
+    try {
+      const {error} = await db.rpc("erase_bdg_account",{...args,p_confirmation:"HAPUS"});
+      if (error) throw error;
+      dialog.close();
+      const reload = {partner:loadPartners,driver:loadDrivers,admin_owner:loadAdminOwners}[kind];
+      const feedback = {partner:"partnerListMessage",driver:"listMessage",admin_owner:"adminListMessage"}[kind];
+      await Promise.all([reload(),loadDashboardStats()]);
+      if (window.currentRole==="owner") message(feedback,permanentDeletionLabels[kind]+" berhasil dihapus permanen.","success");
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      busy = cancel.disabled = false;
+      submit.disabled = !canDelete || confirmation.value!=="HAPUS";
+    }
+  };
+  document.body.append(dialog);
+  dialog.showModal();
   try {
-    const {error} = await db.rpc("owner_delete_partner",{p_partner_id:partner.id});
+    const {data:impact,error} = await db.rpc("erase_bdg_account",args);
     if (error) throw error;
-    await Promise.all([loadPartners(),loadDashboardStats()]);
-    if (window.currentRole === "owner") message("partnerListMessage","Mitra berhasil dihapus.","success");
+    if (window.currentRole!=="owner" || !dialog.open) return;
+    for (const [key,value] of [
+      ["Nama",record.full_name || record.name],
+      ["Email",impact.email || record.email],
+      ["WhatsApp",record.whatsapp || record.phone],
+      ["Jenis akun",permanentDeletionLabels[kind]],
+      ["Data terkait",impact.accounts+" akun, "+impact.target_rows+" data utama, "+impact.memberships+" tautan, "+impact.requests+" permintaan, "+impact.invitations+" undangan"],
+      ["Riwayat terkait",impact.visits+" kunjungan, "+impact.commissions+" komisi, "+impact.corrections+" koreksi, "+impact.bookings+" pemesanan"],
+      ["Komisi belum dibayar",impact.unpaid],
+      ["Dokumen terkait",impact.files]
+    ]) details.append(operationNode("dt",key),operationNode("dd",String(value ?? "—")));
+    canDelete = !impact.blocked;
+    status.textContent = impact.blocked || ((impact.archived || impact.visits+impact.commissions+impact.corrections+impact.bookings>0) ? "Riwayat transaksi tetap tersimpan dengan identitas anonim." : "");
+    confirmation.disabled = !canDelete;
+    submit.disabled = !canDelete || confirmation.value!=="HAPUS";
   } catch (error) {
-    if (window.currentRole === "owner") message("partnerListMessage",error.message,"error");
-  } finally {
-    partnerDeletions.delete(partner.id);
+    status.textContent = error.message;
+    confirmation.disabled = true;
   }
 }
 
@@ -2530,7 +2568,7 @@ function adminOwnerDetail(admin) {
   ]);
 }
 
-function openAdminOwnerManagement(admin, deleting = false) {
+function openAdminOwnerManagement(admin) {
   if (window.currentRole !== "owner") return;
   const dialog = operationNode("dialog");
   dialog.className = "data-dialog";
@@ -2538,39 +2576,32 @@ function openAdminOwnerManagement(admin, deleting = false) {
   heading.className = "detail-header";
   const exitButton = operationButton("Exit", () => dialog.close());
   exitButton.className = "bdg-exit";
-  heading.append(operationNode("h3", deleting ? "Hapus Admin Owner" : "Edit Admin Owner"),exitButton);
+  heading.append(operationNode("h3","Edit Admin Owner"),exitButton);
   const form = operationNode("form");
   const fields = {};
-  if (deleting) {
-    form.append(operationNode("p","Apakah Anda yakin ingin menghapus akun Admin Owner ini?"),
-      operationNode("p","Nama: " + (admin.full_name || "—")),
-      operationNode("p","Email: " + (admin.email || "—")),
-      operationNode("p","Akses administrasi akan dicabut. Seluruh riwayat aktivitas dan transaksi tetap tersimpan."));
-  } else {
-    const grid = operationNode("div");
-    grid.className = "grid";
-    for (const [key,label,type,max] of [
-      ["name","Nama lengkap","text",150], ["email","Email","email",254],
-      ["whatsapp","WhatsApp","tel",32], ["address","Alamat","text",300]
-    ]) {
-      const wrapper = operationNode("label",label);
-      const field = operationNode("input");
-      field.type = type;
-      field.maxLength = max;
-      field.required = key !== "address";
-      field.value = (key === "name" ? admin.full_name : admin[key]) || "";
-      fields[key] = field;
-      wrapper.append(field);
-      grid.append(wrapper);
-    }
-    form.append(grid,operationNode("p","Perubahan email mulai berlaku setelah Admin Owner menyelesaikan verifikasi."));
+  const grid = operationNode("div");
+  grid.className = "grid";
+  for (const [key,label,type,max] of [
+    ["name","Nama lengkap","text",150], ["email","Email","email",254],
+    ["whatsapp","WhatsApp","tel",32], ["address","Alamat","text",300]
+  ]) {
+    const wrapper = operationNode("label",label);
+    const field = operationNode("input");
+    field.type = type;
+    field.maxLength = max;
+    field.required = key !== "address";
+    field.value = (key === "name" ? admin.full_name : admin[key]) || "";
+    fields[key] = field;
+    wrapper.append(field);
+    grid.append(wrapper);
   }
+  form.append(grid,operationNode("p","Perubahan email mulai berlaku setelah Admin Owner menyelesaikan verifikasi."));
   const actions = operationNode("div");
   actions.className = "actions";
   const cancel = operationButton("Batal", () => dialog.close());
-  const submit = operationNode("button", deleting ? "Hapus Admin Owner" : "Simpan Perubahan");
+  const submit = operationNode("button","Simpan Perubahan");
   submit.type = "submit";
-  submit.className = deleting ? "danger" : "primary";
+  submit.className = "primary";
   actions.append(cancel,submit);
   const status = operationNode("p");
   status.setAttribute("role","status");
@@ -2582,20 +2613,18 @@ function openAdminOwnerManagement(admin, deleting = false) {
     event.preventDefault();
     if (submit.disabled || window.currentRole !== "owner") return;
     const details = Object.fromEntries(Object.entries(fields).map(([key,field]) => [key,field.value.trim()]));
-    if (!deleting) {
-      details.whatsapp = normalizeWhatsApp(details.whatsapp);
-      if (!details.whatsapp || !details.name) {
-        status.textContent = "Nama dan nomor WhatsApp Indonesia yang valid wajib diisi.";
-        return;
-      }
+    details.whatsapp = normalizeWhatsApp(details.whatsapp);
+    if (!details.whatsapp || !details.name) {
+      status.textContent = "Nama dan nomor WhatsApp Indonesia yang valid wajib diisi.";
+      return;
     }
     submit.disabled = cancel.disabled = exitButton.disabled = true;
     try {
-      const result = await invokeInvitation("admin-owner-manage",{...details,id:admin.id,action:deleting ? "revoke" : "edit"});
+      const result = await invokeInvitation("admin-owner-manage",{...details,id:admin.id,action:"edit"});
       dialog.close();
       await loadAdminOwners();
       if (window.currentRole === "owner") {
-        const emailChanged = !deleting && details.email.toLowerCase() !== admin.email.toLowerCase();
+        const emailChanged = details.email.toLowerCase() !== admin.email.toLowerCase();
         message("adminListMessage",emailChanged
           ? "Profil tersimpan. Admin Owner dapat memulai verifikasi email dari dashboard akunnya."
           : result.message,"success");
@@ -2624,7 +2653,7 @@ function renderAdminOwners() {
     const buttons = [
       operationButton("Detail",() => adminOwnerDetail(admin)),
       operationButton("Edit",() => openAdminOwnerManagement(admin)),
-      operationButton("Hapus",() => openAdminOwnerManagement(admin,true))
+      operationButton("Hapus Permanen",() => openPermanentDeletion("admin_owner",admin))
     ];
     if (admin.status === "Menunggu Aktivasi" && admin.source === "Pendaftaran Langsung oleh Owner") {
       const resend = operationButton("Kirim Ulang Undangan", async () => {
@@ -3037,7 +3066,7 @@ async function openDriverPaymentHistory(driver) {
         const card = operationNode("div");
         card.className = "card";
         const corrections = c.corrections || [];
-        const settled = corrections.filter(r=>r.status==="approved"&&r.decided_by&&Date.parse(r.requested_at)>=Date.parse(c.paid_at))
+        const settled = corrections.filter(r=>r.status==="approved"&&r.decided_at&&Date.parse(r.requested_at)>=Date.parse(c.paid_at))
           .sort((a,b)=>Date.parse(b.decided_at)-Date.parse(a.decided_at)||b.id.localeCompare(a.id));
         const effective = settled[0]?.new_amount ?? c.amount;
         card.append(operationNode("p", (c.visit_date || "—") + " | Sudah Dibayar: " + formatRupiah(c.amount)),
@@ -3185,7 +3214,7 @@ async function loadCommissionPanel(id){
  const action=(label,fn)=>{const b=document.createElement("button");b.type="button";b.className="secondary";b.textContent=label;(role==="partner_admin"?commissionActions:card).append(b);b.onclick=async()=>{if(b.disabled||role!==window.currentRole)return;b.disabled=true;try{await fn();await loadCommissionPanel(id);}catch(e){msg.textContent=e.message||"Gagal";}finally{b.disabled=false;}};};
  const rpc=async(name,args)=>{const {error}=await db.rpc(name,args);if(error)throw error;};
  const corrections=c.corrections||[];
- const settled = corrections.filter(r=>r.status==="approved"&&r.decided_by&&Date.parse(r.requested_at)>=Date.parse(c.paid_at))
+ const settled = corrections.filter(r=>r.status==="approved"&&r.decided_at&&Date.parse(r.requested_at)>=Date.parse(c.paid_at))
    .sort((a,b)=>Date.parse(b.decided_at)-Date.parse(a.decided_at)||b.id.localeCompare(a.id));
  const effectiveAmount=c.status==="paid"?(settled[0]?.new_amount??c.amount):c.amount;
  line(c.partner+" — "+c.driver+(role==="partner_admin"?" | WA: "+(c.phone||"—"):"")+(c.visit_date?" | "+c.visit_date:"")+(c.reference_code?" | Ref: "+c.reference_code:"")+" | "+formatRupiah(c.amount)+" | "+(commissionLabels[c.status]??c.status));
@@ -3260,7 +3289,7 @@ function driverActivityRange(mode, today, start, end) {
 function driverActivityAmount(c){
  if(!c||!["pending","approved","paid"].includes(c.status))return 0;
  if(c.status!=="paid")return Number(c.amount);
- const settled=(c.corrections||[]).filter(r=>r.status==="approved"&&r.decided_by&&Date.parse(r.requested_at)>=Date.parse(c.paid_at)).sort((a,b)=>Date.parse(b.decided_at)-Date.parse(a.decided_at)||String(b.id).localeCompare(String(a.id)));
+ const settled=(c.corrections||[]).filter(r=>r.status==="approved"&&r.decided_at&&Date.parse(r.requested_at)>=Date.parse(c.paid_at)).sort((a,b)=>Date.parse(b.decided_at)-Date.parse(a.decided_at)||String(b.id).localeCompare(String(a.id)));
  return Number(settled[0]?.new_amount??c.amount);
 }
 function openDriverActivity(id){

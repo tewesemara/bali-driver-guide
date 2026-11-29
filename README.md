@@ -46,7 +46,7 @@ Nominal komisi dapat dikosongkan saat mencatat kunjungan. Dari **Kunjungan Hari 
 
 Owner membuka **Data Admin Owner → Aksi → Edit** untuk mengubah profil. Jika email diubah, Admin Owner masuk dengan alamat yang masih aktif, memilih **Verifikasi Perubahan Email** di dashboard, lalu mengikuti konfirmasi Supabase. Admin Owner yang masih diundang menyelesaikan aktivasi terlebih dahulu. Alamat login berubah setelah verifikasi berhasil.
 
-**Hapus Admin Owner** mencabut peran dan membatalkan undangan. Supabase menonaktifkan login dan mencabut sesi melalui soft delete, sementara ID profil tetap tersedia untuk histori transaksi. Jika proses pencabutan sesi menampilkan kegagalan, ulangi dari dialog yang sama.
+**Hapus Permanen** mencabut akun dan undangan Admin Owner. Identitas pelaku dilepas dari riwayat operasional. Rincian transaksi tetap disimpan. Lihat bagian penghapusan permanen untuk kebijakan penghapusan dan rollback.
 
 Untuk rollback rilis, kembalikan frontend ke commit sebelum rilis dan cabut `EXECUTE` dari `service_role` pada kedua fungsi `manage_admin_owner(uuid,uuid,text,text,text,text,text)` di skema `public` dan `bdg_private`. Biarkan tabel, trigger sinkronisasi, dan audit tetap tersedia untuk data yang sudah diproses. Pencabutan akses dan soft delete yang sudah berhasil tetap berlaku.
 
@@ -59,3 +59,11 @@ Staf membuat atau melengkapi akun Mitra dengan password sementara. Sampaikan pas
 Supabase Confirm Email tetap aktif untuk jalur undangan Admin Owner dan jalur Auth lama. Untuk akun baru tanpa email, `bdg_email_verification: unverified` di metadata server membedakan konfirmasi teknis Supabase dari verifikasi alamat. Pemulihan email untuk alamat tersebut memerlukan mekanisme verifikasi kepemilikan di masa mendatang. Akun lama tetap memakai pemulihan Supabase.
 
 Untuk mengaktifkan kembali verifikasi, pulihkan alur signup Driver dan undangan Mitra yang sudah tersedia di backend. Hentikan endpoint publik baru dengan mencabut `EXECUTE` pada fungsi pembatas pendaftaran dari `service_role`. Pertahankan pemeriksaan RLS, pembatasan pemulihan, dan jalur ganti password untuk akun yang telah dibuat dengan cara baru. Untuk rollback sesudah akun baru dibuat, pulihkan jalur pembuatan akun secara bertahap sambil mempertahankan halaman dan Edge Function yang diperlukan untuk penggantian password akun Mitra yang sudah diterbitkan. Jangan menghapus status verifikasi atau mengaktifkan akun tertunda secara massal.
+
+### Penghapusan permanen
+
+Owner membuka **Aksi → Hapus Permanen** pada daftar Mitra, Admin Owner, atau Driver. Dialog menampilkan akun dan data terkait serta jumlah kunjungan, komisi, koreksi, dan komisi belum dibayar. Ketik **HAPUS** untuk menjalankan operasi. Penghapusan data aktif dan akun Auth berada dalam satu transaksi PostgreSQL. Tombol yang sama dapat diulang dalam dialog apabila respons jaringan hilang.
+
+Data Mitra atau Driver yang dirujuk transaksi disisakan sebagai referensi anonim **Mitra Terhapus** atau **Driver Terhapus** agar total laporan dan komisi tidak berubah. Referensi anonim dikecualikan dari daftar dan pencarian operasional. Identitas akun, sesi, tautan akun, dan permintaan terkait ikut dibersihkan. Audit penghapusan menyimpan Owner, waktu, jenis tindakan, jumlah data, dan ID operasi. Penghapusan ditahan jika akun terhubung ke role atau objek lain, atau dokumen terkait masih perlu diperiksa. Berkas di luar kendali aplikasi perlu ditangani pada layanan penyimpanannya.
+
+Backup, arsip, dan log infrastruktur yang dikelola Supabase tetap mengikuti kebijakan retensi proyek. Konfirmasi jadwal retensi langsung ke penyedia. Rollback kode dapat menonaktifkan jalur penghapusan baru dengan mencabut `EXECUTE` pada `erase_bdg_account` dan mengembalikan frontend. Rollback tidak mengembalikan akun atau identitas yang telah dihapus. Pertahankan kolom penanda dan penyaringan referensi anonim pada rollback agar riwayat yang sudah dianonimkan tetap dapat dibaca dengan benar.
