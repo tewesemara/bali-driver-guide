@@ -456,9 +456,18 @@ td:last-child { white-space:nowrap; }
 td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 #search { background:#f8faf9; }
 #driverDashboard { max-width:900px; margin:24px auto; padding:0 16px; }
-#driverDashboard .card:nth-child(2) h2 { font-size:clamp(22px,4vw,30px); overflow-wrap:anywhere; }
-#driverDashboard .card:nth-child(2) p { padding:14px 0; margin:0; border-bottom:1px solid var(--bdg-line); overflow-wrap:anywhere; }
-#driverDashboard .card:nth-child(2) p:last-child { border-bottom:0; }
+#driverDashboard .driver-profile { overflow-wrap:anywhere; }
+#driverDashboard .driver-period { display:flex; flex-wrap:wrap; align-items:end; gap:12px; }
+#driverDashboard .driver-period label { flex:1 1 160px; margin:0; }
+#driverDashboard .driver-totals { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); gap:10px; margin:12px 0 16px; }
+#driverDashboard .driver-total { background:#eef5f1; border-radius:10px; padding:10px 12px; }
+#driverDashboard .driver-total strong { display:block; font-size:1.2rem; }
+#driverDashboard summary { cursor:pointer; font-weight:600; }
+#driverDashboard .driver-account { padding:12px 16px; font-size:.85rem; }
+#driverDashboard .driver-account h3 { font-size:inherit; margin:0 0 6px; }
+#driverDashboard .driver-account p { margin:6px 0; overflow-wrap:anywhere; }
+#driverDashboard .driver-account p[role="status"]:empty { display:none; }
+#driverDashboard .driver-account button { font-size:inherit; padding:5px 9px; min-height:32px; width:auto; }
 .driver-detail-modal { border-radius:20px; }
 .driver-detail-modal::backdrop { background:#102b24aa; }
 #adminEmail { overflow-wrap:anywhere; }
@@ -1170,19 +1179,25 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
     </button>
   </div>
 
-  <div class="card">
-    <h2>Selamat Datang, <span id="driverName"></span></h2>
+  <section class="card" id="driverHistory"></section>
+  <details class="card">
+    <summary>Komisi dan Permintaan Koreksi</summary>
+    <button type="button" id="driverCommissionReload" class="secondary">Muat ulang</button>
+    <p id="driverCommissionMsg" role="status"></p>
+    <div id="driverCommissionList"></div>
+  </details>
 
+  <details class="card driver-profile">
+    <summary>Profil Driver</summary>
+    <p>Nama: <span id="driverName"></span></p>
     <p>Email: <span id="driverEmail"></span></p>
-
     <p>WhatsApp: <span id="driverWhatsApp"></span></p>
+    <button type="button" class="primary" id="driverEditOwn">Edit Profil</button>
+  </details>
 
-    <p>Status: Driver</p><button type="button" class="primary" id="driverEditOwn">Edit Profil</button>
-  </div>
-
-<div class="card" id="driverPhoneRequests"></div><div class="card" id="driverClaims"></div>
-<div class="card" id="driverHistory"></div>
-<div class="card"><h3>Komisi dan Permintaan Koreksi</h3><button type="button" id="driverCommissionReload" class="secondary">Muat ulang</button><p id="driverCommissionMsg" role="status"></p><div id="driverCommissionList"></div></div></div>
+  <div class="card driver-account" id="driverPhoneRequests"></div>
+  <div class="card driver-account" id="driverClaims"></div>
+</div>
 
 <div id="partnerDashboard" class="hidden" style="max-width:1100px;margin:24px auto;padding:0 16px"><div class="card topbar mitra-identity-card mitra-identity-surface">
   <div>
@@ -1208,7 +1223,7 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
   <button id="mitraCreateProfile" class="primary hidden" type="button">+ Tambah Objek Wisata</button>
   <div id="mitraSummary"></div>
 </div><div class="card" id="mitraProfilePanel"><h2>Pengaturan Profil</h2><button id="mitraEditProfile" class="primary hidden" type="button">Edit Profil Objek Wisata</button><form id="mitraForm" class="hidden"><div class="grid"><div><label for="mitra_name">Nama objek wisata</label><input id="mitra_name" required ></div><div><label for="mitra_kabupaten">Kabupaten/Kota</label><select id="mitra_kabupaten"></select></div><div><label for="mitra_address">Alamat</label><input id="mitra_address"  ></div><div><label for="mitra_contact_name">Nama penanggung jawab</label><input id="mitra_contact_name"  ></div><div><label for="mitra_phone">WhatsApp</label><input id="mitra_phone"  ></div><div><label for="mitra_email">Email</label><input id="mitra_email"  type="email"></div></div><div class="actions"><button id="mitraSave" class="primary" type="submit" disabled>Simpan</button><button id="mitraCancelProfile" class="secondary" type="button">Batal</button></div></form></div><div class="card" id="mitraSearchPanel"><h3>Registrasi Driver</h3><p id="mitraServices">Pencarian driver tersedia setelah mitra disetujui.</p><form id="mitraSearchForm" class="hidden"><label for="mitraKeyword">Nama atau nomor WhatsApp driver</label><input id="mitraKeyword" required minlength="3" maxlength="100" placeholder="Minimal 3 karakter"><div class="actions"><button id="mitraSearchButton" class="primary" type="submit">Cari Driver</button></div></form><p id="mitraSearchMessage" role="status"></p><button id="mitraAddDriver" type="button" class="primary hidden">+ Tambah Driver Baru</button><div id="mitraDriverIntake"></div><div class="table-wrap"><table id="mitraSearchTable" class="hidden"><thead><tr><th>No.</th><th>Nama</th><th>WhatsApp</th><th>Kabupaten</th><th>Kendaraan</th><th>Plat</th><th>Registrasi</th></tr></thead><tbody id="mitraSearchRows"></tbody></table></div><form id="mitraVisitForm" class="hidden"><h3>Registrasi Kedatangan Driver</h3><p>Driver: <strong id="visitDriverName"></strong></p><p>Kedatangan <time id="visitArrival"></time></p><div class="grid"><div><label for="visitGuestCount">Jumlah tamu</label><input id="visitGuestCount" type="number" min="1" max="2147483647" step="1" required></div><div><label for="visitOrigin">Asal tamu</label><input id="visitOrigin" required maxlength="200"></div><div><label for="visitAccommodation">Tempat menginap</label><input id="visitAccommodation" required maxlength="200"></div><div><label for="visitReference">Kode Referensi (opsional)</label><input id="visitReference" maxlength="100" placeholder="Kode internal objek wisata"><label for="visitNotes">Catatan (opsional)</label><input id="visitNotes" maxlength="500"></div></div><div class="actions"><button id="visitSave" type="submit" class="primary">Simpan Registrasi</button><button id="visitCancel" type="button" class="secondary">Batal</button></div></form><p id="visitMessage" role="status"></p></div><div class="card" id="mitraCommissionPanel"><h3>Pengelolaan Komisi</h3><label for="mitraCommissionKeyword">Cari Driver yang sudah registrasi</label><input id="mitraCommissionKeyword" placeholder="Nama, WhatsApp atau Kode Referensi"><label for="mitraCommissionDate">Tanggal kunjungan</label><input type="date" id="mitraCommissionDate"><section id="mitraCommissionResults"><h3 id="mitraCommissionResultsTitle">Daftar komisi kunjungan</h3><div id="mitraCommissionExisting" class="hidden"><p id="mitraCommissionMsg" role="status"></p><div id="mitraCommissionList"></div></div><div id="mitraUndetermined"></div></section><button type="button" id="mitraAllToggle" class="primary" aria-expanded="false" aria-controls="mitraAllBody">Lihat Seluruh Registrasi ▾</button><div id="mitraAllBody" class="hidden"><button type="button" id="mitraCommissionReload" class="secondary">Muat ulang</button><div id="mitraAllRegistrations"></div></div></div><div class="card" id="mitraToday"></div><div class="card" id="mitraVisits"></div><div class="card" id="mitraReport"></div></div>
-<script src="operations.js?v=27"></script>
+<script src="operations.js?v=28"></script>
 <script>
 "use strict";
 
@@ -3315,7 +3330,7 @@ async function loadCommissionPanel(id){
  const card=document.createElement("div");card.className="card";box.append(card);
  const line=t=>{const p=document.createElement("p");p.textContent=t;card.append(p);};
  const commissionActions=operationNode("div");
- const action=(label,fn)=>{const b=document.createElement("button");b.type="button";b.className="secondary";b.textContent=label;(role==="partner_admin"?commissionActions:card).append(b);b.onclick=async()=>{if(b.disabled||role!==window.currentRole)return;b.disabled=true;try{await fn();await loadCommissionPanel(id);}catch(e){msg.textContent=e.message||"Gagal";}finally{b.disabled=false;}};};
+ const action=(label,fn)=>{const b=document.createElement("button");b.type="button";b.className="secondary";b.textContent=label;(role==="partner_admin"?commissionActions:card).append(b);b.onclick=async()=>{if(b.disabled||role!==window.currentRole)return;b.disabled=true;try{await fn();if(role==="driver"&&role===window.currentRole)driverHistory.reload();await loadCommissionPanel(id);}catch(e){msg.textContent=e.message||"Gagal";}finally{b.disabled=false;}};};
  const rpc=async(name,args)=>{const {error}=await db.rpc(name,args);if(error)throw error;};
  const corrections=c.corrections||[];
  const settled = corrections.filter(r=>r.status==="approved"&&r.decided_at&&Date.parse(r.requested_at)>=Date.parse(c.paid_at))

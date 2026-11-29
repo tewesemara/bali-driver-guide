@@ -4,6 +4,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 from pathlib import Path
 from subprocess import check_output
+from urllib.parse import parse_qs, urlsplit
 from playwright.sync_api import sync_playwright, expect
 
 root = Path(__file__).resolve().parents[1]
@@ -203,6 +204,17 @@ with sync_playwright() as playwright:
                     result = None
                 elif path == 'visits':
                     result = [{'id':visit,'visit_date':'2026-11-28','partners':{'name':'Mitra Fixture'},'drivers':{'name':'Driver Fixture'},'guest_count':3}]
+                elif path == 'driver_visit_rows':
+                    bounds = parse_qs(urlsplit(request.url).query).get('visit_date', [])
+                    dates = ['2024-02-29', '2024-02-01', '2024-01-31', '2023-12-31']
+                    amounts = [100000, 50000, None, 75000]
+                    statuses = ['paid', 'pending', 'no_commission', 'paid']
+                    result = [
+                        {'id': str(i), 'visit_date': date, 'partner_name': 'Mitra Fixture',
+                         'guest_count': 3, 'amount': amounts[i], 'commission_status': statuses[i]}
+                        for i, date in enumerate(dates)
+                        if not bounds or bounds[0][4:] <= date <= bounds[1][4:]
+                    ]
                 elif path == 'list_commission_management':
                     result = [{'id':commission,'visit_id':visit,'driver':'Driver Fixture','linked':role=='driver',
                                'partner':'Mitra Fixture','status':'paid','amount':100000,'visit_date':today_wita,
@@ -247,6 +259,31 @@ with sync_playwright() as playwright:
             page.locator('#email').fill('fixture@example.test')
             page.locator('#password').fill('example-password')
             page.locator('#loginButton').click()
+            if role == 'driver':
+                report = page.locator('#driverHistory')
+                period = report.get_by_label('Periode')
+                date = report.get_by_label('Tanggal acuan (WITA)')
+                expect(period).to_have_value('month')
+                date.fill('2024-02-29')
+                totals = report.locator('.driver-total strong')
+                expect(totals.nth(0)).to_have_text('2')
+                expect(totals.nth(1)).to_have_text('2')
+                expect(totals.nth(2)).to_contain_text('50.000')
+                expect(totals.nth(3)).to_contain_text('100.000')
+                period.select_option('day')
+                expect(report.locator('tbody tr')).to_have_count(1)
+                period.select_option('year')
+                expect(report.locator('tbody tr')).to_have_count(3)
+                expect(totals.nth(1)).to_have_text('2')
+                period.select_option('all')
+                expect(date).to_be_hidden()
+                expect(report.locator('tbody tr')).to_have_count(4)
+                period.select_option('day')
+                date.fill('2024-02-28')
+                expect(report).to_contain_text('Belum ada kunjungan pada periode ini.')
+                expect(totals.nth(0)).to_have_text('0')
+                assert report.bounding_box()['y'] < page.locator('#driverPhoneRequests').bounding_box()['y']
+                assert report.bounding_box()['y'] < page.locator('#driverClaims').bounding_box()['y']
             if role in ['owner','admin_owner']:
                 expect(page.locator('#staffDashboardTitle')).to_have_text('Dashboard Owner' if role=='owner' else 'Dashboard Admin Owner')
                 if role == 'owner':
@@ -608,6 +645,7 @@ with sync_playwright() as playwright:
                 assert any(name == 'operational_report' and payload['p_partner_id'] == partner for name,payload in calls)
             else:
                 expect(page.locator('#driverClaims')).to_contain_text('Menunggu verifikasi')
+                page.get_by_text("Komisi dan Permintaan Koreksi", exact=True).click()
                 page.get_by_role('button', name='Setujui koreksi').click()
                 expect(page.locator('#driverCommissionList')).to_contain_text('Driver Fixture')
                 assert any(name == 'decide_commission_correction' and payload['p_accept'] for name,payload in calls)

@@ -598,22 +598,77 @@ function createMitraSummary(id) {
 }
 
 function createDriverHistory(id) {
-  return operationPanel(id, "Riwayat kunjungan Driver", async () => {
-    const visits = await operationPages(() => db.rpc("driver_visit_rows")
-      .order("visit_date", {ascending:false}).order("id"));
-    if (!visits.length) return operationNode("p", "Belum ada kunjungan.");
+  const period = operationNode("select");
+  for (const [value, label] of [["day", "Harian"], ["month", "Bulanan"], ["year", "Tahunan"], ["all", "Semua waktu"]]) {
+    const option = operationNode("option", label);
+    option.value = value;
+    period.append(option);
+  }
+  period.value = "month";
+  const date = operationNode("input");
+  date.type = "date";
+  date.value = baliDate();
+  const periodLabel = operationNode("label", "Periode");
+  const dateLabel = operationNode("label", "Tanggal acuan (WITA)");
+  periodLabel.append(period);
+  dateLabel.append(date);
+
+  const panel = operationPanel(id, "Laporan Kunjungan dan Komisi", async () => {
+    if (!date.value) date.value = baliDate();
+    const mode = period.value;
+    let from = date.value, to = date.value;
+    if (mode === "month") {
+      const [year, month] = date.value.split("-").map(Number);
+      const endOfMonth = new Date(0);
+      endOfMonth.setUTCFullYear(year, month, 0);
+      const lastDay = endOfMonth.getUTCDate();
+      from = date.value.slice(0, 7) + "-01";
+      to = date.value.slice(0, 7) + "-" + lastDay;
+    } else if (mode === "year") {
+      const year = date.value.split("-")[0];
+      from = year + "-01-01";
+      to = year + "-12-31";
+    }
+    const visits = await operationPages(() => {
+      let query = db.rpc("driver_visit_rows");
+      if (mode !== "all") query = query.gte("visit_date", from).lte("visit_date", to);
+      return query.order("visit_date", {ascending:false}).order("id");
+    });
+
+    const commissions = visits.filter(row => row.amount != null);
+    const total = statuses => commissions
+      .filter(row => statuses.includes(row.commission_status))
+      .reduce((sum, row) => sum + Number(row.amount), 0);
     const content = operationNode("div");
-    const pending = visits.filter(row => ["pending", "approved"].includes(row.commission_status))
-      .reduce((total, row) => total + Number(row.amount), 0);
-    const paid = visits.filter(row => row.commission_status === "paid")
-      .reduce((total, row) => total + Number(row.amount), 0);
-    content.append(operationNode("p", "Komisi belum dibayar " + formatRupiah(pending)),
-      operationNode("p", "Total komisi diterima " + formatRupiah(paid)),
+    const totals = operationNode("div");
+    totals.className = "driver-totals";
+    for (const [label, value] of [
+      ["Kunjungan", visits.length.toLocaleString("id-ID")],
+      ["Catatan komisi", commissions.length.toLocaleString("id-ID")],
+      ["Komisi belum dibayar", formatRupiah(total(["pending", "approved"]))],
+      ["Komisi dibayar", formatRupiah(total(["paid"]))]
+    ]) {
+      const metric = operationNode("div");
+      metric.className = "driver-total";
+      metric.append(operationNode("span", label), operationNode("strong", value));
+      totals.append(metric);
+    }
+    content.append(totals, visits.length ?
       operationTable(["Tanggal", "Objek wisata", "Tamu", "Nominal", "Status"],
         visits.map(row => [row.visit_date, row.partner_name, row.guest_count,
-          row.amount == null ? "—" : formatRupiah(row.amount), commissionLabels[row.commission_status]])));
+          row.amount == null ? "—" : formatRupiah(row.amount), commissionLabels[row.commission_status] ?? row.commission_status])) :
+      operationNode("p", "Belum ada kunjungan pada periode ini."));
     return content;
   });
+
+  panel.controls.classList.add("driver-period");
+  panel.controls.prepend(periodLabel, dateLabel);
+  period.onchange = () => {
+    dateLabel.classList.toggle("hidden", period.value === "all");
+    panel.reload();
+  };
+  date.onchange = panel.reload;
+  return panel;
 }
 
 function editCommissionAmount(previous, paid) {
