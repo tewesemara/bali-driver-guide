@@ -49,3 +49,13 @@ Owner membuka **Data Admin Owner → Aksi → Edit** untuk mengubah profil. Jika
 **Hapus Admin Owner** mencabut peran dan membatalkan undangan. Supabase menonaktifkan login dan mencabut sesi melalui soft delete, sementara ID profil tetap tersedia untuk histori transaksi. Jika proses pencabutan sesi menampilkan kegagalan, ulangi dari dialog yang sama.
 
 Untuk rollback rilis, kembalikan frontend ke commit sebelum rilis dan cabut `EXECUTE` dari `service_role` pada kedua fungsi `manage_admin_owner(uuid,uuid,text,text,text,text,text)` di skema `public` dan `bdg_private`. Biarkan tabel, trigger sinkronisasi, dan audit tetap tersedia untuk data yang sudah diproses. Pencabutan akses dan soft delete yang sudah berhasil tetap berlaku.
+
+### Pendaftaran Driver dan Mitra tanpa pengiriman email
+
+Aplikasi membuat Driver melalui Edge Function `driver-onboarding` dengan batas percobaan per proyek, sumber jaringan, email, dan nomor WhatsApp. Driver bisa masuk dengan email dan password setelah pendaftaran. Jika nomor cocok dengan data Driver lama, klaim tetap memerlukan persetujuan.
+
+Staf membuat atau melengkapi akun Mitra dengan password sementara. Sampaikan password tersebut melalui jalur yang aman. Admin Mitra harus menggantinya saat login pertama. Setelah penggantian, masuk kembali dengan password baru. Persetujuan Mitra dan sesi baru dibutuhkan untuk operasi. Akun undangan lama masih bisa memakai pengiriman ulang lewat alur sebelumnya setelah SMTP berfungsi.
+
+Supabase Confirm Email tetap aktif untuk jalur undangan Admin Owner dan jalur Auth lama. Untuk akun baru tanpa email, `bdg_email_verification: unverified` di metadata server membedakan konfirmasi teknis Supabase dari verifikasi alamat. Pemulihan email untuk alamat tersebut memerlukan mekanisme verifikasi kepemilikan di masa mendatang. Akun lama tetap memakai pemulihan Supabase.
+
+Untuk mengaktifkan kembali verifikasi, pulihkan alur signup Driver dan undangan Mitra yang sudah tersedia di backend. Hentikan endpoint publik baru dengan mencabut `EXECUTE` pada fungsi pembatas pendaftaran dari `service_role`. Pertahankan pemeriksaan RLS, pembatasan pemulihan, dan jalur ganti password untuk akun yang telah dibuat dengan cara baru. Untuk rollback sesudah akun baru dibuat, pulihkan jalur pembuatan akun secara bertahap sambil mempertahankan halaman dan Edge Function yang diperlukan untuk penggantian password akun Mitra yang sudah diterbitkan. Jangan menghapus status verifikasi atau mengaktifkan akun tertunda secara massal.

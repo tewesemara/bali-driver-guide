@@ -425,4 +425,31 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000087',true);
 select pg_temp.check_result(public.current_role()='user', 'old token loses administrative access');
 select pg_temp.denied($query$select public.manage_admin_owner(null,null,'revoke',null,null,null,null)$query$,'permission denied');
+reset role;
+set local role service_role;
+select pg_temp.check_result(public.limit_driver_signup('fixture','limit@example.test','6281234599999'), 'first signup allowed');
+select pg_temp.check_result(public.limit_driver_signup('fixture','limit@example.test','6281234599999'), 'second signup allowed');
+select pg_temp.check_result(public.limit_driver_signup('fixture','limit@example.test','6281234599999'), 'third signup allowed');
+select pg_temp.check_result(public.limit_driver_signup('fixture','limit@example.test','6281234599999'), 'fourth signup allowed');
+select pg_temp.check_result(not public.limit_driver_signup('fixture','limit@example.test','6281234599999'), 'repeated signup limited');
+select (public.prepare_partner_onboarding('00000000-0000-0000-0000-000000000002','create',null,
+  '{"name":"Mitra sandi","address":"Alamat uji","kabupaten":"Kota Denpasar","contact_name":"Penguji","phone":"081234500096","email":"partner-password@example.test","setup":"password"}'
+)->>'attempt') as password_attempt \gset
+reset role;
+insert into auth.users(id,email,raw_user_meta_data,raw_app_meta_data,encrypted_password,email_confirmed_at)
+values ('00000000-0000-0000-0000-000000000096','partner-password@example.test',
+  jsonb_build_object('bdg_partner_attempt',:'password_attempt'),
+  '{"bdg_email_verification":"unverified"}','temporary-synthetic-hash',now());
+select partner_id as setup_partner from public.partner_users where user_id='00000000-0000-0000-0000-000000000096' \gset
+select public.finish_partner_onboarding(:'password_attempt',false);
+select pg_temp.check_result((select delivery='not_required' from bdg_private.partner_onboarding
+  where partner_id=:'setup_partner'), 'no email recorded for password onboarding');
+update auth.users set encrypted_password='synthetic-direct-change' where id='00000000-0000-0000-0000-000000000096';
+select pg_temp.check_result((select activated_at is null from bdg_private.partner_onboarding
+  where partner_id=:'setup_partner'), 'native password update does not bypass setup');
+select pg_temp.denied($query$update auth.users set recovery_token='synthetic-token'
+  where id='00000000-0000-0000-0000-000000000096'$query$, 'belum diverifikasi');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000096',true);
+select pg_temp.denied($query$select public.finish_partner_password_setup('00000000-0000-0000-0000-000000000096')$query$,'permission denied');
 rollback;

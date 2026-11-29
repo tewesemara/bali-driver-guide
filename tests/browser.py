@@ -55,8 +55,8 @@ with sync_playwright() as playwright:
                 record = {'id': uid, 'email': 'fixture@example.test'}
                 if path == 'token':
                     result = {'access_token': 'a.b.c', 'refresh_token': 'refresh', 'token_type': 'bearer', 'expires_in': 3600, 'user': record}
-                elif path == 'signup':
-                    result = record
+                elif path == 'driver-onboarding':
+                    result = {'message':'Pendaftaran berhasil. Silakan login menggunakan email dan password Anda.'}
                 elif path == 'user':
                     result = record
                 elif path == 'list_admin_owner_accounts':
@@ -141,10 +141,12 @@ with sync_playwright() as playwright:
                     if payload['action'] == 'create':
                         details = payload['details']
                         assert details['phone'] == '6281234567890'
+                        assert payload['setup']=='password'
+                        assert payload['password']==payload['confirmation']
                         added_partners.append({'id':visit,'name':details['name'],
                             'kabupaten':details['kabupaten'],'status':'pending',
-                            'email':details['email'],'activation':'email_failed'})
-                        result = {'sent':False,'message':'Akun tersimpan. Email aktivasi gagal dikirim.'}
+                            'email':details['email'],'activation':'temporary_password'})
+                        result = {'sent':True,'message':'Akun Admin Mitra tersimpan.'}
                     else:
                         assert payload == {'action':'resend','partnerId':visit,'email':'new-partner@example.test'}
                         added_partners[0]['activation'] = 'unconfirmed'
@@ -206,17 +208,17 @@ with sync_playwright() as playwright:
                 assert page.locator(field + ' option').all_text_contents() == driver_districts
             if role == 'driver':
                 page.locator('#showSignupButton').click()
-                expect(page.locator('#signupVerificationHelp')).to_contain_text('tautan di email')
+                expect(page.locator('#signupVerificationHelp')).to_contain_text('pencocokan data Driver')
                 page.locator('#email').fill('signup@example.test')
                 page.locator('#password').fill('fixture-password')
                 page.locator('#confirmPassword').fill('fixture-password')
                 page.locator('#signupName').fill('Driver Fixture')
                 page.locator('#signupWhatsApp').fill('0812-3456-7890')
                 page.locator('#signupButton').click()
-                expect(page.locator('#loginMessage')).to_contain_text('tautan konfirmasi')
-                registration = next(payload for name, payload in calls if name == 'signup')
+                expect(page.locator('#loginMessage')).to_contain_text('Pendaftaran berhasil')
+                registration = next(payload for name, payload in calls if name == 'driver-onboarding')
                 assert registration['email'] == 'signup@example.test'
-                assert registration['data']['whatsapp'] == '6281234567890'
+                assert registration['whatsapp'] == '6281234567890'
                 assert 'phone' not in registration
             page.locator('#email').fill('fixture@example.test')
             page.locator('#password').fill('example-password')
@@ -247,6 +249,8 @@ with sync_playwright() as playwright:
                 page.locator('#partner_contact_name').fill('Admin Fixture')
                 page.locator('#partner_phone').fill('+62 812-3456-7890')
                 page.locator('#partner_email').fill('new-partner@example.test')
+                page.locator('#partnerTemporaryPassword').fill('temporary-fixture-password')
+                page.locator('#partnerTemporaryRepeat').fill('temporary-fixture-password')
                 page.locator('#partnerSubmit').click()
                 expect(page.locator('#partnerEditor')).to_be_hidden()
                 expect(page.locator('#partnerRows')).to_contain_text('Mitra Modal')
@@ -257,11 +261,10 @@ with sync_playwright() as playwright:
                 recent_partner.locator('button[aria-label="Aksi Mitra"]').click()
                 recent_partner.get_by_role('button',name='Setujui').click()
                 expect(recent_partner).to_contain_text('Disetujui')
-                expect(recent_partner).to_contain_text('Email aktivasi gagal dikirim')
-                recent_partner.locator('button[aria-label="Aksi Mitra"]').click()
-                recent_partner.get_by_role('button',name='Kirim Ulang Email Aktivasi').click()
-                expect(recent_partner).to_contain_text('Email belum dikonfirmasi')
-                expect(page.locator('#partnerListMessage')).to_contain_text('berhasil dikirim')
+                expect(recent_partner).to_contain_text('Wajib ganti password sementara')
+                recent_partner.locator('.bdg-action-toggle').click()
+                expect(recent_partner.get_by_role('button',name='Kirim Ulang Email Aktivasi')).to_have_count(0)
+                page.keyboard.press('Escape')
                 expect(page.locator('#partnerRows').get_by_role('button',name='Tautkan Admin')).to_have_count(0)
                 recent_partner.locator('.bdg-action-toggle').click()
                 if role == 'owner':
