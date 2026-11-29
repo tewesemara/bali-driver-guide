@@ -275,7 +275,7 @@ function createReportPanel(id, partner) {
         return [year.value.padStart(4, "0") + "-01-01", year.value.padStart(4, "0") + "-12-31"];
     }
   }
-  const panel = operationPanel(id, "Laporan kunjungan dan komisi", async (_, current, status) => {
+  const panel = operationPanel(id, "Laporan", async (_, current, status) => {
     if (partner && !mitraId) return operationNode("p", "Laporan tersedia setelah Mitra terdaftar.");
     const [from, to] = dateRange();
     if (!from || !to || from > to) throw Error("Masukkan rentang tanggal yang valid.");
@@ -285,39 +285,18 @@ function createReportPanel(id, partner) {
     if (error) throw error;
     if (!data.series.length && !data.payments.length) return operationNode("p", "Belum ada aktivitas pada periode tersebut.");
     if (partner) {
-      if (!Array.isArray(data.driver_series)) throw Error("Backend laporan Driver belum diperbarui.");
-      const columns = ["Periode", "Nama Driver", "No. WA", "Kunjungan", "Tamu", "Tidak Ada Komisi", "Komisi (Rp)"];
-      const visitColumns=["Tanggal kunjungan","Kode Referensi","Driver","No. WA","Tamu","Komisi (Rp)","Status Pembayaran"];
-      const visitDetails=(data.visit_details||[]).map(v=>[v.visit_date,v.reference_code,v.driver,v.driver_phone,v.guest_count,v.effective_amount,v.status==="paid"?"Paid": ["pending","approved"].includes(v.status)?"Tertunda":v.status==="cancelled"?"Dibatalkan":"Belum ditentukan / tidak ada komisi"]);
-      const detailColumns = ["Periode", "Nama Driver", "No. WA", "Belum dibayar (Rp)", "Sudah dibayar (Rp)", "Koreksi disetujui (Rp)"];
-      const rows = data.driver_series.map(r => [r.period,r.driver,r.driver_phone,Number(r.visits),Number(r.guests),Number(r.no_commission),Number(r.commission)]);
-      const details = data.driver_series.map(r => [r.period,r.driver,r.driver_phone,Number(r.unpaid),Number(r.paid),Number(r.corrections)]);
-      const paymentColumns = ["Tanggal bayar (WITA)", "Mitra", "Driver", "No. WA", "Pembayaran asli (Rp)", "Koreksi disetujui (Rp)"];
-      const payments = data.payments.map(r => [r.date,r.partner,r.driver,r.driver_phone,Number(r.amount),Number(r.correction)]);
-      const section = operationNode("div");
-      const controls = operationNode("div");
-      controls.className = "actions";
-      const detail = operationNode("div");
-      detail.classList.add("hidden");
-      const toggle = operationButton("Detail Komisi", () => {
-        const hidden = detail.classList.toggle("hidden");
-        toggle.setAttribute("aria-expanded", String(!hidden));
+      if (!Array.isArray(data.visit_details)) throw Error("Backend detail laporan belum tersedia.");
+      const columns = ["Tanggal kunjungan","Kode Referensi","Driver","No. WA","Tamu","Komisi (Rp)","Status Pembayaran"];
+      const rows = data.visit_details.filter(v=>v.visit_date>=from&&v.visit_date<=to).sort((a,b)=>String(b.visit_date).localeCompare(String(a.visit_date))).map(v=>[v.visit_date,v.reference_code,v.driver,v.driver_phone,v.guest_count,v.effective_amount,v.status==="paid"?"Paid":["pending","approved"].includes(v.status)?"Unpaid":v.status==="cancelled"?"Dibatalkan":"Belum ditentukan / tidak ada komisi"]);
+      const section=operationNode("div");
+      const exportButton=operationButton("Ekspor Excel",()=>{
+        if(!current())return;
+        if(typeof XLSX==="undefined"){status.textContent="Pustaka Excel gagal dimuat.";return;}
+        const workbook=XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook,XLSX.utils.aoa_to_sheet([columns,...rows]),"Laporan");
+        XLSX.writeFile(workbook,"laporan-"+from+"-"+to+".xlsx");
       });
-      toggle.setAttribute("aria-expanded","false");
-      const exportButton = operationButton("Ekspor Excel", () => {
-        if (!current()) return;
-        if (typeof XLSX === "undefined") { status.textContent = "Pustaka Excel gagal dimuat."; return; }
-        const workbook = XLSX.utils.book_new();
-        for (const [name,headers,values] of [["Aktivitas Driver",columns,rows],["Detail Komisi",detailColumns,details],["Pembayaran",paymentColumns,payments],["Detail Kunjungan",visitColumns,visitDetails]]) {
-          XLSX.utils.book_append_sheet(workbook,XLSX.utils.aoa_to_sheet([headers,...values]),name);
-        }
-        XLSX.writeFile(workbook,"laporan-driver-"+from+".xlsx");
-      });
-      controls.append(exportButton,toggle);
-      section.append(controls,operationTable(columns,rows.map(r => [...r.slice(0,6),formatRupiah(r[6])])));
-      detail.append(operationTable(detailColumns,details.map(r => [...r.slice(0,3),...r.slice(3).map(formatRupiah)])),
-        operationNode("h4","Riwayat pembayaran"),payments.length ? operationTable(paymentColumns,payments.map(r=>[...r.slice(0,4),...r.slice(4).map(formatRupiah)])) : operationNode("p","Belum ada pembayaran pada rentang ini."));
-      section.append(detail,operationNode("h4","Detail Kunjungan per tanggal"),operationTable(visitColumns,visitDetails));
+      section.append(exportButton,operationNode("p","Jumlah kunjungan: "+rows.length),operationTable(columns,rows.map(r=>r.map((v,i)=>i===5&&v!=null?formatRupiah(v):v))));
       return section;
     }
     const columns = ["Periode", "Kunjungan", "Tamu", "Perlu Input Komisi", "Tidak ada komisi",
@@ -381,7 +360,7 @@ function createReportPanel(id, partner) {
   range.onchange = () => { toggleDates(); panel.reload(); };
   period.onchange = year.onchange = start.onchange = end.onchange = panel.reload;
   toggleDates();
-  panel.controls.prepend(rangeLabel, periodLabel, yearLabel, startLabel, endLabel);
+  if(partner){period.value="day";panel.controls.prepend(rangeLabel,yearLabel,startLabel,endLabel);}else panel.controls.prepend(rangeLabel, periodLabel, yearLabel, startLabel, endLabel);
   return panel;
 }
 
