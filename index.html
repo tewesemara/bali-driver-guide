@@ -3172,6 +3172,14 @@ function openDriverDashboard() {
     for (const key of ["bdg_subscription", "order_id", "status_code", "transaction_status"]) url.searchParams.delete(key);
     history.replaceState(null, "", url);
     elBDG("driverSubscriptions").scrollIntoView();
+    const profileRequest = driverProfileRequest;
+    for (const delay of [3000, 12000]) {
+      setTimeout(() => {
+        if (window.currentRole !== "driver" || profileRequest !== driverProfileRequest) return;
+        driverSubscriptions.reload();
+        driverHistory.reload();
+      }, delay);
+    }
   }
 }
 async function checkDriverProfile() {

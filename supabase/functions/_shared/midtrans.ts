@@ -7,7 +7,7 @@ export const server = createClient(projectUrl, Deno.env.get("SUPABASE_SERVICE_RO
 export const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function sandboxKey() {
-  const key = Deno.env.get("MIDTRANS_SERVER_KEY_SANDBOX");
+  const key = Deno.env.get("MIDTRANS_SERVER_KEY_SANDBOX")?.trim();
   if (!key?.startsWith("SB-Mid-server-")) throw new Error("sandbox_unavailable");
   return key;
 }

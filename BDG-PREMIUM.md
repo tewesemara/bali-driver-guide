@@ -20,3 +20,24 @@ Full refund membatalkan periode yang dibeli oleh transaksi terkait. Partial refu
 ## Aktivasi Production
 
 Setelah verifikasi merchant, rekening pencairan, dan metode pembayaran, siapkan secret dan endpoint Production terpisah. Finalisasi biaya, kebijakan langganan, dan prosedur refund. Uji dengan data terpisah dan dapatkan persetujuan Owner sebelum mengaktifkan pembayaran sungguhan atau mengubah `enforce_production`. Kode V1 hanya membuat dan menerapkan pembayaran Sandbox.
+
+## Laporan verifikasi 30 November 2026
+
+Migrasi Supabase `20261130054214_bdg_premium_midtrans` sudah diterapkan. Kedua Edge Function aktif. Empat tabel aplikasi ditambahkan: `subscription_plans`, `driver_subscriptions`, `subscription_payments`, dan `subscription_payment_events`. Allowlist penguji dan pengaturan rollout berada di skema privat. Satu akun sintetis dibuat untuk percobaan langsung dan hanya akun itu diizinkan membuka Sandbox selama verifikasi.
+
+| Skenario | Hasil |
+|---|---|
+| Pembelian 1, 6, dan 12 bulan | Snapshot dan aktivasi lulus di SQL. Percobaan checkout bulanan langsung membuat order Rp20.000, lalu Midtrans menolak autentikasi dengan HTTP 401. Checkout resmi ketiga paket menunggu kredensial valid. |
+| Berhasil, pending, capture, gagal, cancel, expire, fraud challenge | Lulus pada simulasi respons resmi di tes Edge Function dan transisi SQL. Settlement resmi melalui simulator belum terverifikasi. |
+| Full refund dan partial refund | Lulus di SQL dan tes Edge Function dengan respons tiruan. Refund resmi belum terverifikasi. |
+| Notifikasi ganda dan palsu | Satu periode per pembayaran pada tes SQL. Webhook yang dideploy menolak signature palsu dengan HTTP 401. |
+| Manipulasi harga dan ID Driver | Harga server dan identitas dari sesi lulus di tes Edge Function. Percobaan langsung menyimpan Rp20.000 meski klien mengirim nominal lain. |
+| Akses Driver lain, perubahan harga oleh Driver, aktivasi manual | Ditolak oleh RLS atau hak eksekusi pada tes SQL. |
+| Perpanjangan sebelum dan setelah habis, kedaluwarsa | Lulus di SQL. Masa aktif memakai waktu server dan histori pembayaran dipertahankan. |
+| Perubahan harga Owner dan penonaktifan paket | Lulus di SQL. Snapshot transaksi lama tetap sama. |
+| Pembatasan Premium dan isolasi | Lulus pada tes SQL dan browser tiruan. Pratinjau penguji menggunakan RPC Sandbox. Akses lama untuk Driver biasa dipertahankan selama rollout Sandbox. |
+| Fungsi lama | Suite browser lulus untuk Owner, Admin Owner, Mitra, dan Driver pada 1440, 768, dan 390 piksel. Tes permintaan untuk empat Edge Function lama lulus. |
+| Supabase Security Advisor | Dua catatan INFO pada tabel privat baru dengan RLS tanpa kebijakan klien, sesuai konfigurasi. Peringatan fungsi lama dan pengaturan proteksi kata sandi tercatat di tingkat proyek. |
+| GitHub Pages dan Hostinger | Kedua situs publik merespons HTTP 200 untuk versi lama. Merge, publikasi versi baru, dan backup penuh Hostinger menunggu checkout serta settlement Sandbox resmi. |
+
+Pengujian SQL menjalankan fixture sintetis di dalam transaksi yang di-rollback. Backup kode sebelum perubahan tersedia dari commit `f2d6243aa41f74ca7288c6699a3bed726cbe8f2e`. Snapshot database penuh dan salinan akun hosting belum diverifikasi di sesi ini.

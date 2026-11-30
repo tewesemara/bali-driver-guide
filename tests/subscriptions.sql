@@ -11,7 +11,7 @@ insert into auth.users(id,email,raw_user_meta_data,email_confirmed_at) values
 ('11111111-a1f5-440e-b4cb-68b004693002','bdg-test-sub-two@example.test','{"full_name":"Other Driver","whatsapp":"081900931875"}',now());
 insert into bdg_private.subscription_sandbox_testers(driver_id)
 select id from public.drivers where user_id='11111111-a1f5-440e-b4cb-68b004693001';
-select pg_temp.subscription_assert((select count(*)=1 from bdg_private.subscription_sandbox_testers),'sandbox allowlist fixture');
+select pg_temp.subscription_assert((select count(*)=1 from bdg_private.subscription_sandbox_testers t join public.drivers d on d.id=t.driver_id where d.user_id='11111111-a1f5-440e-b4cb-68b004693001'),'sandbox allowlist fixture');
 
 set local role service_role;
 select pg_temp.subscription_assert((select count(*)=3 from public.subscription_plans where active and months in (1,6,12)), 'three paid plans');
@@ -89,7 +89,7 @@ select set_config('request.jwt.claim.sub','11111111-a1f5-440e-b4cb-68b004693003'
 update public.subscription_plans set regular_price=25000,sale_price=25000 where months=1;
 update public.subscription_plans set active=false where months=6;
 select pg_temp.subscription_assert((select sale_price=25000 from public.subscription_plans where months=1),'owner can change price');
-select pg_temp.subscription_assert((select count(id)=1 from public.subscription_payments where months=1 and amount=20000),'snapshot survives price change');
+select pg_temp.subscription_assert((select count(id)=1 from public.subscription_payments where months=1 and amount=20000 and status='paid'),'snapshot survives price change');
 select pg_temp.subscription_assert((public.subscription_owner_summary('sandbox')->>'paid')::integer=2,'owner sandbox summary');
 select pg_temp.subscription_assert((public.subscription_owner_summary('production')->>'paid')::integer=0,'owner production summary isolation');
 reset role;
@@ -107,5 +107,26 @@ select set_config('request.jwt.claim.sub','11111111-a1f5-440e-b4cb-68b004693002'
 update bdg_private.subscription_rollout set enforce_production=true;
 set local role authenticated;
 select pg_temp.subscription_assert(not public.subscription_history_allowed(),'production gate locks free driver when enabled');
+reset role;
+update public.driver_subscriptions
+set starts_at=starts_at-interval '2 years', ends_at=ends_at-interval '2 years'
+where driver_id=(select id from public.drivers where user_id='11111111-a1f5-440e-b4cb-68b004693001');
+update public.subscription_payments set created_at=created_at-interval '2 years'
+where driver_id=(select id from public.drivers where user_id='11111111-a1f5-440e-b4cb-68b004693001');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','11111111-a1f5-440e-b4cb-68b004693001',true);
+select pg_temp.subscription_assert((public.subscription_access()->>'sandbox_until') is null,'expired subscription returns to Free');
+select pg_temp.subscription_assert((select count(id)=8 from public.subscription_payments),'expiry retains payments');
+set local role service_role;
+do $$
+declare
+  payment public.subscription_payments;
+begin
+  payment := public.create_subscription_checkout('11111111-a1f5-440e-b4cb-68b004693001',
+    (select id from public.subscription_plans where months=1),gen_random_uuid());
+  perform public.apply_subscription_payment(payment.order_id,payment.amount,'paid','test',payment.id::text,clock_timestamp(),'test');
+  perform pg_temp.subscription_assert((select starts_at=now() from public.driver_subscriptions where payment_id=payment.id),'renewal after expiry starts at server time');
+end;
+$$;
 reset role;
 select 'subscription database assertions passed' as result;
