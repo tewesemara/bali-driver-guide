@@ -5,8 +5,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bali Driver & Guide</title>
-<link rel="manifest" href="./manifest.webmanifest">
-<link rel="icon" href="./bdg-icon.svg" type="image/svg+xml">
+<link rel="manifest" href="./manifest.webmanifest?v=2">
+<link rel="icon" href="./bdg-gapura-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="./bdg-gapura-192.png">
 <meta name="theme-color" content="#123b35">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="BDG">
@@ -411,6 +412,9 @@ body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background
 body > header { background:#123b35; padding:20px clamp(18px,4vw,42px); border-bottom:3px solid #4aa58a; }
 body > header h2 { font-size:clamp(20px,3vw,26px); letter-spacing:-.5px; }
 body > header p { font-size:13px; }
+.bdg-brand { display:flex; align-items:center; gap:12px; min-width:0; }
+.bdg-brand img { display:block; flex:none; border-radius:20%; }
+.bdg-brand h2, .bdg-brand h3 { margin:0; }
 .card,.stat-card,.placeholder { border:1px solid var(--bdg-line); border-radius:16px; box-shadow:0 4px 18px #17362e08; }
 .card { padding:24px; }
 h3 { font-size:18px; letter-spacing:-.3px; }
@@ -623,8 +627,13 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 <body>
 
 <header>
-  <h2>Bali Driver & Guide</h2>
-  <p>Sistem Informasi Driver & Mitra Wisata</p>
+  <div class="bdg-brand">
+    <img src="./bdg-gapura-192.png" width="48" height="48" alt="">
+    <div>
+      <h2>Bali Driver &amp; Guide</h2>
+      <p>Sistem Informasi Driver &amp; Mitra Wisata</p>
+    </div>
+  </div>
 </header>
 
 
@@ -1177,9 +1186,12 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 <div id="driverDashboard" class="hidden">
 
   <div class="card topbar">
-    <div>
-      <h3 style="margin:0">Bali Driver & Guide</h3>
-      <div class="small">Dashboard Driver</div>
+    <div class="bdg-brand">
+      <img src="./bdg-gapura-192.png" width="40" height="40" alt="">
+      <div>
+        <h3>Bali Driver &amp; Guide</h3>
+        <div class="small">Dashboard Driver</div>
+      </div>
     </div>
 
     <div class="driver-header-actions">
