@@ -37,6 +37,7 @@ with sync_playwright() as playwright:
             calls = []
             driver_state = {"status":"Menunggu"}
             status_history = []
+            subscription = {'tester': True, 'sandbox_until': None, 'production_until': None, 'gate': True}
             own_driver = {"id":uid,"name":"Driver Fixture","kabupaten":"Denpasar","address":"Jalan Bali","vehicle_type":None,"plate_no":None}
             added_drivers = []
             added_partners = []
@@ -211,7 +212,20 @@ with sync_playwright() as playwright:
                     result = None
                 elif path == 'visits':
                     result = [{'id':visit,'visit_date':'2026-11-28','partners':{'name':'Mitra Fixture'},'drivers':{'name':'Driver Fixture'},'guest_count':3}]
-                elif path == 'driver_visit_rows':
+                elif path == 'subscription_access':
+                    result = {key:value for key,value in subscription.items() if key != 'gate'}
+                elif path == 'subscription_history_allowed':
+                    result = subscription['gate']
+                elif path == 'subscription_plans':
+                    result = [
+                        {'id':uid,'name':'Premium Bulanan','months':1,'regular_price':20000,'sale_price':20000,'active':True},
+                        {'id':visit,'name':'Premium Semester','months':6,'regular_price':120000,'sale_price':100000,'active':True},
+                        {'id':commission,'name':'Premium Tahunan','months':12,'regular_price':240000,'sale_price':180000,'active':True},
+                    ]
+                elif path == 'subscription_owner_summary':
+                    assert role == 'owner'
+                    result = {'free':1,'active':0,'expired':0,'pending':0,'paid':0,'failed':0,'today':0,'month':0,'year':0}
+                elif path in ['driver_visit_rows', 'subscription_sandbox_visit_rows']:
                     bounds = parse_qs(urlsplit(request.url).query).get('visit_date', [])
                     dates = ['2024-02-29', '2024-02-01', '2024-01-31', '2023-12-31']
                     amounts = [100000, 50000, None, 75000]
@@ -304,6 +318,22 @@ with sync_playwright() as playwright:
                 date.fill('2024-02-28')
                 expect(report).to_contain_text('Belum ada kunjungan pada periode ini.')
                 expect(totals.nth(0)).to_have_text('0')
+                subscriptions = page.locator('#driverSubscriptions')
+                expect(subscriptions.get_by_text('Paling Hemat')).to_be_visible()
+                expect(subscriptions.get_by_text('Hemat 16,7%')).to_be_visible()
+                subscriptions.get_by_role('button', name='Pilih Paket').first.click()
+                checkout = page.get_by_role('dialog').filter(has_text='Ringkasan pembayaran Sandbox')
+                expect(checkout).to_contain_text('20.000')
+                checkout.get_by_role('button', name='Batal').click()
+                expect(checkout).to_have_count(0)
+                subscription['gate'] = False
+                report.get_by_role('button', name='Muat ulang').click()
+                expect(report.get_by_role('button', name='Upgrade Premium untuk membuka laporan')).to_be_visible()
+                expect(period).to_be_hidden()
+                subscription['sandbox_until'] = '2099-01-01T00:00:00Z'
+                report.get_by_role('button', name='Muat ulang').click()
+                expect(report.get_by_text('Pratinjau Sandbox',exact=True)).to_be_visible()
+                assert any(name == 'subscription_sandbox_visit_rows' for name,_ in calls)
                 expect(page.locator('#driverActions')).to_be_visible()
                 expect(page.locator('#driverPendingCommissions')).to_contain_text('(1)')
                 expect(page.locator('#driverSettingsDialog')).to_be_hidden()
@@ -316,7 +346,15 @@ with sync_playwright() as playwright:
                 expect(page.locator('#staffDashboardTitle')).to_have_text('Dashboard Owner' if role=='owner' else 'Dashboard Admin Owner')
                 if role == 'owner':
                     expect(page.locator('#adminOwnerNav')).to_be_visible()
+                    page.locator('#ownerSubscriptionsNav').click()
+                    owner_subscriptions = page.locator('#ownerSubscriptions')
+                    expect(owner_subscriptions.get_by_text('Ringkasan sandbox')).to_be_visible()
+                    owner_subscriptions.get_by_label('Lingkungan').select_option('production')
+                    expect(owner_subscriptions.get_by_text('Ringkasan production')).to_be_visible()
+                    owner_subscriptions.get_by_text('Pengaturan paket',exact=True).click()
+                    expect(owner_subscriptions.get_by_role('heading',name='Tambah paket')).to_be_visible()
                 else:
+                    expect(page.locator('#ownerSubscriptionsNav')).to_be_hidden()
                     expect(page.locator('#adminOwnerNav')).to_be_hidden()
                 page.locator('[data-page="page-partners"]').click()
                 expect(page.locator('#partnerEditor')).to_be_hidden()

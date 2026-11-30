@@ -1,0 +1,5 @@
+[functions.subscription-checkout]
+verify_jwt = false
+
+[functions.subscription-midtrans-webhook]
+verify_jwt = false
