@@ -1,6 +1,6 @@
 "use strict";
 
-importScripts("./data-format.js?v=1");
+importScripts("./data-format.js?v=3");
 const {normalizeWhatsApp} = bdgFormat;
 function normalizeImportPhone(value) {
   if (typeof value === "number" && Number.isSafeInteger(value) && String(value).startsWith("8")) {

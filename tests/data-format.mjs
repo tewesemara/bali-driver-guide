@@ -13,6 +13,13 @@ const cases = [
   ["title", "bmw x5", "BMW X5"],
   ["upper", "dk 1234 ab", "DK 1234 AB"],
   ["upper", "dk 5678 xy", "DK 5678 XY"],
+  ["plate", "dk8907acc", "DK 8907 ACC"],
+  ["plate", " dk  0089ab ", "DK 0089 AB"],
+  ["plate", "dk0089\t ab", "DK 0089 AB"],
+  ["plate", "dk1234", "DK 1234"],
+  ["plate", "1234dk", "1234 DK"],
+  ["plate", "", ""],
+  ["plate", null, null],
   ["title", "pt bali wisata", "PT Bali Wisata"],
   ["lower", "DRIVER@GMAIL.COM", "driver@gmail.com"],
   ["phone", "0812-3456-7890", "6281234567890"],
@@ -29,6 +36,7 @@ for (const [kind, input, expected] of cases) {
   assert.equal(format(input, kind), expected);
   assert.equal(format(expected, kind), expected);
 }
+assert.equal(field("plate_no", "b8097aa"), "B 8097 AA");
 assert.equal(field("license_no", "000123"), "000123");
 assert.equal(field("reference_code", " AB-001 "), " AB-001 ");
 assert.equal(field("notes", "Catatan\n  BEBAS"), "Catatan\n  BEBAS");

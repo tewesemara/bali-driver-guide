@@ -8,7 +8,7 @@ const bdgFormat = (() => {
   const byField = new Map(Object.entries({
     name: "title", full_name: "title", contact_name: "title", address: "title",
     kabupaten: "title", vehicle_type: "title", guest_origin: "title",
-    accommodation: "title", plate_no: "upper", email: "lower", phone: "phone",
+    accommodation: "title", plate_no: "plate", email: "lower", phone: "phone",
     whatsapp: "phone"
   }));
 
@@ -37,6 +37,9 @@ const bdgFormat = (() => {
     const clean = String(value).replace(/\s+/gu, " ").trim();
     if (kind === "phone") return normalizeWhatsApp(clean) || clean;
     if (kind === "upper") return clean.toUpperCase();
+    if (kind === "plate") {
+      return clean.toUpperCase().replace(/(?<=\p{L})(?=[0-9])|(?<=[0-9])(?=\p{L})/gu, " ");
+    }
     if (kind === "lower") return clean.toLowerCase();
     return title(clean);
   }
