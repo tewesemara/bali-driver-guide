@@ -289,7 +289,9 @@ function createClaimPanel(id, staff) {
     if (!claims.length) return operationNode("p", "Belum ada pengajuan.");
     const section = operationNode("div");
     if (staff) section.append(operationNode("p", "Verifikasi identitas pemohon dengan menghubungi nomor pada data Driver sebelum menyetujui klaim."));
+    const normalizeName = name => (name ?? "").normalize("NFC").trim().replace(/\s+/g, " ").toLocaleLowerCase("id-ID");
     for (const claim of claims) {
+      const nameMismatch = staff && normalizeName(claim.driver_name) !== normalizeName(claim.claimant_name);
       const card = operationNode("article");
       card.className = "card";
       const labels = { pending: "Menunggu verifikasi", approved: "Disetujui", rejected: "Ditolak" };
@@ -300,6 +302,10 @@ function createClaimPanel(id, staff) {
           operationNode("p", "Pemohon · " + [claim.claimant_name, claim.claimant_email, claim.claimant_phone].filter(Boolean).join(" · "))
         );
       }
+      if (nameMismatch && claim.status === "pending") {
+        card.append(operationNode("strong", "Nama pemohon berbeda dari data Driver."),
+          operationNode("p", "Tahan klaim sampai identitas pemohon dan kepemilikan nomor terverifikasi. Jika nomornya sudah berpindah pemilik, tolak klaim."));
+      }
       if (claim.notes) card.append(operationNode("p", claim.notes));
       if (staff && claim.status === "pending") {
         const actions = operationNode("div");
@@ -308,7 +314,10 @@ function createClaimPanel(id, staff) {
           if (!current()) return;
           const args = { p_claim_id: claim.id };
           if (accept) {
-            if (!confirm("Identitas Driver sudah diverifikasi. Setujui klaim ini?")) return;
+            const question = nameMismatch
+              ? "Nama berbeda. Apakah identitas pemohon sudah diverifikasi sebagai Driver yang tercatat dan kepemilikan nomor sudah dipastikan?"
+              : "Identitas Driver sudah diverifikasi. Setujui klaim ini?";
+            if (!confirm(question)) return;
           } else {
             const reason = prompt("Alasan penolakan");
             if (!reason?.trim()) return;

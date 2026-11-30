@@ -1,11 +1,7 @@
 "use strict";
 
-function normalizeWhatsApp(value) {
-  let phone = String(value ?? "").trim().replace(/[\s-]/g, "");
-  if (phone.startsWith("+62")) phone = phone.slice(1);
-  else if (phone.startsWith("08")) phone = "62" + phone.slice(1);
-  return /^628[1-9][0-9]{7,10}$/.test(phone) ? phone : "";
-}
+importScripts("./data-format.js?v=1");
+const {normalizeWhatsApp} = bdgFormat;
 function normalizeImportPhone(value) {
   if (typeof value === "number" && Number.isSafeInteger(value) && String(value).startsWith("8")) {
     return normalizeWhatsApp("0" + value);
@@ -34,7 +30,7 @@ self.onmessage = async ({data: {buffer, libraryUrl, integrity}}) => {
     for(const [heading,value] of Object.entries(row)){
     const key=cols[heading.trim().toLowerCase()];
     if(key==="phone")record.phone=normalizeWhatsApp(value)||normalizeImportPhone(rawRows[index]?.[heading]);
-    else if(key)record[key]=String(value??"").trim();
+    else if(key)record[key]=bdgFormat.field(key,String(value??"").trim());
     }
     if(!record.name||!record.phone){invalid++;continue;}result.push(record);}
     if(!result.length)throw Error("Tidak ada baris valid. Gunakan judul Nama Driver dan WhatsApp, serta nomor Indonesia yang valid. Format kolom WhatsApp sebagai teks.");

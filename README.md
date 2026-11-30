@@ -67,3 +67,29 @@ Owner membuka **Aksi → Hapus Permanen** pada daftar Mitra, Admin Owner, atau D
 Data Mitra atau Driver yang dirujuk transaksi disisakan sebagai referensi anonim **Mitra Terhapus** atau **Driver Terhapus** agar total laporan dan komisi tidak berubah. Referensi anonim dikecualikan dari daftar dan pencarian operasional. Identitas akun, sesi, tautan akun, dan permintaan terkait ikut dibersihkan. Audit penghapusan menyimpan Owner, waktu, jenis tindakan, jumlah data, dan ID operasi. Penghapusan ditahan jika akun terhubung ke role atau objek lain, atau dokumen terkait masih perlu diperiksa. Berkas di luar kendali aplikasi perlu ditangani pada layanan penyimpanannya.
 
 Backup, arsip, dan log infrastruktur yang dikelola Supabase tetap mengikuti kebijakan retensi proyek. Konfirmasi jadwal retensi langsung ke penyedia. Rollback kode dapat menonaktifkan jalur penghapusan baru dengan mencabut `EXECUTE` pada `erase_bdg_account` dan mengembalikan frontend. Rollback tidak mengembalikan akun atau identitas yang telah dihapus. Pertahankan kolom penanda dan penyaringan referensi anonim pada rollback agar riwayat yang sudah dianonimkan tetap dapat dibaca dengan benar.
+
+## Standardisasi identitas BDG
+
+Formulir memformat kolom identitas saat pengguna meninggalkan kolom dan sebelum pengiriman. Worker Excel menggunakan fungsi JavaScript yang sama. PostgreSQL menerapkan aturan pada kolom yang terdaftar melalui trigger `BEFORE INSERT` dan `BEFORE UPDATE`. Saat menambah pengecualian ejaan, sinkronkan daftar JavaScript dan SQL serta tambahkan contoh uji.
+
+- `data-format.js` berisi `bdgFormat.format`, `field`, `mark`, dan `normalizeWhatsApp`. Formulir menggunakan `formatInput` untuk menerapkan aturan yang ditandai. Kolom identitas teknis dan teks bebas berada di luar pemetaan.
+- Migrasi `20261130173054_standardize_bdg_data.sql` menambah `bdg_private.format_identity`, `bdg_private.format_identity_on_write`, dan trigger `bdg_format_identity` pada `drivers`, `profiles`, `partners`, `visits`, `guides`, `bookings`, `bdg_private.admin_owner_invites`, dan `bdg_private.admin_owner_management`.
+- Contoh hasil meliputi `i WAYAN  surya` → `I Wayan Surya`, `bmw x5` → `BMW X5`, `dk 1234 ab` → `DK 1234 AB`, dan `+62 812 3456 7890` → `6281234567890`. Nomor SIM/KTP teks seperti `000123` mempertahankan nol. Jika Excel telah menyimpan nomor sebagai angka tanpa format nol di depan, informasi tersebut sudah hilang di file sumber.
+- Cakupan mengikuti kolom BDG yang tersedia. Katalog produksi yang diperiksa tidak memuat tabel kendaraan terpisah, kolom merek, kecamatan, atau desa tersendiri. Laporan mengambil nilai dari data yang tersimpan. Data transaksi historis tetap berada di tabel asalnya.
+
+### Pengujian dan peluncuran
+
+1. Catat referensi kedua versi produksi dan verifikasi cadangan Supabase serta arsip Hostinger dapat dipulihkan. Jalankan pengujian JS dengan `node --test tests/data-format.mjs tests/edge-functions.mjs` dan pengujian browser `tests/browser.py` dengan server HTTP lokal.
+2. Terapkan migrasi menggunakan mekanisme migrasi Supabase. Verifikasi trigger, hak akses empat role, dan alur pendaftaran memakai akun uji. Verifikasi integrasi langganan dengan Midtrans sandbox.
+3. Jalankan `supabase/maintenance/standardize-existing-data.sql` melalui `psql` dalam mode preview. Periksa jumlah perubahan dan konflik per tabel. Jika terdapat konflik, hentikan penerapan dan telaah catatannya. Gunakan `-v bdg_apply=on` untuk penerapan dari direktori kosong yang dilindungi, dengan akses file terbatas. Script menyimpan snapshot nilai sebelum dan sesudah berisi data pribadi, lalu menerapkan perubahan dalam satu transaksi. Simpan snapshot di penyimpanan cadangan dan di luar Git. Jalankan ulang mode preview dan periksa jumlah baris, relasi, komisi, dan pembayaran.
+4. Publikasikan commit yang sama ke GitHub Pages dan `driver.kingdombali.com`. Verifikasi sumber deployment, HTML dan aset publik termasuk parameter versi, role, profil, import, laporan, serta tampilan data yang sama setelah muat ulang pada kedua domain.
+
+### Rollback
+
+Pulihkan versi aplikasi sebelumnya dari commit GitHub Pages dan arsip Hostinger masing-masing. Jika data lama perlu dikembalikan, jalankan `supabase/maintenance/rollback-existing-data-format.sql` dari direktori snapshot. Script membandingkan nilai saat ini dengan nilai setelah perapian. Jika nilai telah diedit, baris hilang, atau trigger lama menolak pemulihan persis, seluruh transaksi dibatalkan untuk ditinjau. Setelah itu, gunakan migrasi balik yang menjatuhkan delapan trigger `bdg_format_identity`, lalu fungsi `bdg_private.format_identity_on_write()` dan `bdg_private.format_identity(text,text)`. Pastikan akun dan data transaksi baru tetap tercakup dalam rencana pemulihan.
+
+### Changelog
+
+- Format identitas lintas dashboard, worker Excel, dan tabel Supabase yang relevan.
+- Tambah preview, pemeriksaan konflik, snapshot perapian, dan rollback transaksional.
+- Gabungkan sumber GitHub Pages dan branch Hostinger untuk mempertahankan ekspor direktori, aset produksi, dan perbaikan akun terkini.

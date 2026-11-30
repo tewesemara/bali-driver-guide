@@ -278,6 +278,8 @@ with sync_playwright() as playwright:
                 expect(editor.get_by_text('Belum diisi')).to_have_count(2)
                 editor.get_by_label('Jenis kendaraan').fill('Avanza')
                 editor.get_by_label('Nomor Polisi').fill('dk 1234 ab')
+                expect(editor.get_by_label('Nomor Polisi')).to_have_value('dk 1234 ab')
+                editor.get_by_label('Nomor Polisi').press('Tab')
                 expect(editor.get_by_label('Nomor Polisi')).to_have_value('DK 1234 AB')
                 editor.get_by_role('button', name='Simpan', exact=True).click()
                 expect(editor).to_be_hidden()
@@ -341,6 +343,16 @@ with sync_playwright() as playwright:
                 page.locator('#partnerSubmit').click()
                 expect(page.locator('#partnerEditor')).to_be_hidden()
                 expect(page.locator('#partnerRows')).to_contain_text('Mitra Modal')
+                if role == 'owner' and viewport['width'] == 1440:
+                    with page.expect_download() as directory:
+                        page.locator('#exportPartners').click()
+                    values = list(Path(directory.value.path()).read_bytes())
+                    rows = page.evaluate('''values => {
+                        const workbook = XLSX.read(new Uint8Array(values), {type:'array'});
+                        return XLSX.utils.sheet_to_json(workbook.Sheets.Mitra, {header:1});
+                    }''', values)
+                    assert rows[0][0] == 'Nama Mitra'
+                    assert any(row[0] == 'Mitra Modal' for row in rows[1:])
                 page.locator('#partnerStatusFilter').select_option('pending')
                 expect(page.locator('#partnerRows')).not_to_contain_text('Mitra Fixture')
                 page.locator('#partnerStatusFilter').select_option('')
@@ -532,6 +544,16 @@ with sync_playwright() as playwright:
                 expect(page.locator('#driverEditor')).to_be_hidden()
                 page.locator('#search').fill('Driver Modal')
                 expect(page.locator('#driverRows')).to_contain_text('Driver Modal')
+                if role == 'owner' and viewport['width'] == 1440:
+                    with page.expect_download() as directory:
+                        page.locator('#exportDrivers').click()
+                    values = list(Path(directory.value.path()).read_bytes())
+                    rows = page.evaluate('''values => {
+                        const workbook = XLSX.read(new Uint8Array(values), {type:'array'});
+                        return XLSX.utils.sheet_to_json(workbook.Sheets.Driver, {header:1});
+                    }''', values)
+                    assert rows[0][0] == 'Nama Driver'
+                    assert any(row[0] == 'Driver Modal' for row in rows[1:])
                 assert sum(name == 'drivers' and isinstance(payload,list) and payload[0]['name'] == 'Driver Modal'
                            for name,payload in calls) == 1
                 page.locator('#addDriverButton').click()
@@ -543,7 +565,7 @@ with sync_playwright() as playwright:
                 expect(page.locator('#driverEditor')).to_be_hidden()
                 file = page.evaluate("""() => {
                   const wb = XLSX.utils.book_new();
-                  const ws = XLSX.utils.aoa_to_sheet([['Nama Driver','WhatsApp'],['A',8123456789],['B','+62 812-3456-7890'],['Invalid','abc']]);
+                  const ws = XLSX.utils.aoa_to_sheet([['Nama Driver','WhatsApp','Nomor SIM / KTP','Nomor Polisi'],['  i WAYAN  surya ',8123456789,'000123','dk  1234 ab'],['B','+62 812-3456-7890'],['Invalid','abc']]);
                   XLSX.utils.book_append_sheet(wb,ws,'Drivers');
                   return Array.from(new Uint8Array(XLSX.write(wb,{bookType:'xlsx',type:'array'})));
                 }""")
@@ -551,7 +573,10 @@ with sync_playwright() as playwright:
                 expect(page.locator('#excelPreview')).to_contain_text('2 data siap diimpor')
                 page.get_by_role('button', name='MULAI IMPORT KE DATABASE').click()
                 expect(page.locator('#excelPreview')).to_contain_text('Baru: 2')
-                assert any(name == 'import_drivers' and payload['p_rows'][0]['phone'] == '628123456789' for name,payload in calls)
+                assert any(name == 'import_drivers' and any(
+                    row['phone'] == '628123456789' and row['name'] == 'I Wayan Surya'
+                    and row['license_no'] == '000123' and row['plate_no'] == 'DK 1234 AB'
+                    for row in payload['p_rows']) for name,payload in calls)
                 if role == 'owner' and viewport['width'] == 1440:
                     large_file = page.evaluate("""() => {
                       const wb = XLSX.utils.book_new();
@@ -601,8 +626,8 @@ with sync_playwright() as playwright:
                 page.locator('#mitraSave').click()
                 expect(page.locator('#mitraForm')).to_be_hidden()
                 expect(page.locator('#mitraIdentityName')).to_have_text('UC SILVER Uji')
-                expect(page.locator('#mitraIdentityAddress')).to_have_text(long_address)
-                expect(page.locator('#mitraIdentityAddress + #mitraIdentityPhone')).to_have_text('No. HP: 081234567890')
+                expect(page.locator('#mitraIdentityAddress')).to_have_text(long_address.replace('Desa dan Kecamatan', 'Desa Dan Kecamatan'))
+                expect(page.locator('#mitraIdentityAddress + #mitraIdentityPhone')).to_have_text('No. HP: 6281234567890')
                 expect(page.locator('.mitra-identity-surface')).to_have_css('background-image',re.compile('linear-gradient'))
                 status_bounds = page.locator('#mitraStatusRow').bounding_box()
                 exit_bounds = page.locator('#mitraLogout').bounding_box()
@@ -683,9 +708,11 @@ with sync_playwright() as playwright:
                 expect(page.locator('#driverClaims')).to_contain_text('Menunggu verifikasi')
                 page.locator('#driverSettingsClose').click()
                 page.locator('#driverPendingCommissions').click()
-                page.get_by_role('button', name='Setujui koreksi').click()
+                with page.expect_request(lambda request: request.method == 'POST' and
+                                         request.url.endswith('/rpc/decide_commission_correction')) as decision:
+                    page.get_by_role('button', name='Setujui koreksi').click()
+                assert decision.value.post_data_json['p_accept'] is True
                 expect(page.locator('#driverCommissionList')).to_contain_text('Driver Fixture')
-                assert any(name == 'decide_commission_correction' and payload['p_accept'] for name,payload in calls)
                 report = None
             if report:
                 if role != 'partner_admin':
