@@ -463,6 +463,7 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 #driverDashboard .driver-total { background:#eef5f1; border-radius:10px; padding:10px 12px; }
 #driverDashboard .driver-total strong { display:block; font-size:1.2rem; }
 #driverDashboard summary { cursor:pointer; font-weight:600; }
+.driver-header-actions { display:flex; flex-direction:column; align-items:flex-end; gap:4px; flex-shrink:0; }
 #driverSettings { position:relative; }
 #driverSettings summary { padding:8px 12px; }
 #driverSettings .driver-settings-menu { position:absolute; right:0; top:100%; z-index:5; min-width:180px; padding:6px; margin:0; background:#fff; }
@@ -1175,17 +1176,19 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
       <div class="small">Dashboard Driver</div>
     </div>
 
-    <details id="driverSettings">
-      <summary>Pengaturan</summary>
-      <div class="card driver-settings-menu">
-        <button type="button" data-driver-setting="Profile">Profil Driver</button>
-        <button type="button" data-driver-setting="Status">Status Akun</button>
-        <button type="button" data-driver-setting="Email">Ganti Email</button>
-        <button type="button" data-driver-setting="WhatsApp">Ganti WhatsApp</button>
-        <button type="button" data-driver-setting="Password">Ganti Password</button>
-        <button type="button" id="driverLogoutButton">Keluar</button>
-      </div>
-    </details>
+    <div class="driver-header-actions">
+      <button type="button" id="driverLogoutButton">Keluar</button>
+      <details id="driverSettings">
+        <summary>Pengaturan</summary>
+        <div class="card driver-settings-menu">
+          <button type="button" data-driver-setting="Profile">Profil Driver</button>
+          <button type="button" data-driver-setting="Status">Status Akun</button>
+          <button type="button" data-driver-setting="Email">Ganti Email</button>
+          <button type="button" data-driver-setting="WhatsApp">Ganti WhatsApp</button>
+          <button type="button" data-driver-setting="Password">Ganti Password</button>
+        </div>
+      </details>
+    </div>
   </div>
 
   <section id="driverActions" class="card hidden">
