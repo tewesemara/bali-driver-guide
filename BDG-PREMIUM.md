@@ -7,7 +7,7 @@ Checkout memakai Midtrans Snap Sandbox. Owner dapat mengubah paket dan melihat t
 1. Ambil cadangan basis data dan simpan commit yang aktif pada GitHub Pages dan Hostinger.
 2. Terapkan migrasi `20261130054214_bdg_premium_midtrans.sql` lewat mekanisme migrasi Supabase. Untuk verifikasi SQL tanpa menyimpan data sintetis, jalankan migrasi dan `tests/subscriptions.sql` dalam sebuah transaksi lalu jalankan `ROLLBACK`.
 3. Deploy `subscription-checkout` dan `subscription-midtrans-webhook`. Checkout memverifikasi sesi via Supabase Auth di dalam handler. Webhook memverifikasi signature dan GET Status Sandbox. Keduanya memakai pengaturan `verify_jwt=false` untuk memungkinkan validasi tersebut di handler.
-4. Pastikan secret Edge `MIDTRANS_SERVER_KEY_SANDBOX` tersedia. Checkout menerapkan header per-order `X-Override-Notification` dengan URL `https://wssbbcygkikepyhzudvf.supabase.co/functions/v1/subscription-midtrans-webhook`. Konfigurasi notifikasi merchant untuk integrasi lain tetap digunakan oleh transaksi lainnya.
+4. Simpan Server Key Sandbox sebagai `MIDTRANS_SERVER_KEY_SANDBOX` dan Signature Secret Key Sandbox sebagai `MIDTRANS_SIGNATURE_SECRET_KEY_SANDBOX`. [Panduan Midtrans Access Keys](https://docs.midtrans.com/docs/access-keys#signature-secret-key). Checkout menerapkan header per-order `X-Override-Notification` dengan URL `https://wssbbcygkikepyhzudvf.supabase.co/functions/v1/subscription-midtrans-webhook`. Konfigurasi notifikasi merchant untuk integrasi lain tetap digunakan oleh transaksi lainnya.
 5. Masukkan hanya ID Driver penguji yang sudah disiapkan ke `bdg_private.subscription_sandbox_testers`. Driver yang terdaftar untuk pengujian menggunakan jalur pratinjau. Selama rollout Sandbox, akun Driver biasa tetap memakai akses yang sudah berjalan.
 6. Gunakan simulator resmi Midtrans untuk setiap paket. Periksa bukti settlement, refund, riwayat, isolasi akses antar-Driver, fungsi koreksi komisi untuk Gratis, dan regresi Owner/Admin Owner/Mitra sebelum merge atau publikasi.
 
@@ -41,3 +41,7 @@ Migrasi Supabase `20261130054214_bdg_premium_midtrans` sudah diterapkan. Kedua E
 | GitHub Pages dan Hostinger | Kedua situs publik merespons HTTP 200 untuk versi lama. Merge, publikasi versi baru, dan backup penuh Hostinger menunggu checkout serta settlement Sandbox resmi. |
 
 Pengujian SQL menjalankan fixture sintetis di dalam transaksi yang di-rollback. Backup kode sebelum perubahan tersedia dari commit `f2d6243aa41f74ca7288c6699a3bed726cbe8f2e`. Snapshot database penuh dan salinan akun hosting belum diverifikasi di sesi ini.
+
+### Uji Sandbox setelah pembaruan Server Key
+
+Ketiga paket (1, 6, dan 12 bulan) berhasil membuka Snap Checkout. Simulator resmi BCA VA menerima transaksi uji Rp20.000. Midtrans mengirim webhook, tetapi verifikasi lama menolaknya dengan HTTP 401 karena Midtrans sekarang menggunakan Signature Secret Key terpisah. Webhook diperbarui untuk memerlukan secret tersebut. Status settlement di BDG dan aktivasi Premium belum terverifikasi.

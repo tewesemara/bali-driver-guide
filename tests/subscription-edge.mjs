@@ -9,6 +9,7 @@ const source = async file => stripTypeScriptTypes((await readFile(new URL(file, 
 const id = "e323b3dd-ee01-4574-98b9-c88508f37c1f";
 const order = "bdg-s-" + id;
 const secret = "SB-Mid-server-test-fixture";
+let signatureSecret = "sandbox-signature-fixture";
 const checkoutUrl = "https://app.sandbox.midtrans.com/snap/v4/redirection/fixture";
 const projectUrl = "https://example.test";
 let providerStatus = { order_id: order, gross_amount: "20000.00", transaction_id: id, transaction_status: "settlement" };
@@ -51,7 +52,8 @@ const fakeFetch = async (url, options) => {
 const handlers = {};
 const shared = new Function("Deno", "createClient", "fetch",
   await source("_shared/midtrans.ts") + "\nreturn { sandboxFetch, server, uuid, validSignature, verifiedStatus };")(
-  { env: { get: key => key === "MIDTRANS_SERVER_KEY_SANDBOX" ? secret : projectUrl } },
+  { env: { get: key => ({ MIDTRANS_SERVER_KEY_SANDBOX: secret,
+    MIDTRANS_SIGNATURE_SECRET_KEY_SANDBOX: signatureSecret, SUPABASE_URL: projectUrl })[key] } },
   () => server, fakeFetch);
 for (const slug of ["subscription-checkout", "subscription-midtrans-webhook"]) {
   new Function("Deno", "requestSite", "projectUrl", ...Object.keys(shared), await source(slug + "/index.ts"))(
@@ -74,12 +76,18 @@ assert.equal((await post(checkout, request, "valid")).status, 502);
 
 const webhook = handlers["subscription-midtrans-webhook"];
 const event = { order_id: order, status_code: "200", gross_amount: "20000.00", transaction_status: "paid" };
-const sign = async payload => ({
+const sign = async (payload, key = signatureSecret) => ({
   ...payload,
   signature_key: Buffer.from(await crypto.subtle.digest("SHA-512",
-    new TextEncoder().encode(payload.order_id + payload.status_code + payload.gross_amount + secret))).toString("hex")
+    new TextEncoder().encode(payload.order_id + payload.status_code + payload.gross_amount + key))).toString("hex")
 });
 assert.equal((await post(webhook, { ...event, signature_key: "f".repeat(128) })).status, 401);
+assert.equal((await post(webhook, await sign(event, secret))).status, 401);
+const signedEvent = await sign(event);
+const configuredSignatureSecret = signatureSecret;
+signatureSecret = "";
+assert.equal((await post(webhook, signedEvent)).status, 503);
+signatureSecret = configuredSignatureSecret;
 assert.equal(applied, undefined);
 assert.equal((await post(webhook, await sign({ ...event, gross_amount: "1000.00" }))).status, 422);
 assert.equal(applied, undefined);

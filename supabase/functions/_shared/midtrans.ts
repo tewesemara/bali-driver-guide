@@ -25,7 +25,9 @@ export async function sandboxFetch(path: string, options: RequestInit = {}) {
 
 export async function validSignature(order: string, code: string, amount: string, signature: string) {
   if (!/^[a-f\d]{128}$/i.test(signature)) return false;
-  const bytes = await crypto.subtle.digest("SHA-512", new TextEncoder().encode(order + code + amount + sandboxKey()));
+  const signatureSecret = Deno.env.get("MIDTRANS_SIGNATURE_SECRET_KEY_SANDBOX")?.trim();
+  if (!signatureSecret) throw new Error("sandbox_signature_secret_unavailable");
+  const bytes = await crypto.subtle.digest("SHA-512", new TextEncoder().encode(order + code + amount + signatureSecret));
   const expected = Array.from(new Uint8Array(bytes), x => x.toString(16).padStart(2, "0")).join("");
   return expected === signature.toLowerCase();
 }
