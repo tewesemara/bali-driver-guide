@@ -1196,16 +1196,6 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
     </div>
   </section>
 
-  <section class="card hidden" id="driverProfileReminder" aria-labelledby="driverProfileReminderTitle">
-    <h3 id="driverProfileReminderTitle">Lengkapi Profil Driver</h3>
-    <p id="driverProfileProgress" role="status"></p>
-    <div class="actions">
-      <button type="button" class="primary" id="driverCompleteProfile">Lengkapi Sekarang</button>
-      <button type="button" class="primary" id="driverCheckAccount" data-driver-setting="Status">Cek Status Akun</button>
-      <button type="button" class="secondary" id="driverDismissProfile">Nanti</button>
-    </div>
-  </section>
-
   <section class="card" id="driverHistory"></section>
   <details class="card" id="driverCommissionDetails">
     <summary>Komisi dan Permintaan Koreksi</summary>
@@ -1213,6 +1203,18 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
     <p id="driverCommissionMsg" role="status"></p>
     <div id="driverCommissionList"></div>
   </details>
+
+</div>
+
+<section class="card hidden" id="driverProfileGate" style="max-width:600px;margin:24px auto" aria-labelledby="driverProfileGateTitle">
+  <h3 id="driverProfileGateTitle">Lengkapi Profil Driver</h3>
+  <p id="driverProfileProgress" role="status"></p>
+  <div class="actions">
+    <button type="button" class="primary hidden" id="driverRetryProfile">Coba Lagi</button>
+    <button type="button" class="secondary hidden" id="driverCheckAccount" data-driver-setting="Status">Cek Status Akun</button>
+    <button type="button" class="secondary" id="driverGateLogout">Keluar</button>
+  </div>
+</section>
 
   <dialog id="driverSettingsDialog" class="driver-detail-modal" aria-labelledby="driverSettingsTitle">
     <div class="topbar">
@@ -1248,7 +1250,6 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
       </form>
     </section>
   </dialog>
-</div>
 
 <div id="partnerDashboard" class="hidden" style="max-width:1100px;margin:24px auto;padding:0 16px"><div class="card topbar mitra-identity-card mitra-identity-surface">
   <div>
@@ -1397,13 +1398,9 @@ async function login() {
     } else if (profile.role === "driver") {
 
       document.getElementById("dashboard").classList.add("hidden");
-      document.getElementById("driverDashboard").classList.remove("hidden");
       document.getElementById("loginPage").classList.add("hidden");
 
       window.currentRole = "driver";
-      loadCommissionPanel("driverCommission");
-      driverClaims.reload(); loadDriverPhoneRequests(); loadDriverProfileReminder();
-      driverHistory.reload();
 
       document.getElementById("driverName").textContent =
         profile.full_name || "";
@@ -1413,6 +1410,7 @@ async function login() {
 
       document.getElementById("driverWhatsApp").textContent =
         profile.whatsapp || "";
+      await checkDriverProfile();
 
     } else {
       throw new Error("Role akun tidak dikenali atau belum memiliki akses.");
@@ -2298,12 +2296,7 @@ async function startApp() {
     } else if (profile.role === "driver") {
         document.getElementById("loginPage").classList.add("hidden");
         document.getElementById("dashboard").classList.add("hidden");
-        document.getElementById("driverDashboard").classList.remove("hidden");
-
         window.currentRole = "driver";
-      loadCommissionPanel("driverCommission");
-      driverClaims.reload(); loadDriverPhoneRequests(); loadDriverProfileReminder();
-      driverHistory.reload();
 
         document.getElementById("driverName").textContent =
           profile.full_name || "";
@@ -2313,6 +2306,7 @@ async function startApp() {
 
         document.getElementById("driverWhatsApp").textContent =
           profile.whatsapp || "";
+        await checkDriverProfile();
 
       } else {
         throw new Error("Role akun tidak dikenali.");
@@ -3178,49 +3172,81 @@ function editDriverProfileDialog(data,id,partner,onSaved,{complete=false}={}){
  }
  if(key==="plate_no")input.oninput=()=>input.value=input.value.toUpperCase();fields[key]=input;l.append(input);form.append(l);}
  if(role==="partner_admin"){const label=operationNode("label","Nomor WhatsApp");const phone=operationNode("input");phone.type="tel";phone.required=true;phone.value=data.phone||"";phone.maxLength=25;fields.phone=phone;label.append(phone);form.insertBefore(label,form.children[1]);form.append(operationNode("p","Pastikan nomor baru milik Driver yang sama. Perubahan nomor memerlukan persetujuan Driver melalui akunnya."));}
- const status=operationNode("p");status.setAttribute("role","status");const save=operationNode("button","Simpan");save.type="submit";save.className="primary";const actions=operationNode("div");actions.className="profile-edit-actions";actions.append(operationButton("Batal",()=>dialog.close()),save);form.append(status,actions);dialog.append(operationNode("h3",complete?"Lengkapi Profil Driver":"Edit Profil Driver"),form);document.body.append(dialog);dialog.addEventListener("close",()=>dialog.remove(),{once:true});dialog.showModal();
+ const status=operationNode("p");status.setAttribute("role","status");const save=operationNode("button","Simpan");save.type="submit";save.className="primary";const actions=operationNode("div");actions.className="profile-edit-actions";if(complete){
+   dialog.addEventListener("cancel",event=>event.preventDefault());
+   const exit=operationButton("Keluar",async()=>{
+     if(save.disabled)return;
+     await logout();
+     if(window.currentRole!=="driver")dialog.close();
+   });
+   actions.append(exit,save);
+ }else actions.append(operationButton("Batal",()=>dialog.close()),save);
+ form.append(status,actions);dialog.append(operationNode("h3",complete?"Lengkapi Profil Driver":"Edit Profil Driver"),form);document.body.append(dialog);dialog.addEventListener("close",()=>dialog.remove(),{once:true});dialog.showModal();
  form.onsubmit=async e=>{e.preventDefault();if(!active()||save.disabled)return;if(complete && Object.values(fields).some(input=>!input.value.trim())){status.textContent="Lengkapi semua kolom sebelum menyimpan.";return;}if(fields.phone&&fields.phone.value.trim()!==data.phone&&!confirm("Pastikan nomor WhatsApp baru milik Driver yang sama. Simpan perubahan?"))return;save.disabled=true;try{const args={p_partner_id:partner,p_driver_id:id};for(const [key,input] of Object.entries(fields))args["p_"+key]=input.value.trim();const {error}=await db.rpc(role==="partner_admin"?"edit_driver_profile_phone":"edit_driver_profile",args);if(error)throw error;if(active()){dialog.close();onSaved(args);if(fields.phone&&fields.phone.value.trim()!==data.phone){if(confirm("Permintaan tersimpan. Driver harus memiliki akun terhubung dan menyetujui perubahan. Buka WhatsApp untuk memberi tahu Driver?"))window.open("https://wa.me/"+String(data.phone).replace(/[^0-9]/g,"").replace(/^0/,"62")+"?text="+encodeURIComponent("Silakan login atau daftar Bali Driver & Guide untuk menyetujui perubahan nomor WhatsApp: https://driver.kingdombali.com/"),"_blank","noopener,noreferrer");}}}catch(e){status.textContent=e.message;}finally{save.disabled=false;}};
 }
 const driverProfileKeys = ["kabupaten", "address", "vehicle_type", "plate_no"];
-let driverProfileDismissed = false;
 let driverProfileRequest = 0;
 let driverProfileLoading = false;
 function fetchOwnDriverProfile() {
   return db.from("drivers").select("id,name,kabupaten,address,vehicle_type,plate_no").maybeSingle();
 }
-function renderDriverProfileReminder(profile) {
-  const filled = driverProfileKeys.filter(key => String(profile?.[key] ?? "").trim()).length;
-  const reminder = elBDG("driverProfileReminder");
-  reminder.classList.toggle("hidden", driverProfileDismissed || filled === driverProfileKeys.length);
-  elBDG("driverCompleteProfile").classList.toggle("hidden", !profile);
-  elBDG("driverCheckAccount").classList.toggle("hidden", Boolean(profile));
-  elBDG("driverProfileProgress").textContent = profile
-    ? filled + " dari " + driverProfileKeys.length + " data sudah terisi. Lengkapi kabupaten/kota, alamat, jenis kendaraan, dan nomor polisi."
-    : "Akun belum terhubung ke data Driver. Cek status akun untuk melanjutkan.";
+function openDriverDashboard() {
+  elBDG("driverProfileGate").classList.add("hidden");
+  elBDG("driverDashboard").classList.remove("hidden");
+  loadCommissionPanel("driverCommission");
+  driverClaims.reload();
+  loadDriverPhoneRequests();
+  driverHistory.reload();
 }
-async function loadDriverProfileReminder() {
+async function checkDriverProfile() {
   const request = ++driverProfileRequest;
-  const {data,error} = await fetchOwnDriverProfile();
-  if (request !== driverProfileRequest || window.currentRole !== "driver" || error) return;
-  renderDriverProfileReminder(data);
+  const current = () => request === driverProfileRequest && window.currentRole === "driver";
+  const progress = elBDG("driverProfileProgress");
+  const retry = elBDG("driverRetryProfile");
+  const account = elBDG("driverCheckAccount");
+  elBDG("driverDashboard").classList.add("hidden");
+  elBDG("driverProfileGate").classList.remove("hidden");
+  progress.textContent = "Memeriksa profil Driver…";
+  retry.classList.add("hidden");
+  account.classList.add("hidden");
+  try {
+    const {data,error} = await fetchOwnDriverProfile();
+    if (!current()) return;
+    if (error) throw error;
+    if (!data) {
+      progress.textContent = "Akun belum terhubung dengan data Driver. Cek status akun, lalu coba lagi setelah akun terhubung.";
+      retry.classList.remove("hidden");
+      account.classList.remove("hidden");
+      driverClaims.reload();
+      return;
+    }
+    if (driverProfileKeys.every(key => String(data[key] ?? "").trim())) {
+      openDriverDashboard();
+      return;
+    }
+    progress.textContent = "Lengkapi kabupaten/kota, alamat, jenis kendaraan, dan nomor polisi untuk membuka dashboard.";
+    editDriverProfileDialog(data,data.id,null,args=>{
+      if (!current()) return;
+      elBDG("driverName").textContent = args.p_name;
+      openDriverDashboard();
+    },{complete:true});
+  } catch {
+    if (!current()) return;
+    progress.textContent = "Profil Driver belum bisa dimuat. Silakan coba lagi.";
+    retry.classList.remove("hidden");
+  }
 }
-async function editOwnDriverProfile(complete = false) {
+async function editOwnDriverProfile() {
   if (window.currentRole !== "driver" || driverProfileLoading) return;
   const request = driverProfileRequest;
   driverProfileLoading = true;
   try {
     const {data,error} = await fetchOwnDriverProfile();
     if (request !== driverProfileRequest || window.currentRole !== "driver") return;
-    if (error) throw error;
-    if (!data) {
-      renderDriverProfileReminder(null);
-      elBDG("driverCheckAccount").click();
-      return;
-    }
+    if (error || !data) throw error || Error("Akun belum terhubung.");
     editDriverProfileDialog(data,data.id,null,args=>{
       elBDG("driverName").textContent=args.p_name;
-      loadDriverProfileReminder();
-    },{complete});
+    });
   } catch {
     if (request === driverProfileRequest && window.currentRole === "driver") {
       alert("Profil Driver belum bisa dimuat. Silakan coba lagi.");
@@ -3229,12 +3255,9 @@ async function editOwnDriverProfile(complete = false) {
     if (request === driverProfileRequest) driverProfileLoading = false;
   }
 }
-elBDG("driverEditOwn").onclick = () => editOwnDriverProfile();
-elBDG("driverCompleteProfile").onclick = () => editOwnDriverProfile(true);
-elBDG("driverDismissProfile").onclick = () => {
-  driverProfileDismissed = true;
-  elBDG("driverProfileReminder").classList.add("hidden");
-};
+elBDG("driverEditOwn").onclick = editOwnDriverProfile;
+elBDG("driverRetryProfile").onclick = checkDriverProfile;
+elBDG("driverGateLogout").onclick = logout;
 const driverSettingsDialog = elBDG("driverSettingsDialog");
 const driverSettingsTitles = {
   Profile: "Profil Driver", Status: "Status Akun", Email: "Ganti Email",
@@ -3268,8 +3291,8 @@ function showDriverAction(id, count, label) {
 }
 function resetDriverSettings() {
   driverProfileRequest++;
-  driverProfileDismissed = driverProfileLoading = false;
-  elBDG("driverProfileReminder").classList.add("hidden");
+  driverProfileLoading = false;
+  elBDG("driverProfileGate").classList.add("hidden");
   driverSettingsDialog.close();
   elBDG("driverSettings").open = false;
   elBDG("driverCommissionDetails").open = false;
