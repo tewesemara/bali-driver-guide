@@ -282,8 +282,14 @@ with sync_playwright() as playwright:
                 date.fill('2024-02-28')
                 expect(report).to_contain_text('Belum ada kunjungan pada periode ini.')
                 expect(totals.nth(0)).to_have_text('0')
-                assert report.bounding_box()['y'] < page.locator('#driverPhoneRequests').bounding_box()['y']
-                assert report.bounding_box()['y'] < page.locator('#driverClaims').bounding_box()['y']
+                expect(page.locator('#driverActions')).to_be_visible()
+                expect(page.locator('#driverPendingCommissions')).to_contain_text('(1)')
+                expect(page.locator('#driverSettingsDialog')).to_be_hidden()
+                for setting in ('Profil Driver', 'Ganti Email', 'Ganti WhatsApp', 'Ganti Password', 'Status Akun'):
+                    page.locator('#driverSettings summary').click()
+                    page.locator('#driverSettings').get_by_role('button', name=setting, exact=True).click()
+                    expect(page.locator('#driverSettingsTitle')).to_have_text(setting)
+                    page.locator('#driverSettingsClose').click()
             if role in ['owner','admin_owner']:
                 expect(page.locator('#staffDashboardTitle')).to_have_text('Dashboard Owner' if role=='owner' else 'Dashboard Admin Owner')
                 if role == 'owner':
@@ -644,8 +650,11 @@ with sync_playwright() as playwright:
                 expect(page.locator(report)).to_contain_text('Jumlah kunjungan: 1')
                 assert any(name == 'operational_report' and payload['p_partner_id'] == partner for name,payload in calls)
             else:
+                page.locator('#driverSettings summary').click()
+                page.get_by_role('button', name='Status Akun', exact=True).click()
                 expect(page.locator('#driverClaims')).to_contain_text('Menunggu verifikasi')
-                page.get_by_text("Komisi dan Permintaan Koreksi", exact=True).click()
+                page.locator('#driverSettingsClose').click()
+                page.locator('#driverPendingCommissions').click()
                 page.get_by_role('button', name='Setujui koreksi').click()
                 expect(page.locator('#driverCommissionList')).to_contain_text('Driver Fixture')
                 assert any(name == 'decide_commission_correction' and payload['p_accept'] for name,payload in calls)
