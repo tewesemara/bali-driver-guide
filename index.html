@@ -3450,12 +3450,9 @@ const driverIntake = createDriverIntake();
 let driverIntakeSaving = false;
 let driverIntakeKeyword = "";
 function updateDriverIntakeSave() {
-  driverIntake.save.disabled = driverIntakeSaving || !driverIntake.form.checkValidity()
-    || !driverIntake.fields.name.value.trim()
-    || !normalizeWhatsApp(driverIntake.fields.phone.value);
+  driverIntake.save.disabled = driverIntakeSaving || !driverIntake.consent.checked;
 }
-driverIntake.form.addEventListener("input", updateDriverIntakeSave);
-driverIntake.form.addEventListener("change", updateDriverIntakeSave);
+driverIntake.consent.addEventListener("change", updateDriverIntakeSave);
 updateDriverIntakeSave();
 function resetDriverIntake() {
   driverIntakeKeyword = "";
