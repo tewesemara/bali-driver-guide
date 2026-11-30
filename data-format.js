@@ -2,7 +2,7 @@
 
 const bdgFormat = (() => {
   const exceptions = new Map(
-    ["PT", "CV", "BMW", "SIM", "KTP", "SUV", "X5", "iPhone", "iPad", "McDonald's"]
+    ["PT", "CV", "BDG", "BYD", "RT", "RW", "BMW", "SIM", "KTP", "SUV", "X5", "iPhone", "iPad", "McDonald's"]
       .map(value => [value.toLowerCase(), value])
   );
   const byField = new Map(Object.entries({

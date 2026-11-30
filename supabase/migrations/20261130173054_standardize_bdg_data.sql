@@ -12,7 +12,7 @@ declare
   first_upper text;
   result text[] := array[]::text[];
   exceptions constant jsonb := '{
-    "pt":"PT","cv":"CV","bmw":"BMW","sim":"SIM","ktp":"KTP","suv":"SUV",
+    "pt":"PT","cv":"CV","bdg":"BDG","byd":"BYD","rt":"RT","rw":"RW","bmw":"BMW","sim":"SIM","ktp":"KTP","suv":"SUV",
     "x5":"X5","iphone":"iPhone","ipad":"iPad","mcdonald''s":"McDonald''s"
   }';
 begin
