@@ -466,9 +466,15 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 .driver-header-actions { display:flex; flex-direction:column; align-items:flex-end; gap:4px; flex-shrink:0; }
 #driverSettings { position:relative; }
 #driverSettings summary { padding:8px 12px; }
-#driverSettings .driver-settings-menu { position:absolute; right:0; top:100%; z-index:5; min-width:180px; padding:6px; margin:0; background:#fff; }
-#driverSettings .driver-settings-menu button { display:block; width:100%; text-align:left; padding:8px 10px; background:#fff; color:#263832; }
-#driverSettings .driver-settings-menu button:hover { background:#edf3ef; }
+#driverSettings .driver-settings-menu { position:absolute; right:0; top:100%; z-index:5; min-width:180px; padding:6px; margin:0; background:#f4f8f5; }
+#driverSettings .driver-settings-menu button { display:block; width:100%; text-align:left; padding:8px 10px; background:transparent; color:#263832; }
+#driverSettings .driver-settings-menu button:hover,
+#driverSettings .driver-settings-menu button:focus-visible { background:#e2eee7; }
+#driverSettings .driver-settings-menu button[data-driver-setting="Delete"] {
+  margin-top:4px; background:#b4231814; color:#97251d;
+}
+#driverSettings .driver-settings-menu button[data-driver-setting="Delete"]:hover,
+#driverSettings .driver-settings-menu button[data-driver-setting="Delete"]:focus-visible { background:#b4231826; }
 #driverSettingsDialog section { overflow-wrap:anywhere; }
 .driver-detail-modal { border-radius:20px; }
 .driver-detail-modal::backdrop { background:#102b24aa; }
@@ -1186,6 +1192,7 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
           <button type="button" data-driver-setting="Email">Ganti Email</button>
           <button type="button" data-driver-setting="WhatsApp">Ganti WhatsApp</button>
           <button type="button" data-driver-setting="Password">Ganti Password</button>
+          <button type="button" data-driver-setting="Delete">Hapus Akun</button>
         </div>
       </details>
     </div>
@@ -1212,6 +1219,7 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 <section class="card hidden" id="driverProfileGate" style="max-width:600px;margin:24px auto" aria-labelledby="driverProfileGateTitle">
   <h3 id="driverProfileGateTitle">Lengkapi Profil Driver</h3>
   <p id="driverProfileProgress" role="status"></p>
+  <p id="driverUnlinkSuccess" role="status" class="hidden"></p>
   <div class="actions">
     <button type="button" class="primary hidden" id="driverRetryProfile">Coba Lagi</button>
     <button type="button" class="secondary hidden" id="driverCheckAccount" data-driver-setting="Status">Cek Status Akun</button>
@@ -1251,6 +1259,11 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
         <button type="submit" class="primary">Simpan password</button>
         <p role="status"></p>
       </form>
+    </section>
+    <section id="driverSettingDelete">
+      <p>Tindakan ini memutus tautan akun login dengan data Driver. Data Driver, kunjungan, dan komisi tetap tersimpan. Akun login tetap bisa digunakan, tetapi akses ke riwayat terhenti sampai akun terhubung kembali.</p>
+      <button type="button" class="danger" id="driverUnlinkAccount">Putuskan Tautan</button>
+      <p id="driverUnlinkStatus" role="status"></p>
     </section>
   </dialog>
 
@@ -3199,7 +3212,7 @@ elBDG("driverGateLogout").onclick = logout;
 const driverSettingsDialog = elBDG("driverSettingsDialog");
 const driverSettingsTitles = {
   Profile: "Profil Driver", Status: "Status Akun", Email: "Ganti Email",
-  WhatsApp: "Ganti WhatsApp", Password: "Ganti Password"
+  WhatsApp: "Ganti WhatsApp", Password: "Ganti Password", Delete: "Hapus Akun"
 };
 for (const button of document.querySelectorAll("[data-driver-setting]")) {
   button.onclick = () => {
@@ -3227,7 +3240,38 @@ function showDriverAction(id, count, label) {
   button.textContent = count ? label + " (" + count + ")" : "";
   elBDG("driverActions").classList.toggle("hidden", !elBDG("driverActions").querySelector("button:not(.hidden)"));
 }
+elBDG("driverUnlinkAccount").onclick = async event => {
+  const button = event.currentTarget;
+  if (button.disabled || window.currentRole !== "driver" ||
+      !confirm("Putuskan tautan akun dengan data Driver?")) return;
+  button.disabled = true;
+  const status = elBDG("driverUnlinkStatus");
+  status.textContent = "Memutus tautan…";
+  const request = driverProfileRequest;
+  try {
+    const {error} = await db.rpc("unlink_own_driver_account");
+    if (error) throw error;
+    if (window.currentRole !== "driver" || request !== driverProfileRequest) return;
+    resetDriverSettings();
+    driverHistory.clear();
+    commissionEpoch++;
+    elBDG("driverCommissionList").replaceChildren();
+    elBDG("driverCommissionMsg").textContent = "";
+    checkDriverProfile();
+    const notice = elBDG("driverUnlinkSuccess");
+    notice.textContent = "Akun sudah di hapus";
+    notice.classList.remove("hidden");
+  } catch {
+    if (window.currentRole === "driver" && request === driverProfileRequest) {
+      status.textContent = "Tautan belum berhasil diputus. Silakan coba lagi.";
+    }
+  } finally {
+    button.disabled = false;
+  }
+};
 function resetDriverSettings() {
+  elBDG("driverUnlinkSuccess").classList.add("hidden");
+  elBDG("driverUnlinkStatus").textContent = "";
   driverProfileRequest++;
   driverProfileLoading = false;
   elBDG("driverProfileGate").classList.add("hidden");
