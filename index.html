@@ -457,6 +457,10 @@ td,th { padding:14px 12px; }
 tbody tr:hover { background:#f5faf7; }
 tbody tr:last-child td { border-bottom:0; }
 td:last-child { white-space:nowrap; }
+.directory-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 12px; margin:12px 0 8px; }
+.directory-toolbar [role="status"] { flex:1 1 0; min-width:136px; margin:0; font-size:12px; }
+.directory-toolbar-buttons { display:flex; flex-wrap:wrap; gap:6px; margin-inline-start:auto; }
+.directory-toolbar-buttons button { min-height:32px; padding:5px 9px; border-radius:7px; font-size:12px; }
 td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 #search { background:#f8faf9; }
 #driverDashboard { max-width:900px; margin:24px auto; padding:0 16px; }
@@ -861,10 +865,6 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
               IMPORT EXCEL
             </button>
 
-            <button type="button" id="exportDrivers" class="secondary hidden">Ekspor Excel Driver</button>
-            <button type="button" id="refreshButton" class="secondary">
-              MUAT ULANG
-            </button>
           </div>
         </div>
 
@@ -893,7 +893,13 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
           <option>Tidak Aktif</option>
           <option>Menunggu</option>
         </select>
-        <div id="listMessage" class="small" style="margin:12px 0"></div>
+        <div class="directory-toolbar">
+          <div id="listMessage" role="status"></div>
+          <div class="directory-toolbar-buttons">
+            <button type="button" id="exportDrivers" class="secondary hidden" aria-label="Ekspor Excel Driver">Ekspor Excel</button>
+            <button type="button" id="refreshButton" class="secondary">Muat Ulang</button>
+          </div>
+        </div>
 
         <div class="table-wrap">
           <table>
@@ -931,8 +937,6 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
       <div class="card">
         <div class="topbar"><h3>Daftar Mitra</h3><div class="actions">
           <button type="button" id="addPartnerButton" class="primary">+ Tambah Mitra</button>
-          <button type="button" id="exportPartners" class="secondary hidden">Ekspor Excel Mitra</button>
-          <button type="button" id="partnerReload" class="secondary">Muat Ulang</button>
         </div></div>
         <div id="partnerCounts" class="stats-grid" aria-label="Ringkasan Mitra"></div>
         <label for="partnerSearch">Cari Mitra</label><input id="partnerSearch">
@@ -942,7 +946,13 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
           <option value="pending">Menunggu Persetujuan</option><option value="rejected">Ditolak</option>
           <option value="suspended">Ditangguhkan</option>
         </select>
-        <p id="partnerListMessage" role="status"></p>
+        <div class="directory-toolbar">
+          <p id="partnerListMessage" role="status"></p>
+          <div class="directory-toolbar-buttons">
+            <button type="button" id="exportPartners" class="secondary hidden" aria-label="Ekspor Excel Mitra">Ekspor Excel</button>
+            <button type="button" id="partnerReload" class="secondary">Muat Ulang</button>
+          </div>
+        </div>
         <div class="table-wrap"><table><thead><tr><th>Nama</th><th>Kabupaten</th><th>WhatsApp</th><th>Persetujuan</th><th>Aktivasi akun</th><th>Aksi</th></tr></thead><tbody id="partnerRows"></tbody></table></div>
       </div>
     </section>
