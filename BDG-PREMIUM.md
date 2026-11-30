@@ -45,3 +45,5 @@ Pengujian SQL menjalankan fixture sintetis di dalam transaksi yang di-rollback. 
 ### Uji Sandbox setelah pembaruan Server Key
 
 Ketiga paket (1, 6, dan 12 bulan) berhasil membuka Snap Checkout. Simulator resmi BCA VA menerima transaksi uji Rp20.000. Midtrans mengirim webhook, tetapi verifikasi lama menolaknya dengan HTTP 401 karena Midtrans sekarang menggunakan Signature Secret Key terpisah. Webhook diperbarui untuk memerlukan secret tersebut. Status settlement di BDG dan aktivasi Premium belum terverifikasi.
+
+Setelah Signature Secret Key disimpan, uji resmi BCA VA Rp100.000 untuk paket 6 bulan lulus dari checkout hingga aktivasi. Supabase mencatat `paid` dan satu periode Premium Sandbox sampai 30 Mei 2027 pukul 14.07 WITA. Dua notifikasi Midtrans menghasilkan satu aktivasi. Transaksi Rp20.000 terdahulu masih `pending` di BDG karena notifikasinya tiba sebelum Signature Secret Key tersedia. Refund resmi masih perlu diverifikasi.
