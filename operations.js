@@ -613,7 +613,26 @@ function createDriverHistory(id) {
   periodLabel.append(period);
   dateLabel.append(date);
 
-  const panel = operationPanel(id, "Laporan Kunjungan dan Komisi", async () => {
+  const panel = operationPanel(id, "Laporan Kunjungan dan Komisi", async (_reload, current, status) => {
+    const gate = await db.rpc("subscription_history_allowed");
+    if (gate.error && gate.error.code !== "PGRST202") throw gate.error;
+    let report = "driver_visit_rows";
+    if (gate.data === false) {
+      const access = await db.rpc("subscription_access");
+      if (access.error) throw access.error;
+      if (!access.data.tester || !access.data.sandbox_until) {
+        periodLabel.classList.add("hidden");
+        dateLabel.classList.add("hidden");
+        return operationButton("Upgrade Premium untuk membuka laporan", () => {
+          document.getElementById("driverSubscriptions").scrollIntoView();
+        });
+      }
+      report = "subscription_sandbox_visit_rows";
+    }
+    if (current()) {
+      periodLabel.classList.remove("hidden");
+      dateLabel.classList.toggle("hidden", period.value === "all");
+    }
     if (!date.value) date.value = baliDate();
     const mode = period.value;
     let from = date.value, to = date.value;
@@ -630,7 +649,7 @@ function createDriverHistory(id) {
       to = year + "-12-31";
     }
     const visits = await operationPages(() => {
-      let query = db.rpc("driver_visit_rows");
+      let query = db.rpc(report);
       if (mode !== "all") query = query.gte("visit_date", from).lte("visit_date", to);
       return query.order("visit_date", {ascending:false}).order("id");
     });
@@ -653,11 +672,18 @@ function createDriverHistory(id) {
       metric.append(operationNode("span", label), operationNode("strong", value));
       totals.append(metric);
     }
-    content.append(totals, visits.length ?
-      operationTable(["Tanggal", "Objek wisata", "Tamu", "Nominal", "Status"],
-        visits.map(row => [row.visit_date, row.partner_name, row.guest_count,
-          row.amount == null ? "—" : formatRupiah(row.amount), commissionLabels[row.commission_status] ?? row.commission_status])) :
-      operationNode("p", "Belum ada kunjungan pada periode ini."));
+    const sandbox = report === "subscription_sandbox_visit_rows";
+    const title = "Laporan Kunjungan dan Komisi" + (sandbox ? " · Pratinjau Sandbox" : "");
+    if (sandbox) content.append(operationNode("h4", "Pratinjau Sandbox"));
+    const columns = ["Tanggal", "Objek wisata", "Tamu", "Nominal", "Status"];
+    const rows = visits.map(row => [row.visit_date, row.partner_name, row.guest_count,
+      row.amount ?? "—", commissionLabels[row.commission_status] ?? row.commission_status]);
+    content.append(totals);
+    if (rows.length) content.append(subscriptionExport(title, columns, rows,
+      "laporan-driver-" + (sandbox ? "sandbox-" : "") + baliDate(), current, status),
+      operationTable(columns, rows.map(row => row.map((value, index) =>
+        index === 3 && value !== "—" ? formatRupiah(value) : value))));
+    else content.append(operationNode("p", "Belum ada kunjungan pada periode ini."));
     return content;
   });
 

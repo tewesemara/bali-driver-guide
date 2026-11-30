@@ -456,6 +456,7 @@ td:last-child { white-space:nowrap; }
 td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 #search { background:#f8faf9; }
 #driverDashboard { max-width:900px; margin:24px auto; padding:0 16px; }
+.subscription-plans { margin-top: 12px; }
 #driverDashboard .driver-profile { overflow-wrap:anywhere; }
 #driverDashboard .driver-period { display:flex; flex-wrap:wrap; align-items:end; gap:12px; }
 #driverDashboard .driver-period label { flex:1 1 160px; margin:0; }
@@ -738,6 +739,7 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
         🏢 Data Mitra
       </button>
 
+      <button id="ownerSubscriptionsNav" class="nav-button hidden" data-page="page-subscriptions">Langganan &amp; Pembayaran</button>
       <button id="adminOwnerNav" class="nav-button hidden" data-page="page-admin-owners">🛡 Data Admin Owner</button>
       <button class="nav-button" data-page="page-claims">Klaim Driver</button>
       <button class="nav-button" data-page="page-visits">
@@ -987,6 +989,7 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 
     <!-- HALAMAN PENGATURAN -->
 
+    <section id="page-subscriptions" class="page-section hidden"><div id="ownerSubscriptions" class="card"></div></section>
     <section id="page-settings" class="page-section hidden">
       <div class="page-heading"><h2>Akun</h2></div>
       <div class="card">
@@ -1206,6 +1209,15 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
     </div>
   </section>
 
+  <nav class="card actions" aria-label="Menu Driver">
+    <button type="button" class="secondary" data-driver-section="driverActions">Dashboard</button>
+    <button type="button" class="secondary" data-driver-setting="Profile">Profil Saya</button>
+    <button type="button" class="secondary" data-driver-section="driverCommissionDetails">Komisi</button>
+    <button type="button" class="secondary" data-driver-section="driverHistory">Riwayat Transaksi</button>
+    <button type="button" class="secondary" data-driver-section="driverHistory">Laporan</button>
+    <button type="button" class="secondary" data-driver-section="driverSubscriptions">Langganan</button>
+  </nav>
+  <section class="card" id="driverSubscriptions"></section>
   <section class="card" id="driverHistory"></section>
   <details class="card" id="driverCommissionDetails">
     <summary>Komisi dan Permintaan Koreksi</summary>
@@ -1291,7 +1303,8 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
   <button id="mitraCreateProfile" class="primary hidden" type="button">+ Tambah Objek Wisata</button>
   <div id="mitraSummary"></div>
 </div><div class="card" id="mitraProfilePanel"><h2>Pengaturan Profil</h2><button id="mitraEditProfile" class="primary hidden" type="button">Edit Profil Objek Wisata</button><form id="mitraForm" class="hidden"><div class="grid"><div><label for="mitra_name">Nama objek wisata</label><input id="mitra_name" required ></div><div><label for="mitra_kabupaten">Kabupaten/Kota</label><select id="mitra_kabupaten"></select></div><div><label for="mitra_address">Alamat</label><input id="mitra_address"  ></div><div><label for="mitra_contact_name">Nama penanggung jawab</label><input id="mitra_contact_name"  ></div><div><label for="mitra_phone">WhatsApp</label><input id="mitra_phone"  ></div><div><label for="mitra_email">Email</label><input id="mitra_email"  type="email"></div></div><div class="actions"><button id="mitraSave" class="primary" type="submit" disabled>Simpan</button><button id="mitraCancelProfile" class="secondary" type="button">Batal</button></div></form></div><div class="card" id="mitraSearchPanel"><h3>Registrasi Driver</h3><p id="mitraServices">Pencarian driver tersedia setelah mitra disetujui.</p><form id="mitraSearchForm" class="hidden"><label for="mitraKeyword">Nama atau nomor WhatsApp driver</label><input id="mitraKeyword" required minlength="3" maxlength="100" placeholder="Minimal 3 karakter"><div class="actions"><button id="mitraSearchButton" class="primary" type="submit">Cari Driver</button></div></form><p id="mitraSearchMessage" role="status"></p><button id="mitraAddDriver" type="button" class="primary hidden">+ Tambah Driver Baru</button><div id="mitraDriverIntake"></div><div class="table-wrap"><table id="mitraSearchTable" class="hidden"><thead><tr><th>No.</th><th>Nama</th><th>WhatsApp</th><th>Kabupaten</th><th>Kendaraan</th><th>Plat</th><th>Registrasi</th></tr></thead><tbody id="mitraSearchRows"></tbody></table></div><form id="mitraVisitForm" class="hidden"><h3>Registrasi Kedatangan Driver</h3><p>Driver: <strong id="visitDriverName"></strong></p><p>Kedatangan <time id="visitArrival"></time></p><div class="grid"><div><label for="visitGuestCount">Jumlah tamu</label><input id="visitGuestCount" type="number" min="1" max="2147483647" step="1" required></div><div><label for="visitOrigin">Asal tamu</label><input id="visitOrigin" required maxlength="200"></div><div><label for="visitAccommodation">Tempat menginap</label><input id="visitAccommodation" required maxlength="200"></div><div><label for="visitReference">Kode Referensi (opsional)</label><input id="visitReference" maxlength="100" placeholder="Kode internal objek wisata"><label for="visitNotes">Catatan (opsional)</label><input id="visitNotes" maxlength="500"></div></div><div class="actions"><button id="visitSave" type="submit" class="primary">Simpan Registrasi</button><button id="visitCancel" type="button" class="secondary">Batal</button></div></form><p id="visitMessage" role="status"></p></div><div class="card" id="mitraCommissionPanel"><h3>Pengelolaan Komisi</h3><label for="mitraCommissionKeyword">Cari Driver yang sudah registrasi</label><input id="mitraCommissionKeyword" placeholder="Nama, WhatsApp atau Kode Referensi"><label for="mitraCommissionDate">Tanggal kunjungan</label><input type="date" id="mitraCommissionDate"><section id="mitraCommissionResults"><h3 id="mitraCommissionResultsTitle">Daftar komisi kunjungan</h3><div id="mitraCommissionExisting" class="hidden"><p id="mitraCommissionMsg" role="status"></p><div id="mitraCommissionList"></div></div><div id="mitraUndetermined"></div></section><button type="button" id="mitraAllToggle" class="primary" aria-expanded="false" aria-controls="mitraAllBody">Lihat Seluruh Registrasi ▾</button><div id="mitraAllBody" class="hidden"><button type="button" id="mitraCommissionReload" class="secondary">Muat ulang</button><div id="mitraAllRegistrations"></div></div></div><div class="card" id="mitraToday"></div><div class="card" id="mitraVisits"></div><div class="card" id="mitraReport"></div></div>
-<script src="operations.js?v=29"></script>
+<script src="operations.js?v=30"></script>
+<script src="subscriptions.js?v=1"></script>
 <script>
 "use strict";
 
@@ -1323,6 +1336,10 @@ function message(id, text, type = "") {
 
 function showPage(pageId) {
   if (!staffBDG() || !closeStaffEditors()) return;
+  if (pageId === "page-subscriptions") {
+    if (window.currentRole !== "owner") return;
+    ownerSubscriptions.reload();
+  }
   if (pageId === "page-claims") staffClaims.reload();
   if (pageId === "page-visits") ownerVisits.reload();
   if (pageId === "page-reports") ownerReport.reload();
@@ -1728,6 +1745,7 @@ async function checkAdmin(user) {
     (user.email || "") + " (" + roleLabel + ")";
   elBDG("staffAccount").textContent = elBDG("adminEmail").textContent;
 
+  document.getElementById("ownerSubscriptionsNav").classList.toggle("hidden", data.role !== "owner");
   document.getElementById("adminOwnerNav").classList.toggle("hidden", data.role !== "owner");
   showPage("page-dashboard");
   const verifyEmail = elBDG("verifyAdminEmail");
@@ -3148,6 +3166,13 @@ function openDriverDashboard() {
   driverClaims.reload();
   loadDriverPhoneRequests();
   driverHistory.reload();
+  driverSubscriptions.reload();
+  if (new URL(location.href).searchParams.has("bdg_subscription")) {
+    const url = new URL(location.href);
+    for (const key of ["bdg_subscription", "order_id", "status_code", "transaction_status"]) url.searchParams.delete(key);
+    history.replaceState(null, "", url);
+    elBDG("driverSubscriptions").scrollIntoView();
+  }
 }
 async function checkDriverProfile() {
   const request = ++driverProfileRequest;
@@ -3255,6 +3280,8 @@ elBDG("driverUnlinkAccount").onclick = async event => {
     resetDriverSettings();
     driverHistory.clear();
     commissionEpoch++;
+    driverSubscriptions.clear();
+    ownerSubscriptions.clear();
     elBDG("driverCommissionList").replaceChildren();
     elBDG("driverCommissionMsg").textContent = "";
     checkDriverProfile();
@@ -3613,6 +3640,17 @@ bindDriverStatusControls();
 const staffClaims = createClaimPanel("staffClaims", true);
 const driverClaims = createClaimPanel("driverClaims", false);
 const driverHistory = createDriverHistory("driverHistory");
+const driverSubscriptions = createDriverSubscriptions();
+const ownerSubscriptions = createOwnerSubscriptions();
+document.querySelectorAll("[data-driver-section]").forEach(button => {
+  button.onclick = () => {
+    const section = elBDG(button.dataset.driverSection);
+    if (section.tagName === "DETAILS") section.open = true;
+    if (section.id === "driverSubscriptions") driverSubscriptions.reload();
+    if (section.id === "driverHistory") driverHistory.reload();
+    (section.classList.contains("hidden") ? elBDG("driverDashboard") : section).scrollIntoView();
+  };
+});
 const ownerVisits = createVisitPanel("ownerVisits", false);
 const mitraVisits = createVisitPanel("mitraVisits", true);
 const mitraToday = createVisitPanel("mitraToday", true, true);
