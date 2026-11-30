@@ -37,6 +37,7 @@ with sync_playwright() as playwright:
             calls = []
             driver_state = {"status":"Menunggu"}
             status_history = []
+            own_driver = {"id":uid,"name":"Driver Fixture","kabupaten":"Denpasar","address":"Jalan Bali","vehicle_type":None,"plate_no":None}
             added_drivers = []
             added_partners = []
             admin_list = []
@@ -116,6 +117,13 @@ with sync_playwright() as playwright:
                 elif path == 'drivers' and request.method == 'PATCH':
                     assert 'id=eq.'+uid in request.url
                     result = {'id':uid}
+                elif path == 'edit_driver_profile':
+                    payload = request.post_data_json
+                    assert payload['p_driver_id'] == uid and not payload['p_partner_id']
+                    own_driver.update({key:payload['p_'+key] for key in ('name','kabupaten','address','vehicle_type','plate_no')})
+                    result = None
+                elif path == 'drivers' and role == 'driver' and 'vehicle_type' in request.url:
+                    result = [own_driver]
                 elif path == 'drivers':
                     result = [{'id':uid,'name':'I Wayan  Surya','phone':'6281234500022','status':driver_state['status'],'kabupaten':'Kota Denpasar','created_at':'2026-11-28T05:00:00Z'}] + added_drivers if role in ['owner','admin_owner'] else []
                 elif path == 'change_driver_status':
@@ -282,6 +290,19 @@ with sync_playwright() as playwright:
                 date.fill('2024-02-28')
                 expect(report).to_contain_text('Belum ada kunjungan pada periode ini.')
                 expect(totals.nth(0)).to_have_text('0')
+                reminder = page.locator('#driverProfileReminder')
+                expect(reminder).to_contain_text('2 dari 4')
+                page.locator('#driverCompleteProfile').click()
+                editor = page.get_by_role('dialog').filter(has_text='Lengkapi Profil Driver')
+                expect(editor.get_by_label('Kabupaten / Kota')).to_have_value('Denpasar')
+                expect(editor.get_by_label('Alamat')).to_have_value('Jalan Bali')
+                expect(editor.get_by_text('Belum diisi')).to_have_count(2)
+                editor.get_by_label('Jenis kendaraan').fill('Avanza')
+                editor.get_by_label('Nomor Polisi').fill('dk 1234 ab')
+                expect(editor.get_by_label('Nomor Polisi')).to_have_value('DK 1234 AB')
+                editor.get_by_role('button', name='Simpan', exact=True).click()
+                expect(editor).to_be_hidden()
+                expect(reminder).to_be_hidden()
                 expect(page.locator('#driverActions')).to_be_visible()
                 expect(page.locator('#driverPendingCommissions')).to_contain_text('(1)')
                 expect(page.locator('#driverSettingsDialog')).to_be_hidden()
