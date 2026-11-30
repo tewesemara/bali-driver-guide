@@ -757,7 +757,7 @@ function createDriverIntake() {
   consent.required = true;
   const consentLabel = operationNode("label");
   consentLabel.className = "driver-consent";
-  consentLabel.append(consent, operationNode("span", "Driver sudah diberi tahu dan menyetujui pencatatan data ini."));
+  consentLabel.append(consent, operationNode("span", "Saya sudah memberi tahu Driver bahwa datanya akan dicatat di Bali Driver & Guide, dan Driver telah menyetujuinya."));
   const save = operationNode("button", "Simpan Driver");
   save.type = "submit";
   save.className = "primary";
