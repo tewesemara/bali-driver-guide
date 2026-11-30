@@ -1291,7 +1291,7 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
   <button id="mitraCreateProfile" class="primary hidden" type="button">+ Tambah Objek Wisata</button>
   <div id="mitraSummary"></div>
 </div><div class="card" id="mitraProfilePanel"><h2>Pengaturan Profil</h2><button id="mitraEditProfile" class="primary hidden" type="button">Edit Profil Objek Wisata</button><form id="mitraForm" class="hidden"><div class="grid"><div><label for="mitra_name">Nama objek wisata</label><input id="mitra_name" required ></div><div><label for="mitra_kabupaten">Kabupaten/Kota</label><select id="mitra_kabupaten"></select></div><div><label for="mitra_address">Alamat</label><input id="mitra_address"  ></div><div><label for="mitra_contact_name">Nama penanggung jawab</label><input id="mitra_contact_name"  ></div><div><label for="mitra_phone">WhatsApp</label><input id="mitra_phone"  ></div><div><label for="mitra_email">Email</label><input id="mitra_email"  type="email"></div></div><div class="actions"><button id="mitraSave" class="primary" type="submit" disabled>Simpan</button><button id="mitraCancelProfile" class="secondary" type="button">Batal</button></div></form></div><div class="card" id="mitraSearchPanel"><h3>Registrasi Driver</h3><p id="mitraServices">Pencarian driver tersedia setelah mitra disetujui.</p><form id="mitraSearchForm" class="hidden"><label for="mitraKeyword">Nama atau nomor WhatsApp driver</label><input id="mitraKeyword" required minlength="3" maxlength="100" placeholder="Minimal 3 karakter"><div class="actions"><button id="mitraSearchButton" class="primary" type="submit">Cari Driver</button></div></form><p id="mitraSearchMessage" role="status"></p><button id="mitraAddDriver" type="button" class="primary hidden">+ Tambah Driver Baru</button><div id="mitraDriverIntake"></div><div class="table-wrap"><table id="mitraSearchTable" class="hidden"><thead><tr><th>No.</th><th>Nama</th><th>WhatsApp</th><th>Kabupaten</th><th>Kendaraan</th><th>Plat</th><th>Registrasi</th></tr></thead><tbody id="mitraSearchRows"></tbody></table></div><form id="mitraVisitForm" class="hidden"><h3>Registrasi Kedatangan Driver</h3><p>Driver: <strong id="visitDriverName"></strong></p><p>Kedatangan <time id="visitArrival"></time></p><div class="grid"><div><label for="visitGuestCount">Jumlah tamu</label><input id="visitGuestCount" type="number" min="1" max="2147483647" step="1" required></div><div><label for="visitOrigin">Asal tamu</label><input id="visitOrigin" required maxlength="200"></div><div><label for="visitAccommodation">Tempat menginap</label><input id="visitAccommodation" required maxlength="200"></div><div><label for="visitReference">Kode Referensi (opsional)</label><input id="visitReference" maxlength="100" placeholder="Kode internal objek wisata"><label for="visitNotes">Catatan (opsional)</label><input id="visitNotes" maxlength="500"></div></div><div class="actions"><button id="visitSave" type="submit" class="primary">Simpan Registrasi</button><button id="visitCancel" type="button" class="secondary">Batal</button></div></form><p id="visitMessage" role="status"></p></div><div class="card" id="mitraCommissionPanel"><h3>Pengelolaan Komisi</h3><label for="mitraCommissionKeyword">Cari Driver yang sudah registrasi</label><input id="mitraCommissionKeyword" placeholder="Nama, WhatsApp atau Kode Referensi"><label for="mitraCommissionDate">Tanggal kunjungan</label><input type="date" id="mitraCommissionDate"><section id="mitraCommissionResults"><h3 id="mitraCommissionResultsTitle">Daftar komisi kunjungan</h3><div id="mitraCommissionExisting" class="hidden"><p id="mitraCommissionMsg" role="status"></p><div id="mitraCommissionList"></div></div><div id="mitraUndetermined"></div></section><button type="button" id="mitraAllToggle" class="primary" aria-expanded="false" aria-controls="mitraAllBody">Lihat Seluruh Registrasi ▾</button><div id="mitraAllBody" class="hidden"><button type="button" id="mitraCommissionReload" class="secondary">Muat ulang</button><div id="mitraAllRegistrations"></div></div></div><div class="card" id="mitraToday"></div><div class="card" id="mitraVisits"></div><div class="card" id="mitraReport"></div></div>
-<script src="operations.js?v=29"></script>
+<script src="operations.js?v=30"></script>
 <script>
 "use strict";
 
@@ -1419,7 +1419,7 @@ async function login() {
       window.currentRole = "driver";
 
       document.getElementById("driverName").textContent =
-        profile.full_name || "";
+        formatDriverText("name", profile.full_name) || "";
 
       document.getElementById("driverEmail").textContent =
         data.user.email || "";
@@ -1517,7 +1517,7 @@ async function signup() {
   const email = document.getElementById("email").value.trim();
   const password = document.getElementById("password").value;
   const confirmPassword = document.getElementById("confirmPassword").value;
-  const fullName = document.getElementById("signupName").value.trim();
+  const fullName = formatDriverText("name", document.getElementById("signupName").value);
   const whatsapp = normalizeWhatsApp(document.getElementById("signupWhatsApp").value);
   const button = document.getElementById("signupButton");
 
@@ -1877,7 +1877,7 @@ async function loadDrivers() {
       .select("id,name,phone,kabupaten,address,vehicle_type,plate_no,license_no,status,created_at,user_id")
       .is("erased_at",null).order("created_at", { ascending: false }).order("id"));
     if (window.currentRole !== role) return;
-    drivers = data;
+    drivers = data.map(formatDriverRecord);
     refreshDriverCounts();
     renderDrivers();
   } catch (error) {
@@ -1979,16 +1979,37 @@ function renderDrivers() {
 /* MENGAMBIL DATA FORM */
 
 
+const driverTextFields = ["name", "address", "vehicle_type", "plate_no"];
+const driverTextAcronyms = new Set(["BDG", "BYD", "BMW", "RT", "RW", "II", "III", "IV", "VI", "VII", "VIII", "IX"]);
+
+function formatDriverText(field, value) {
+  if (value == null) return value;
+  const text = String(value).trim();
+  if (field === "plate_no") return text.toUpperCase();
+  return text.replace(/\p{L}[\p{L}\p{M}]*/gu, word => {
+    const upper = word.toUpperCase();
+    return driverTextAcronyms.has(upper) ? upper : word[0].toUpperCase() + word.slice(1).toLowerCase();
+  });
+}
+
+function formatDriverRecord(record) {
+  const formatted = {...record};
+  for (const field of driverTextFields) {
+    if (Object.hasOwn(record, field)) formatted[field] = formatDriverText(field, record[field]);
+  }
+  return formatted;
+}
+
 function getFormData() {
-  return {
+  return formatDriverRecord({
     name: document.getElementById("nama").value.trim(),
     phone: document.getElementById("whatsapp").value.trim(),
     kabupaten: document.getElementById("kabupaten").value,
     address: document.getElementById("alamat").value.trim(),
     vehicle_type: document.getElementById("kendaraan").value.trim(),
-    plate_no: document.getElementById("plat").value.trim().toUpperCase(),
+    plate_no: document.getElementById("plat").value,
     license_no: document.getElementById("sim").value.trim()
-  };
+  });
 }
 
 /* SIMPAN DATA BARU ATAU EDIT */
@@ -2164,7 +2185,7 @@ async function handleExcelFile(event){
  if(file.size>20*1024*1024)throw Error("File terlalu besar. Pecah menjadi file maksimal 20 MB.");
  const {rows:result,invalid}=await parseExcelFile(file);
  if(!["owner","admin_owner"].includes(window.currentRole))return;
- window.excelImportData=result;
+ window.excelImportData=result.map(formatDriverRecord);
  preview.replaceChildren();const p=document.createElement("p");p.textContent=result.length+" data siap diimpor; "+invalid+" baris tidak valid dilewati.";preview.append(p);
  const label=document.createElement("label");label.textContent="Jika nomor WhatsApp sudah ada: ";const select=document.createElement("select");select.id="excelDuplicateMode";for(const [v,t] of [["skip","Lewati data duplikat"],["update","Perbarui data duplikat"]]){const opt=document.createElement("option");opt.value=v;opt.textContent=t;select.append(opt);}label.append(select);preview.append(label);
  const btn=document.createElement("button");btn.type="button";btn.className="primary";btn.textContent="MULAI IMPORT KE DATABASE";btn.onclick=confirmExcelImport;preview.append(btn);
@@ -2315,7 +2336,7 @@ async function startApp() {
         window.currentRole = "driver";
 
         document.getElementById("driverName").textContent =
-          profile.full_name || "";
+          formatDriverText("name", profile.full_name) || "";
 
         document.getElementById("driverEmail").textContent =
           user.email || "";
@@ -3044,7 +3065,7 @@ elBDG("mitraSearchForm").onsubmit=async e=>{
  try{const {data,error}=await db.rpc("search_drivers",{p_partner_id:mitraId,p_keyword:keyword});
  if(epoch!==searchEpoch||window.currentRole!=="partner_admin")return;
  if(error)throw error;
- for (const driver of data || []) {
+ for (const driver of (data || []).map(formatDriverRecord)) {
    const row = elBDG("mitraSearchRows").insertRow();
    row.insertCell().textContent = row.sectionRowIndex + 1;
    const nameButton=operationButton(driver.name||"—",()=>openMitraDriverProfile(driver));nameButton.className="driver-profile-link";row.insertCell().append(nameButton);
@@ -3072,7 +3093,8 @@ async function openMitraDriverProfile(driver) {
  dialog.append(operationNode("h3","Detail Profil Driver"),content,actions);
  dialog.addEventListener("close",()=>dialog.remove(),{once:true});document.body.append(dialog);dialog.showModal();
  const active=()=>dialog.open&&window.currentRole==="partner_admin"&&mitraId===partner&&mitraApproved;
- try{const {data,error}=await db.rpc("mitra_driver_detail",{p_partner_id:partner,p_driver_id:driver.driver_id});if(!active()){if(dialog.open)dialog.close();return;}if(error)throw error;
+ try{const {data:record,error}=await db.rpc("mitra_driver_detail",{p_partner_id:partner,p_driver_id:driver.driver_id});if(!active()){if(dialog.open)dialog.close();return;}if(error)throw error;
+ const data = formatDriverRecord(record);
  const fields=[["Nama lengkap",data.name],["WhatsApp",data.phone],["Kabupaten / Kota",data.kabupaten],["Alamat",data.address],["Jenis kendaraan",data.vehicle_type],["Nomor polisi",data.plate_no],["Nomor SIM / KTP",data.license_no],["Status Driver",data.status]];
  const details=operationNode("dl");details.className="mitra-driver-details";for(const [label,value] of fields)details.append(operationNode("dt",label),operationNode("dd",value||"—"));content.replaceChildren(details);
  const account=operationNode("p","Memeriksa status akun…");content.append(account);
@@ -3105,6 +3127,7 @@ function assistedDriverSignup(data,partner){
  };
 }
 function editDriverProfileDialog(data,id,partner,onSaved,{complete=false}={}){
+ data = formatDriverRecord(data);
  const role=window.currentRole;const active=()=>window.currentRole===role&&(role==="driver"||mitraApproved&&mitraId===partner);
  if(!active())return;
  const dialog=operationNode("dialog");dialog.className="driver-detail-modal";const form=operationNode("form");const fields={};
@@ -3133,7 +3156,7 @@ function editDriverProfileDialog(data,id,partner,onSaved,{complete=false}={}){
    actions.append(exit,save);
  }else actions.append(operationButton("Batal",()=>dialog.close()),save);
  form.append(status,actions);dialog.append(operationNode("h3",complete?"Lengkapi Profil Driver":"Edit Profil Driver"),form);document.body.append(dialog);dialog.addEventListener("close",()=>dialog.remove(),{once:true});dialog.showModal();
- form.onsubmit=async e=>{e.preventDefault();if(!active()||save.disabled)return;if(complete && Object.values(fields).some(input=>!input.value.trim())){status.textContent="Lengkapi semua kolom sebelum menyimpan.";return;}if(fields.phone&&fields.phone.value.trim()!==data.phone&&!confirm("Pastikan nomor WhatsApp baru milik Driver yang sama. Simpan perubahan?"))return;save.disabled=true;try{const args={p_partner_id:partner,p_driver_id:id};for(const [key,input] of Object.entries(fields))args["p_"+key]=input.value.trim();const {error}=await db.rpc(role==="partner_admin"?"edit_driver_profile_phone":"edit_driver_profile",args);if(error)throw error;if(active()){dialog.close();onSaved(args);if(fields.phone&&fields.phone.value.trim()!==data.phone){if(confirm("Permintaan tersimpan. Driver harus memiliki akun terhubung dan menyetujui perubahan. Buka WhatsApp untuk memberi tahu Driver?"))window.open("https://wa.me/"+String(data.phone).replace(/[^0-9]/g,"").replace(/^0/,"62")+"?text="+encodeURIComponent("Silakan login atau daftar Bali Driver & Guide untuk menyetujui perubahan nomor WhatsApp: https://driver.kingdombali.com/"),"_blank","noopener,noreferrer");}}}catch(e){status.textContent=e.message;}finally{save.disabled=false;}};
+ form.onsubmit=async e=>{e.preventDefault();if(!active()||save.disabled)return;if(complete && Object.values(fields).some(input=>!input.value.trim())){status.textContent="Lengkapi semua kolom sebelum menyimpan.";return;}if(fields.phone&&fields.phone.value.trim()!==data.phone&&!confirm("Pastikan nomor WhatsApp baru milik Driver yang sama. Simpan perubahan?"))return;save.disabled=true;try{const args={p_partner_id:partner,p_driver_id:id};const values = formatDriverRecord(Object.fromEntries(Object.entries(fields).map(([key,input])=>[key,input.value.trim()])));for(const [key,value] of Object.entries(values))args["p_"+key]=value;const {error}=await db.rpc(role==="partner_admin"?"edit_driver_profile_phone":"edit_driver_profile",args);if(error)throw error;if(active()){dialog.close();onSaved(args);if(fields.phone&&fields.phone.value.trim()!==data.phone){if(confirm("Permintaan tersimpan. Driver harus memiliki akun terhubung dan menyetujui perubahan. Buka WhatsApp untuk memberi tahu Driver?"))window.open("https://wa.me/"+String(data.phone).replace(/[^0-9]/g,"").replace(/^0/,"62")+"?text="+encodeURIComponent("Silakan login atau daftar Bali Driver & Guide untuk menyetujui perubahan nomor WhatsApp: https://driver.kingdombali.com/"),"_blank","noopener,noreferrer");}}}catch(e){status.textContent=e.message;}finally{save.disabled=false;}};
 }
 const driverProfileKeys = ["kabupaten", "address", "vehicle_type", "plate_no"];
 let driverProfileRequest = 0;
@@ -3171,6 +3194,7 @@ async function checkDriverProfile() {
       driverClaims.reload();
       return;
     }
+    elBDG("driverName").textContent = formatDriverText("name", data.name) || elBDG("driverName").textContent;
     if (driverProfileKeys.every(key => String(data[key] ?? "").trim())) {
       openDriverDashboard();
       return;
@@ -3489,7 +3513,7 @@ driverIntake.form.onsubmit = async event => {
   if (driverIntakeSaving || !mitraApproved || !mitraId || !driverIntake.consent.checked) return;
   const partner = mitraId;
   const epoch = searchEpoch;
-  const fields = Object.fromEntries(Object.entries(driverIntake.fields).map(([key, field]) => [key, field.value.trim()]));
+  const fields = formatDriverRecord(Object.fromEntries(Object.entries(driverIntake.fields).map(([key, field]) => [key, field.value.trim()])));
   const phone = normalizeWhatsApp(fields.phone);
   if (!phone || !fields.name) {
     driverIntake.status.textContent = "Masukkan nama dan nomor WhatsApp Indonesia yang valid.";
@@ -3754,7 +3778,7 @@ async function openOwnerPreview(kind,id) {
         const visits=await operationPages(()=>db.from("visits").select("id,visit_date,created_at,driver_id,partner_id,guest_count,guest_origin,accommodation,notes,reference_code,no_commission_at,drivers(name,phone),partners(name)").eq(scope,id).order("visit_date",{ascending:false}).order("id"));
         const commissions=await operationPages(()=>db.from("commission_records").select("id,visit_id,amount,status,paid_at").eq(scope,id).order("id"));
         const byVisit=new Map(commissions.map(c=>[c.visit_id,c]));
-        const visitRows=(rows,commissionView=false)=>table([...(partner&&!commissionView?["No."]:[]),"Tanggal","Jam (WITA)",partner?"Driver":"Objek wisata",...(partner?["No. WA","Kode Referensi"]:[]),"Tamu","Asal","Menginap",partner&&!commissionView?"Catatan":"Komisi"],rows.map((v,i)=>{const c=byVisit.get(v.id);return [...(partner&&!commissionView?[i+1]:[]),v.visit_date,new Intl.DateTimeFormat("id-ID",{timeZone:"Asia/Makassar",timeStyle:"short"}).format(new Date(v.created_at)),partner?v.drivers?.name:v.partners?.name,...(partner?[v.drivers?.phone,v.reference_code]:[]),v.guest_count,v.guest_origin,v.accommodation,partner&&!commissionView?v.notes:c?money(c.amount)+" · "+(commissionLabels[c.status]||c.status):v.no_commission_at?"Tidak Ada Komisi":"Perlu Input Komisi"];}));
+        const visitRows=(rows,commissionView=false)=>table([...(partner&&!commissionView?["No."]:[]),"Tanggal","Jam (WITA)",partner?"Driver":"Objek wisata",...(partner?["No. WA","Kode Referensi"]:[]),"Tamu","Asal","Menginap",partner&&!commissionView?"Catatan":"Komisi"],rows.map((v,i)=>{const c=byVisit.get(v.id);return [...(partner&&!commissionView?[i+1]:[]),v.visit_date,new Intl.DateTimeFormat("id-ID",{timeZone:"Asia/Makassar",timeStyle:"short"}).format(new Date(v.created_at)),partner?formatDriverText("name", v.drivers?.name):v.partners?.name,...(partner?[v.drivers?.phone,v.reference_code]:[]),v.guest_count,v.guest_origin,v.accommodation,partner&&!commissionView?v.notes:c?money(c.amount)+" · "+(commissionLabels[c.status]||c.status):v.no_commission_at?"Tidak Ada Komisi":"Perlu Input Komisi"];}));
         if(page==="Dashboard"){
           const today=visits.filter(v=>v.visit_date===baliDate());
           out.append(table(["Ringkasan","Nilai"],[["Kunjungan hari ini",today.length],["Tamu hari ini",today.reduce((s,v)=>s+Number(v.guest_count),0)],["Komisi belum dibayar",money(commissions.filter(c=>["pending","approved"].includes(c.status)).reduce((s,c)=>s+Number(c.amount),0))],["Komisi sudah dibayar",money(commissions.filter(c=>c.status==="paid").reduce((s,c)=>s+Number(c.amount),0))]]));
