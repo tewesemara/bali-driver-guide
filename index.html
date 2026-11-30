@@ -861,6 +861,7 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
               IMPORT EXCEL
             </button>
 
+            <button type="button" id="exportDrivers" class="secondary hidden">Ekspor Excel Driver</button>
             <button type="button" id="refreshButton" class="secondary">
               MUAT ULANG
             </button>
@@ -930,6 +931,7 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
       <div class="card">
         <div class="topbar"><h3>Daftar Mitra</h3><div class="actions">
           <button type="button" id="addPartnerButton" class="primary">+ Tambah Mitra</button>
+          <button type="button" id="exportPartners" class="secondary hidden">Ekspor Excel Mitra</button>
           <button type="button" id="partnerReload" class="secondary">Muat Ulang</button>
         </div></div>
         <div id="partnerCounts" class="stats-grid" aria-label="Ringkasan Mitra"></div>
@@ -1321,6 +1323,7 @@ const db = window.supabase.createClient(
 );
 
 let drivers = [];
+let directoryExportSession = 0;
 window.currentRole = null;
 
 /* PESAN */
@@ -1727,6 +1730,10 @@ async function checkAdmin(user) {
   }
 
   window.currentRole = data.role;
+  directoryExportSession++;
+  for (const id of ["exportDrivers", "exportPartners"]) {
+    elBDG(id).classList.toggle("hidden", data.role !== "owner");
+  }
 
   document.getElementById("loginPage").classList.add("hidden");
   document.getElementById("driverDashboard").classList.add("hidden");
@@ -1848,6 +1855,7 @@ async function logout() {
   renderMitraIdentity();
   document.getElementById("mitraStatus").textContent="";
   document.getElementById("mitraMessage").textContent="";
+  directoryExportSession++;
   drivers = [];
   partnerData = [];
   adminOwners = [];
@@ -1876,6 +1884,61 @@ async function logout() {
   message("loginMessage", "Anda sudah keluar.", "success");
 }
   
+function driverDirectoryQuery() {
+  return db.from("drivers")
+    .select("id,name,phone,kabupaten,address,vehicle_type,plate_no,license_no,status,created_at,user_id")
+    .is("erased_at", null).order("created_at", {ascending:false}).order("id");
+}
+
+function partnerDirectoryQuery() {
+  return db.from("partners")
+    .select("id,name,kabupaten,address,contact_name,phone,email,status,created_at")
+    .is("erased_at", null).order("name").order("id");
+}
+
+function bindDirectoryExport(buttonId, messageId, sheet, query, columns, statuses = {}) {
+  const button = elBDG(buttonId);
+  const date = new Intl.DateTimeFormat("sv-SE", {
+    timeZone:"Asia/Makassar", year:"numeric", month:"2-digit", day:"2-digit"
+  });
+  const time = new Intl.DateTimeFormat("en-GB", {
+    timeZone:"Asia/Makassar", hour:"2-digit", minute:"2-digit", second:"2-digit", hourCycle:"h23"
+  });
+  button.onclick = async () => {
+    if (window.currentRole !== "owner" || button.disabled) return;
+    if (typeof XLSX === "undefined") {
+      message(messageId, "Pustaka Excel gagal dimuat.", "error");
+      return;
+    }
+    const session = directoryExportSession;
+    const current = () => window.currentRole === "owner" && directoryExportSession === session;
+    button.disabled = true;
+    message(messageId, "Menyiapkan file Excel…");
+    try {
+      const data = await operationPages(query);
+      if (!current()) return;
+      const rows = data.map(row => {
+        const registered = row.created_at ? new Date(row.created_at) : null;
+        const valid = registered && Number.isFinite(registered.getTime());
+        return [
+          ...columns.map(([key]) => key === "status" ? (statuses[row.status] ?? row.status ?? "") : String(row[key] ?? "")),
+          valid ? date.format(registered) : "",
+          valid ? time.format(registered) : ""
+        ];
+      });
+      const headers = [...columns.map(([, label]) => label), "Tanggal Daftar (WITA)", "Waktu Daftar (WITA)"];
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([headers, ...rows]), sheet);
+      XLSX.writeFile(workbook, "data-" + sheet.toLowerCase() + "-" + baliDate() + ".xlsx");
+      message(messageId, "File Excel siap diunduh.", "success");
+    } catch (error) {
+      if (current()) message(messageId, "Ekspor gagal. " + error.message, "error");
+    } finally {
+      button.disabled = false;
+    }
+  };
+}
+
 /* MEMUAT DATA DRIVER */
 
 async function loadDrivers() {
@@ -1885,9 +1948,7 @@ async function loadDrivers() {
 
   const role = window.currentRole;
   try {
-    const data = await operationPages(() => db.from("drivers")
-      .select("id,name,phone,kabupaten,address,vehicle_type,plate_no,license_no,status,created_at,user_id")
-      .is("erased_at",null).order("created_at", { ascending: false }).order("id"));
+    const data = await operationPages(driverDirectoryQuery);
     if (window.currentRole !== role) return;
     drivers = data;
     refreshDriverCounts();
@@ -2405,11 +2466,21 @@ const partnerAccountLabels = {
   temporary_password:"Wajib ganti password sementara", password_required:"Password belum dibuat", email_failed:"Email aktivasi gagal dikirim"
 };
 const partnerStatuses = {approved:"Disetujui",pending:"Menunggu Persetujuan",rejected:"Ditolak",suspended:"Ditangguhkan"};
+bindDirectoryExport("exportDrivers", "listMessage", "Driver", driverDirectoryQuery, [
+  ["name", "Nama Driver"], ["phone", "WhatsApp"], ["kabupaten", "Kabupaten/Kota"],
+  ["address", "Alamat"], ["vehicle_type", "Jenis Kendaraan"], ["plate_no", "Nomor Polisi"],
+  ["license_no", "Nomor SIM"], ["status", "Status"]
+]);
+
+bindDirectoryExport("exportPartners", "partnerListMessage", "Mitra", partnerDirectoryQuery, [
+  ["name", "Nama Mitra"], ["kabupaten", "Kabupaten/Kota"], ["address", "Alamat"],
+  ["contact_name", "Nama Kontak"], ["phone", "WhatsApp"], ["email", "Email Kontak"],
+  ["status", "Status"]
+], partnerStatuses);
 async function loadPartners() {
   if (!staffBDG()) return;
   try {
-    const data = await operationPages(() => db.from("partners")
-      .select("id,name,kabupaten,address,contact_name,phone,email,status").is("erased_at",null).order("name").order("id"));
+    const data = await operationPages(partnerDirectoryQuery);
     if (!staffBDG()) return;
     const states = new Map();
     for (let offset = 0; offset < data.length; offset += 100) {
