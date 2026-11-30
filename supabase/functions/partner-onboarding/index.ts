@@ -35,8 +35,7 @@ Deno.serve(async (request) => {
     return reply(400, "Permintaan tidak valid.");
   }
   const action = payload.action;
-  const passwordSetup = (action === "create" || action === "existing") && payload.setup === "password";
-  if (passwordSetup || action === "rotate") {
+  if (action === "rotate") {
     if (typeof payload.password !== "string" || payload.password !== payload.confirmation ||
         payload.password.length < 8 || new TextEncoder().encode(payload.password).length > 72) {
       return reply(400,"Gunakan password minimal 8 karakter yang sama di kedua kolom.");
@@ -79,7 +78,7 @@ Deno.serve(async (request) => {
     p_partner_id: action === "create" ? null : payload.partnerId,
     p_details: {
       ...(action === "create" ? Object.fromEntries(fields.map((key) => [key, payload.details[key]])) : {email:payload.email}),
-      setup:passwordSetup ? "password" : null,
+      setup:null,
     },
   });
   if (error || !prepared) {
@@ -95,22 +94,18 @@ Deno.serve(async (request) => {
     if (action !== "resend") {
       const { data } = await service.auth.admin.createUser({
         email: prepared.email,
-        email_confirm: passwordSetup,
-        ...(passwordSetup ? {
-          password:payload.password,
-          app_metadata:{bdg_setup:"partner_password",bdg_email_verification:"unverified"},
-        } : {}),
+        email_confirm: false,
         user_metadata: { bdg_partner_attempt: prepared.attempt },
       });
       userId = data.user?.id;
     }
-    if (userId && !passwordSetup) {
+    if (userId) {
       const mailer = createClient(url, publicKey, { auth });
       const result = prepared.confirmed
         ? await mailer.auth.resetPasswordForEmail(prepared.email, { redirectTo })
-        : await mailer.auth.signInWithOtp({
-          email: prepared.email,
-          options: { shouldCreateUser: false, emailRedirectTo: redirectTo },
+        : await mailer.auth.resend({
+          type: "signup", email: prepared.email,
+          options: { emailRedirectTo: redirectTo },
         });
       sent = !result.error;
       sendLimitReached = result.error?.code === "over_email_send_rate_limit" ||
@@ -125,9 +120,6 @@ Deno.serve(async (request) => {
   }
   if (!finished.data.partner_id) {
     return reply(502, "Akun belum berhasil dibuat. Periksa email atau coba kembali.");
-  }
-  if (passwordSetup) {
-    return reply(200,"Akun Admin Mitra tersimpan. Sampaikan password sementara melalui jalur yang aman.",{success:true});
   }
   if (!finished.data.sent && sendLimitReached) {
     return reply(200, "Akun tersimpan. Batas pengiriman email Supabase tercapai. Tunggu hingga kuota tersedia, lalu gunakan Kirim Ulang Email Aktivasi.", { sent: false });

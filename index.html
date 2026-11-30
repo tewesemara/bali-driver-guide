@@ -1065,7 +1065,7 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 
 <dialog id="partnerEditor" class="data-dialog" aria-labelledby="partnerEditorTitle">
  <div class="detail-header"><h3 id="partnerEditorTitle">Tambah Mitra</h3><button type="button" class="secondary" data-close-dialog>Tutup</button></div>
- <form id="partnerForm"><input type="hidden" id="partnerEditId"><div class="grid"><div><label for="partner_name">Nama objek wisata</label><input id="partner_name" required ></div><div><label for="partner_kabupaten">Kabupaten/Kota</label><select id="partner_kabupaten"></select></div><div><label for="partner_address">Alamat</label><input id="partner_address"  ></div><div><label for="partner_contact_name">Nama Admin Mitra</label><input id="partner_contact_name"  ></div><div><label for="partner_phone">WhatsApp</label><input id="partner_phone"  ></div><div><label for="partner_email">Email</label><input id="partner_email"  type="email"></div></div><fieldset id="partnerTemporaryCredentials"><legend>Password sementara Admin Mitra</legend><div class="grid"><label>Password sementara <input id="partnerTemporaryPassword" type="password" minlength="8" autocomplete="new-password"></label><label>Ulangi Password <input id="partnerTemporaryRepeat" type="password" minlength="8" autocomplete="new-password"></label></div><button id="togglePartnerPassword" class="secondary" type="button" aria-controls="partnerTemporaryPassword partnerTemporaryRepeat" aria-pressed="false">Tampilkan password</button><p class="small">Sampaikan password sementara melalui jalur yang aman. Admin Mitra harus menggantinya saat pertama masuk.</p></fieldset><div class="actions"><button class="primary" id="partnerSubmit" type="submit">Simpan Mitra &amp; Buat Akun</button><button class="secondary" type="button" data-close-dialog>Batal</button></div></form>
+ <form id="partnerForm"><input type="hidden" id="partnerEditId"><div class="grid"><div><label for="partner_name">Nama objek wisata</label><input id="partner_name" required ></div><div><label for="partner_kabupaten">Kabupaten/Kota</label><select id="partner_kabupaten"></select></div><div><label for="partner_address">Alamat</label><input id="partner_address"  ></div><div><label for="partner_contact_name">Nama Admin Mitra</label><input id="partner_contact_name"  ></div><div><label for="partner_phone">WhatsApp</label><input id="partner_phone"  ></div><div><label for="partner_email">Email</label><input id="partner_email"  type="email"></div></div><div class="actions"><button class="primary" id="partnerSubmit" type="submit">Simpan Mitra &amp; Buat Akun</button><button class="secondary" type="button" data-close-dialog>Batal</button></div></form>
  <p id="partnerMessage" class="message" role="status"></p>
 </dialog>
 <dialog id="adminEditor" class="data-dialog" aria-labelledby="adminEditorTitle">
@@ -1541,7 +1541,7 @@ async function signup() {
     });
     for (const id of ["password","confirmPassword","signupName","signupWhatsApp"]) elBDG(id).value = "";
     showLoginForm();
-    message("loginMessage",result.message,"success");
+    message("loginMessage",result.message,result.sent === false ? "error" : "success");
   } catch (error) {
     message("loginMessage","Pendaftaran gagal: " + error.message,"error");
   } finally {
@@ -2206,7 +2206,7 @@ document.getElementById("showSignupButton")
 document.getElementById("signupButton")
   .addEventListener("click", signup);
 
-for (const toggleId of ["togglePassword", "toggleNewAdminPassword", "togglePartnerPassword"]) {
+for (const toggleId of ["togglePassword", "toggleNewAdminPassword"]) {
   bindPasswordVisibility(toggleId);
 }
 
@@ -2409,8 +2409,6 @@ function openPartnerEditor(partner) {
   elBDG("partnerEditId").value = partner?.id || "";
   if (partner) fillPartnerForm("partner",partner);
   elBDG("partnerEditorTitle").textContent = partner ? "Edit Data Mitra" : "Tambah Mitra";
-  elBDG("partnerTemporaryCredentials").classList.toggle("hidden",!!partner);
-  for (const id of ["partnerTemporaryPassword","partnerTemporaryRepeat"]) elBDG(id).required = !partner;
   elBDG("partnerSubmit").textContent = partner ? "Simpan Mitra" : "Simpan Mitra & Buat Akun";
   for (const key of partnerKeys) {
     elBDG("partner_"+key).required = !partner || key === "name";
@@ -2442,7 +2440,7 @@ function renderPartners() {
     ]));
     add("Edit", () => openPartnerEditor(p));
     if (["pending","approved"].includes(p.status)) {
-      if (p.account?.state === "no_account") add("Buat Akun Admin Mitra", () => setExistingPartnerPassword(p));
+      if (p.account?.state === "no_account") add("Buat Akun Admin Mitra", () => managePartnerAccount(p,"existing"));
       if (["unconfirmed","email_failed","password_required"].includes(p.account?.state)) {
         add("Kirim Ulang Email Aktivasi", () => managePartnerAccount(p,"resend"));
       }
@@ -2462,62 +2460,6 @@ function renderPartners() {
 elBDG("partnerStatusFilter").onchange = renderPartners;
 
 const partnerAccountRequests = new Set();
-function setExistingPartnerPassword(partner) {
-  if (!staffBDG() || !partner.email) {
-    message("partnerListMessage","Lengkapi email Admin Mitra melalui Edit.","error");
-    return;
-  }
-  const dialog = operationNode("dialog");
-  dialog.className = "data-dialog";
-  const form = operationNode("form");
-  const status = operationNode("p");
-  status.setAttribute("role","status");
-  const credentials = ["Password sementara","Ulangi Password"].map(label => {
-    const wrapper = operationNode("label",label);
-    const input = operationNode("input");
-    input.type = "password";
-    input.minLength = 8;
-    input.required = true;
-    input.autocomplete = "new-password";
-    wrapper.append(input);
-    form.append(wrapper);
-    return input;
-  });
-  const save = operationNode("button","Buat Akun");
-  save.type = "submit";
-  save.className = "primary";
-  const cancel = operationButton("Batal",()=>dialog.close());
-  form.append(cancel,save,status);
-  dialog.append(operationNode("h3","Buat Akun Admin Mitra"),
-    operationNode("p",partner.name+" · "+partner.email),form);
-  dialog.addEventListener("close",()=>dialog.remove(),{once:true});
-  dialog.addEventListener("cancel",event=>{if (save.disabled) event.preventDefault();});
-  form.onsubmit = async event => {
-    event.preventDefault();
-    const [password,confirmation] = credentials.map(input => input.value);
-    if (!staffBDG() || save.disabled) return;
-    if (password !== confirmation) {
-      status.textContent = "Password dan konfirmasi tidak sama.";
-      return;
-    }
-    save.disabled = cancel.disabled = true;
-    try {
-      const result = await invokeInvitation("partner-onboarding",{
-        action:"existing",setup:"password",partnerId:partner.id,email:partner.email,password,confirmation
-      });
-      dialog.close();
-      await loadPartners();
-      if (staffBDG()) message("partnerListMessage",result.message,"success");
-    } catch (error) {
-      status.textContent = error.message;
-    } finally {
-      save.disabled = cancel.disabled = false;
-    }
-  };
-  document.body.append(dialog);
-  dialog.showModal();
-}
-
 async function managePartnerAccount(partner, action) {
   if (!staffBDG() || partnerAccountRequests.has(partner.id)) return;
   const email = action === "resend" ? partner.account.email : partner.email;
@@ -2642,12 +2584,6 @@ elBDG("partnerForm").addEventListener("submit",async event => {
       return;
     }
   }
-  const password = elBDG("partnerTemporaryPassword").value;
-  const confirmation = elBDG("partnerTemporaryRepeat").value;
-  if (!id && (password !== confirmation || password.length < 8)) {
-    message("partnerMessage","Gunakan password sementara minimal 8 karakter yang sama di kedua kolom.","error");
-    return;
-  }
   editor.setSaving(true);
   message("partnerMessage","Sedang menyimpan Mitra…");
   try {
@@ -2656,7 +2592,7 @@ elBDG("partnerForm").addEventListener("submit",async event => {
       const {error} = await db.rpc("update_partner_profile",args);
       if (error) throw error;
     } else {
-      result = await invokeInvitation("partner-onboarding",{action:"create",setup:"password",details,password,confirmation});
+      result = await invokeInvitation("partner-onboarding",{action:"create",details});
     }
     editor.close(true);
     await Promise.all([loadPartners(),loadDashboardStats()]);
@@ -2669,7 +2605,6 @@ elBDG("partnerForm").addEventListener("submit",async event => {
 });
 elBDG("partnerForm").addEventListener("reset", () => {
   elBDG("partnerEditId").value = "";
-  setPasswordVisibility("togglePartnerPassword", false);
 });
 elBDG("partnerSearch").addEventListener("input",renderPartners);
 elBDG("partnerReload").onclick=loadPartners;
@@ -3147,10 +3082,10 @@ function assistedDriverSignup(data,partner){
    if(fields.password.value!==fields.repeat.value){status.textContent="Password tidak sama.";return;}
    save.disabled=true;
    try {
-     await invokeInvitation("driver-onboarding",{email:fields.email.value.trim(),
+     const result = await invokeInvitation("driver-onboarding",{email:fields.email.value.trim(),
        password:fields.password.value,confirmation:fields.repeat.value,fullName:data.name,whatsapp:data.phone});
      fields.password.value="";fields.repeat.value="";
-     status.textContent="Pendaftaran berhasil. Driver dapat login dan mengajukan penghubungan akun dari Dashboard Driver.";
+     status.textContent=result.message;
    } catch(error) {
      status.textContent=error.message;save.disabled=false;
    }

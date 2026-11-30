@@ -162,12 +162,11 @@ with sync_playwright() as playwright:
                     if payload['action'] == 'create':
                         details = payload['details']
                         assert details['phone'] == '6281234567890'
-                        assert payload['setup']=='password'
-                        assert payload['password']==payload['confirmation']
+                        assert 'setup' not in payload and 'password' not in payload
                         added_partners.append({'id':visit,'name':details['name'],
                             'kabupaten':details['kabupaten'],'status':'pending',
-                            'email':details['email'],'activation':'temporary_password'})
-                        result = {'sent':True,'message':'Akun Admin Mitra tersimpan.'}
+                            'email':details['email'],'activation':'unconfirmed'})
+                        result = {'sent':True,'message':'Email aktivasi berhasil dikirim.'}
                     else:
                         assert payload == {'action':'resend','partnerId':visit,'email':'new-partner@example.test'}
                         added_partners[0]['activation'] = 'unconfirmed'
@@ -339,8 +338,6 @@ with sync_playwright() as playwright:
                 page.locator('#partner_contact_name').fill('Admin Fixture')
                 page.locator('#partner_phone').fill('+62 812-3456-7890')
                 page.locator('#partner_email').fill('new-partner@example.test')
-                page.locator('#partnerTemporaryPassword').fill('temporary-fixture-password')
-                page.locator('#partnerTemporaryRepeat').fill('temporary-fixture-password')
                 page.locator('#partnerSubmit').click()
                 expect(page.locator('#partnerEditor')).to_be_hidden()
                 expect(page.locator('#partnerRows')).to_contain_text('Mitra Modal')
@@ -351,9 +348,9 @@ with sync_playwright() as playwright:
                 recent_partner.locator('button[aria-label="Aksi Mitra"]').click()
                 recent_partner.get_by_role('button',name='Setujui').click()
                 expect(recent_partner).to_contain_text('Disetujui')
-                expect(recent_partner).to_contain_text('Wajib ganti password sementara')
+                expect(recent_partner).to_contain_text('Email belum dikonfirmasi')
                 recent_partner.locator('.bdg-action-toggle').click()
-                expect(recent_partner.get_by_role('button',name='Kirim Ulang Email Aktivasi')).to_have_count(0)
+                expect(recent_partner.get_by_role('button',name='Kirim Ulang Email Aktivasi')).to_have_count(1)
                 page.keyboard.press('Escape')
                 expect(page.locator('#partnerRows').get_by_role('button',name='Tautkan Admin')).to_have_count(0)
                 recent_partner.locator('.bdg-action-toggle').click()

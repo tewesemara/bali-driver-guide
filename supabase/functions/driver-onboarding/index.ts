@@ -3,7 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.119.2";
 import { requestSite } from "../_shared/site.ts";
 
 Deno.serve(async (request) => {
-  const { headers } = requestSite(request);
+  const { siteUrl, headers } = requestSite(request);
 
   const reply = (status: number, message: string, result: Record<string, unknown> = {}) =>
     new Response(JSON.stringify({ message, ...result }), { status, headers });
@@ -34,7 +34,8 @@ Deno.serve(async (request) => {
   }
   const url = Deno.env.get("SUPABASE_URL");
   const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!url || !key) return reply(503,"Pendaftaran belum tersedia.");
+  const publicKey = Deno.env.get("SUPABASE_ANON_KEY");
+  if (!url || !key || !publicKey) return reply(503,"Pendaftaran belum tersedia.");
   const client = createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
   const source = request.headers.get("x-forwarded-for")?.split(",").pop()?.trim() || "unknown";
   const {data:allowed,error:limitError} = await client.rpc("limit_driver_signup",{
@@ -43,8 +44,7 @@ Deno.serve(async (request) => {
   if (limitError) return reply(503,"Pendaftaran belum tersedia. Coba kembali.");
   if (!allowed) return reply(429,"Terlalu banyak percobaan pendaftaran. Coba lagi nanti.");
   const {error} = await client.auth.admin.createUser({
-    email,password:payload.password,email_confirm:true,
-    app_metadata:{bdg_email_verification:"unverified"},
+    email,password:payload.password,email_confirm:false,
     user_metadata:{full_name:fullName,whatsapp}
   });
   if (error?.code === "email_exists" || error?.code === "user_already_exists") {
@@ -52,5 +52,12 @@ Deno.serve(async (request) => {
   }
   if (error?.code === "weak_password") return reply(400,"Password belum memenuhi ketentuan keamanan.");
   if (error) return reply(503,"Akun Driver belum berhasil dibuat.");
-  return reply(200,"Pendaftaran berhasil. Silakan login menggunakan email dan password Anda.");
+  const mailer = createClient(url, publicKey, {auth:{persistSession:false,autoRefreshToken:false}});
+  const delivery = await mailer.auth.resend({
+    type:"signup", email, options:{emailRedirectTo:siteUrl}
+  });
+  if (delivery.error) {
+    return reply(200,"Akun tersimpan. Email verifikasi belum terkirim. Tunggu beberapa saat, lalu gunakan Lupa Password untuk menerima tautan dan menyelesaikan verifikasi.",{sent:false});
+  }
+  return reply(200,"Cek email Anda dan buka tautan verifikasi sebelum masuk.",{sent:true});
 });
