@@ -15,7 +15,7 @@ if ("serviceWorker" in navigator) window.addEventListener("load",()=>navigator.s
 </script>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.min.js" integrity="sha384-7i/4BYWz4Mn+lJfg2HWfEPfZQ7tmFKF3CTSKlXBpxWjNlLjcg+T6smpHG4gLmU1u" crossorigin="anonymous"></script>
-<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" integrity="sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT" crossorigin="anonymous"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" integrity="sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT" crossorigin="anonymous" id="sheetJsLibrary"></script>
 
 <style>
 * { box-sizing: border-box; }
@@ -456,15 +456,32 @@ td:last-child { white-space:nowrap; }
 td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 #search { background:#f8faf9; }
 #driverDashboard { max-width:900px; margin:24px auto; padding:0 16px; }
-#driverDashboard .card:nth-child(2) h2 { font-size:clamp(22px,4vw,30px); overflow-wrap:anywhere; }
-#driverDashboard .card:nth-child(2) p { padding:14px 0; margin:0; border-bottom:1px solid var(--bdg-line); overflow-wrap:anywhere; }
-#driverDashboard .card:nth-child(2) p:last-child { border-bottom:0; }
+#driverDashboard .driver-profile { overflow-wrap:anywhere; }
+#driverDashboard .driver-period { display:flex; flex-wrap:wrap; align-items:end; gap:12px; }
+#driverDashboard .driver-period label { flex:1 1 160px; margin:0; }
+#driverDashboard .driver-totals { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); gap:10px; margin:12px 0 16px; }
+#driverDashboard .driver-total { background:#eef5f1; border-radius:10px; padding:10px 12px; }
+#driverDashboard .driver-total strong { display:block; font-size:1.2rem; }
+#driverDashboard summary { cursor:pointer; font-weight:600; }
+.driver-header-actions { display:flex; flex-direction:column; align-items:flex-end; gap:4px; flex-shrink:0; }
+#driverSettings { position:relative; }
+#driverSettings summary { padding:8px 12px; }
+#driverSettings .driver-settings-menu { position:absolute; right:0; top:100%; z-index:5; min-width:180px; padding:6px; margin:0; background:#f4f8f5; }
+#driverSettings .driver-settings-menu button { display:block; width:100%; text-align:left; padding:8px 10px; background:transparent; color:#263832; }
+#driverSettings .driver-settings-menu button:hover,
+#driverSettings .driver-settings-menu button:focus-visible { background:#e2eee7; }
+#driverSettings .driver-settings-menu button[data-driver-setting="Delete"] {
+  margin-top:4px; background:#b4231814; color:#97251d;
+}
+#driverSettings .driver-settings-menu button[data-driver-setting="Delete"]:hover,
+#driverSettings .driver-settings-menu button[data-driver-setting="Delete"]:focus-visible { background:#b4231826; }
+#driverSettingsDialog section { overflow-wrap:anywhere; }
 .driver-detail-modal { border-radius:20px; }
 .driver-detail-modal::backdrop { background:#102b24aa; }
 #adminEmail { overflow-wrap:anywhere; }
 .topbar > div { min-width:0; }
 .mitra-identity-card {flex-wrap:nowrap;align-items:flex-start;}
-.mitra-identity-surface {background:linear-gradient(115deg,#fffdf5 24%,#ebf7e1 60%,#a6e5a1 100%);}
+.mitra-identity-surface {background:linear-gradient(65deg,#a6e5a1 0%,#ebf7e1 40%,#fffdf5 76%);}
 .mitra-identity-surface .small {color:#365247;}
 .mitra-identity-actions {display:grid;justify-items:end;flex:0 1 auto;max-width:50%;gap:6px;}
 .mitra-identity-actions .mitra-status-row {justify-content:flex-end;text-align:right;}
@@ -633,7 +650,7 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 <div style="display:flex;gap:8px">
   <input id="password" type="password"
     placeholder="Masukkan password" style="flex:1">
-  <button type="button" id="togglePassword" aria-label="Tampilkan atau sembunyikan password">👁</button>
+  <button type="button" id="togglePassword" aria-label="Tampilkan password" aria-controls="password" aria-pressed="false">👁</button>
 </div>
 
 <div id="signupFields" class="hidden">
@@ -1054,7 +1071,7 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 
 <dialog id="partnerEditor" class="data-dialog" aria-labelledby="partnerEditorTitle">
  <div class="detail-header"><h3 id="partnerEditorTitle">Tambah Mitra</h3><button type="button" class="secondary" data-close-dialog>Tutup</button></div>
- <form id="partnerForm"><input type="hidden" id="partnerEditId"><div class="grid"><div><label for="partner_name">Nama objek wisata</label><input id="partner_name" required ></div><div><label for="partner_kabupaten">Kabupaten/Kota</label><select id="partner_kabupaten"></select></div><div><label for="partner_address">Alamat</label><input id="partner_address"  ></div><div><label for="partner_contact_name">Nama Admin Mitra</label><input id="partner_contact_name"  ></div><div><label for="partner_phone">WhatsApp</label><input id="partner_phone"  ></div><div><label for="partner_email">Email</label><input id="partner_email"  type="email"></div></div><fieldset id="partnerTemporaryCredentials"><legend>Password sementara Admin Mitra</legend><div class="grid"><label>Password sementara <input id="partnerTemporaryPassword" type="password" minlength="8" autocomplete="new-password"></label><label>Ulangi Password <input id="partnerTemporaryRepeat" type="password" minlength="8" autocomplete="new-password"></label></div><p class="small">Sampaikan password sementara melalui jalur yang aman. Admin Mitra harus menggantinya saat pertama masuk.</p></fieldset><div class="actions"><button class="primary" id="partnerSubmit" type="submit">Simpan Mitra &amp; Buat Akun</button><button class="secondary" type="button" data-close-dialog>Batal</button></div></form>
+ <form id="partnerForm"><input type="hidden" id="partnerEditId"><div class="grid"><div><label for="partner_name">Nama objek wisata</label><input id="partner_name" required ></div><div><label for="partner_kabupaten">Kabupaten/Kota</label><select id="partner_kabupaten"></select></div><div><label for="partner_address">Alamat</label><input id="partner_address"  ></div><div><label for="partner_contact_name">Nama Admin Mitra</label><input id="partner_contact_name"  ></div><div><label for="partner_phone">WhatsApp</label><input id="partner_phone"  ></div><div><label for="partner_email">Email</label><input id="partner_email"  type="email"></div></div><div class="actions"><button class="primary" id="partnerSubmit" type="submit">Simpan Mitra &amp; Buat Akun</button><button class="secondary" type="button" data-close-dialog>Batal</button></div></form>
  <p id="partnerMessage" class="message" role="status"></p>
 </dialog>
 <dialog id="adminEditor" class="data-dialog" aria-labelledby="adminEditorTitle">
@@ -1068,7 +1085,10 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
    <legend>Daftarkan Admin Owner Baru</legend>
    <label for="newAdminName">Nama lengkap</label><input id="newAdminName" maxlength="150" required>
    <label for="newAdminPhone">Nomor WhatsApp</label><input id="newAdminPhone" type="tel" required>
-   <label for="newAdminAddress">Alamat (opsional)</label><textarea id="newAdminAddress" maxlength="300"></textarea>
+   <label for="newAdminAddress">Alamat</label><textarea id="newAdminAddress" maxlength="300" required></textarea>
+   <label for="newAdminPassword">Password sementara</label><input id="newAdminPassword" type="password" autocomplete="new-password" minlength="8" required>
+   <label for="newAdminConfirmation">Konfirmasi password</label><input id="newAdminConfirmation" type="password" autocomplete="new-password" minlength="8" required>
+   <button id="toggleNewAdminPassword" class="secondary" type="button" aria-controls="newAdminPassword newAdminConfirmation" aria-pressed="false">Tampilkan password</button>
   </fieldset>
   <div class="actions"><button id="assignAdminButton" class="primary" type="submit">Periksa Email</button><button class="secondary" type="button" data-close-dialog>Batal</button></div>
  </form>
@@ -1162,24 +1182,90 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
       <div class="small">Dashboard Driver</div>
     </div>
 
-    <button id="driverLogoutButton" class="danger">
-      KELUAR
-    </button>
+    <div class="driver-header-actions">
+      <button type="button" id="driverLogoutButton">Keluar</button>
+      <details id="driverSettings">
+        <summary>Pengaturan</summary>
+        <div class="card driver-settings-menu">
+          <button class="driver-settings-option" type="button" data-driver-setting="Profile">Profil Driver</button>
+          <button class="driver-settings-option" type="button" data-driver-setting="Status">Status Akun</button>
+          <button class="driver-settings-option" type="button" data-driver-setting="Email">Ganti Email</button>
+          <button class="driver-settings-option" type="button" data-driver-setting="WhatsApp">Ganti WhatsApp</button>
+          <button class="driver-settings-option" type="button" data-driver-setting="Password">Ganti Password</button>
+          <button class="driver-settings-option" type="button" data-driver-setting="Delete">Hapus Akun</button>
+        </div>
+      </details>
+    </div>
   </div>
 
-  <div class="card">
-    <h2>Selamat Datang, <span id="driverName"></span></h2>
+  <section id="driverActions" class="card hidden">
+    <h3>Perlu tindakan Anda</h3>
+    <div class="actions">
+      <button type="button" class="secondary hidden" id="driverPendingCommissions"></button>
+      <button type="button" class="secondary hidden" id="driverPendingPhone" data-driver-setting="WhatsApp"></button>
+    </div>
+  </section>
 
-    <p>Email: <span id="driverEmail"></span></p>
+  <section class="card" id="driverHistory"></section>
+  <details class="card" id="driverCommissionDetails">
+    <summary>Komisi dan Permintaan Koreksi</summary>
+    <button type="button" id="driverCommissionReload" class="secondary">Muat ulang</button>
+    <p id="driverCommissionMsg" role="status"></p>
+    <div id="driverCommissionList"></div>
+  </details>
 
-    <p>WhatsApp: <span id="driverWhatsApp"></span></p>
+</div>
 
-    <p>Status: Driver</p><button type="button" class="primary" id="driverEditOwn">Edit Profil</button>
+<section class="card hidden" id="driverProfileGate" style="max-width:600px;margin:24px auto" aria-labelledby="driverProfileGateTitle">
+  <h3 id="driverProfileGateTitle">Lengkapi Profil Driver</h3>
+  <p id="driverProfileProgress" role="status"></p>
+  <p id="driverUnlinkSuccess" role="status" class="hidden"></p>
+  <div class="actions">
+    <button type="button" class="primary hidden" id="driverRetryProfile">Coba Lagi</button>
+    <button type="button" class="secondary hidden" id="driverCheckAccount" data-driver-setting="Status">Cek Status Akun</button>
+    <button type="button" class="secondary" id="driverGateLogout">Keluar</button>
   </div>
+</section>
 
-<div class="card" id="driverPhoneRequests"></div><div class="card" id="driverClaims"></div>
-<div class="card" id="driverHistory"></div>
-<div class="card"><h3>Komisi dan Permintaan Koreksi</h3><button type="button" id="driverCommissionReload" class="secondary">Muat ulang</button><p id="driverCommissionMsg" role="status"></p><div id="driverCommissionList"></div></div></div>
+  <dialog id="driverSettingsDialog" class="driver-detail-modal" aria-labelledby="driverSettingsTitle">
+    <div class="topbar">
+      <h3 id="driverSettingsTitle"></h3>
+      <button type="button" class="secondary" id="driverSettingsClose">Tutup</button>
+    </div>
+    <section id="driverSettingProfile" class="driver-profile">
+      <p>Nama: <span id="driverName"></span></p>
+      <button type="button" class="primary" id="driverEditOwn">Edit Profil</button>
+    </section>
+    <section id="driverSettingStatus">
+      <div id="driverClaims"></div>
+    </section>
+    <section id="driverSettingEmail">
+      <p>Email aktif: <span id="driverEmail"></span></p>
+      <form id="driverEmailForm">
+        <label>Email baru <input name="email" type="email" autocomplete="email" required></label>
+        <button type="submit" class="primary">Ajukan perubahan email</button>
+        <p role="status"></p>
+      </form>
+    </section>
+    <section id="driverSettingWhatsApp">
+      <p>WhatsApp aktif: <span id="driverWhatsApp"></span></p>
+      <p>Hubungi Mitra untuk mengajukan perubahan nomor. Permintaan dari Mitra akan tampil di sini untuk Anda tinjau.</p>
+      <div id="driverPhoneRequests"></div>
+    </section>
+    <section id="driverSettingPassword">
+      <form id="driverPasswordForm">
+        <label>Password baru <input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+        <label>Ulangi password baru <input name="repeat" type="password" autocomplete="new-password" minlength="8" required></label>
+        <button type="submit" class="primary">Simpan password</button>
+        <p role="status"></p>
+      </form>
+    </section>
+    <section id="driverSettingDelete">
+      <p>Tindakan ini memutus tautan akun login dengan data Driver. Data Driver, kunjungan, dan komisi tetap tersimpan. Akun login tetap bisa digunakan, tetapi akses ke riwayat terhenti sampai akun terhubung kembali.</p>
+      <button type="button" class="danger" id="driverUnlinkAccount">Putuskan Tautan</button>
+      <p id="driverUnlinkStatus" role="status"></p>
+    </section>
+  </dialog>
 
 <div id="partnerDashboard" class="hidden" style="max-width:1100px;margin:24px auto;padding:0 16px"><div class="card topbar mitra-identity-card mitra-identity-surface">
   <div>
@@ -1205,7 +1291,7 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
   <button id="mitraCreateProfile" class="primary hidden" type="button">+ Tambah Objek Wisata</button>
   <div id="mitraSummary"></div>
 </div><div class="card" id="mitraProfilePanel"><h2>Pengaturan Profil</h2><button id="mitraEditProfile" class="primary hidden" type="button">Edit Profil Objek Wisata</button><form id="mitraForm" class="hidden"><div class="grid"><div><label for="mitra_name">Nama objek wisata</label><input id="mitra_name" required ></div><div><label for="mitra_kabupaten">Kabupaten/Kota</label><select id="mitra_kabupaten"></select></div><div><label for="mitra_address">Alamat</label><input id="mitra_address"  ></div><div><label for="mitra_contact_name">Nama penanggung jawab</label><input id="mitra_contact_name"  ></div><div><label for="mitra_phone">WhatsApp</label><input id="mitra_phone"  ></div><div><label for="mitra_email">Email</label><input id="mitra_email"  type="email"></div></div><div class="actions"><button id="mitraSave" class="primary" type="submit" disabled>Simpan</button><button id="mitraCancelProfile" class="secondary" type="button">Batal</button></div></form></div><div class="card" id="mitraSearchPanel"><h3>Registrasi Driver</h3><p id="mitraServices">Pencarian driver tersedia setelah mitra disetujui.</p><form id="mitraSearchForm" class="hidden"><label for="mitraKeyword">Nama atau nomor WhatsApp driver</label><input id="mitraKeyword" required minlength="3" maxlength="100" placeholder="Minimal 3 karakter"><div class="actions"><button id="mitraSearchButton" class="primary" type="submit">Cari Driver</button></div></form><p id="mitraSearchMessage" role="status"></p><button id="mitraAddDriver" type="button" class="primary hidden">+ Tambah Driver Baru</button><div id="mitraDriverIntake"></div><div class="table-wrap"><table id="mitraSearchTable" class="hidden"><thead><tr><th>No.</th><th>Nama</th><th>WhatsApp</th><th>Kabupaten</th><th>Kendaraan</th><th>Plat</th><th>Registrasi</th></tr></thead><tbody id="mitraSearchRows"></tbody></table></div><form id="mitraVisitForm" class="hidden"><h3>Registrasi Kedatangan Driver</h3><p>Driver: <strong id="visitDriverName"></strong></p><p>Kedatangan <time id="visitArrival"></time></p><div class="grid"><div><label for="visitGuestCount">Jumlah tamu</label><input id="visitGuestCount" type="number" min="1" max="2147483647" step="1" required></div><div><label for="visitOrigin">Asal tamu</label><input id="visitOrigin" required maxlength="200"></div><div><label for="visitAccommodation">Tempat menginap</label><input id="visitAccommodation" required maxlength="200"></div><div><label for="visitReference">Kode Referensi (opsional)</label><input id="visitReference" maxlength="100" placeholder="Kode internal objek wisata"><label for="visitNotes">Catatan (opsional)</label><input id="visitNotes" maxlength="500"></div></div><div class="actions"><button id="visitSave" type="submit" class="primary">Simpan Registrasi</button><button id="visitCancel" type="button" class="secondary">Batal</button></div></form><p id="visitMessage" role="status"></p></div><div class="card" id="mitraCommissionPanel"><h3>Pengelolaan Komisi</h3><label for="mitraCommissionKeyword">Cari Driver yang sudah registrasi</label><input id="mitraCommissionKeyword" placeholder="Nama, WhatsApp atau Kode Referensi"><label for="mitraCommissionDate">Tanggal kunjungan</label><input type="date" id="mitraCommissionDate"><section id="mitraCommissionResults"><h3 id="mitraCommissionResultsTitle">Daftar komisi kunjungan</h3><div id="mitraCommissionExisting" class="hidden"><p id="mitraCommissionMsg" role="status"></p><div id="mitraCommissionList"></div></div><div id="mitraUndetermined"></div></section><button type="button" id="mitraAllToggle" class="primary" aria-expanded="false" aria-controls="mitraAllBody">Lihat Seluruh Registrasi ▾</button><div id="mitraAllBody" class="hidden"><button type="button" id="mitraCommissionReload" class="secondary">Muat ulang</button><div id="mitraAllRegistrations"></div></div></div><div class="card" id="mitraToday"></div><div class="card" id="mitraVisits"></div><div class="card" id="mitraReport"></div></div>
-<script src="operations.js?v=27"></script>
+<script src="operations.js?v=32"></script>
 <script>
 "use strict";
 
@@ -1315,6 +1401,8 @@ async function login() {
       throw new Error("Data profil akun tidak ditemukan.");
     }
 
+    if (showAdminPasswordSetup(data.user, profile)) return;
+
     if (
   profile.role === "owner" ||
   profile.role === "admin_owner"
@@ -1326,13 +1414,9 @@ async function login() {
     } else if (profile.role === "driver") {
 
       document.getElementById("dashboard").classList.add("hidden");
-      document.getElementById("driverDashboard").classList.remove("hidden");
       document.getElementById("loginPage").classList.add("hidden");
 
       window.currentRole = "driver";
-      loadCommissionPanel("driverCommission");
-      driverClaims.reload(); loadDriverPhoneRequests();
-      driverHistory.reload();
 
       document.getElementById("driverName").textContent =
         profile.full_name || "";
@@ -1342,6 +1426,7 @@ async function login() {
 
       document.getElementById("driverWhatsApp").textContent =
         profile.whatsapp || "";
+      await checkDriverProfile();
 
     } else {
       throw new Error("Role akun tidak dikenali atau belum memiliki akses.");
@@ -1380,6 +1465,10 @@ function showLoginForm() {
   document.getElementById("forgotPasswordButton").classList.remove("hidden");
   document.getElementById("passwordRecoveryFields").classList.add("hidden");
 
+  document.getElementById("togglePassword").setAttribute("aria-controls", "password");
+  setPasswordVisibility("togglePassword", false);
+  document.getElementById("confirmPassword").type = "password";
+
   message("loginMessage", "");
 }
 
@@ -1394,6 +1483,9 @@ function showSignupForm() {
   document.getElementById("forgotPasswordButton").classList.add("hidden");
   document.getElementById("passwordRecoveryFields").classList.add("hidden");
 
+  document.getElementById("togglePassword").setAttribute("aria-controls", "password confirmPassword");
+  setPasswordVisibility("togglePassword", false);
+
   message("loginMessage", "");
 }
 
@@ -1401,13 +1493,23 @@ function showSignupForm() {
 
 /* TAMPILKAN PASSWORD */
 
-function togglePasswordVisibility() {
-  const password = document.getElementById("password");
-
-  password.type =
-    password.type === "password" ? "text" : "password";
+function setPasswordVisibility(toggleId, visible) {
+  const toggle = document.getElementById(toggleId);
+  for (const id of toggle.getAttribute("aria-controls").split(" ")) {
+    document.getElementById(id).type = visible ? "text" : "password";
+  }
+  toggle.setAttribute("aria-pressed", String(visible));
+  if (toggleId !== "togglePassword") {
+    toggle.textContent = visible ? "Sembunyikan password" : "Tampilkan password";
+  }
 }
 
+function bindPasswordVisibility(toggleId) {
+  const toggle = document.getElementById(toggleId);
+  toggle.addEventListener("click", () => {
+    setPasswordVisibility(toggleId, toggle.getAttribute("aria-pressed") !== "true");
+  });
+}
 
 /* PENDAFTARAN DRIVER */
 
@@ -1452,7 +1554,7 @@ async function signup() {
     });
     for (const id of ["password","confirmPassword","signupName","signupWhatsApp"]) elBDG(id).value = "";
     showLoginForm();
-    message("loginMessage",result.message,"success");
+    message("loginMessage",result.message,result.sent === false ? "error" : "success");
   } catch (error) {
     message("loginMessage","Pendaftaran gagal: " + error.message,"error");
   } finally {
@@ -1490,6 +1592,13 @@ async function forgotPassword() {
 }
 
 /* TAMPILKAN FORM PASSWORD BARU */
+
+function showAdminPasswordSetup(user, profile) {
+  if (profile.role !== "user" || user.app_metadata?.bdg_setup !== "admin_owner_password") return false;
+  showRecoveryForm();
+  message("loginMessage", "Ganti password sementara sebelum membuka Dashboard Admin Owner.");
+  return true;
+}
 
 function showRecoveryForm() {
   document.getElementById("authTitle").textContent = "Buat Password Baru";
@@ -1720,6 +1829,7 @@ async function logout() {
   elBDG("mitraCommissionKeyword").value="";elBDG("mitraCommissionDate").value="";closeAllRegistrations();
   mitraProfile=null;
   closeMitraProfile();
+  resetDriverSettings();
   resetMitraSearch();
   document.getElementById("mitraForm").reset();
   document.getElementById("mitraSave").disabled=true;
@@ -2029,11 +2139,20 @@ function normalizeWhatsApp(value) {
   else if (phone.startsWith("08")) phone = "62" + phone.slice(1);
   return /^628[1-9][0-9]{7,10}$/.test(phone) ? phone : "";
 }
-function normalizeImportPhone(value) {
-  if (typeof value === "number" && Number.isSafeInteger(value) && String(value).startsWith("8")) {
-    return normalizeWhatsApp("0" + value);
+async function parseExcelFile(file) {
+  const buffer = await file.arrayBuffer();
+  const {src:libraryUrl, integrity} = document.getElementById("sheetJsLibrary");
+  const worker = new Worker("./excel-import-worker.js");
+  try {
+    return await new Promise((resolve, reject) => {
+      worker.onmessage = ({data}) => data.error ? reject(new Error(data.error)) : resolve(data);
+      worker.onerror = () => reject(new Error("Pemrosesan Excel tidak dapat dimulai."));
+      worker.onmessageerror = () => reject(new Error("Hasil Excel tidak dapat dibaca."));
+      worker.postMessage({buffer, libraryUrl, integrity}, [buffer]);
+    });
+  } finally {
+    worker.terminate();
   }
-  return normalizeWhatsApp(value);
 }
 async function handleExcelFile(event){
  const file=event.target.files[0];event.target.value="";
@@ -2042,25 +2161,9 @@ async function handleExcelFile(event){
  preview.textContent="Sedang membaca Excel...";
  excelBusy=true;document.getElementById("importButton").disabled=true;
  try{
- if(typeof XLSX==="undefined")throw Error("Pustaka Excel gagal dimuat. Muat ulang halaman dan periksa internet.");
  if(file.size>20*1024*1024)throw Error("File terlalu besar. Pecah menjadi file maksimal 20 MB.");
- await new Promise(r=>setTimeout(r,30));
- const workbook=XLSX.read(await file.arrayBuffer(),{type:"array"});
- const sheet=workbook.Sheets[workbook.SheetNames[0]];
- const rows=XLSX.utils.sheet_to_json(sheet,{defval:"",raw:false});
- const rawRows=XLSX.utils.sheet_to_json(sheet,{defval:"",raw:true});
- if(!rows.length)throw Error("File tidak berisi data.");
- const cols={"nama driver":"name","whatsapp":"phone","kabupaten/kota":"kabupaten","alamat":"address","jenis kendaraan":"vehicle_type","nomor polisi":"plate_no","nomor sim":"license_no","nomor sim / ktp":"license_no"};
- const result=[];let invalid=0;
- for(const [index,row] of rows.entries()){
- const record={};
- for(const [heading,value] of Object.entries(row)){
-   const key=cols[heading.trim().toLowerCase()];
-   if(key==="phone")record.phone=normalizeWhatsApp(value)||normalizeImportPhone(rawRows[index]?.[heading]);
-   else if(key)record[key]=String(value??"").trim();
- }
-if(!record.name||!record.phone){invalid++;continue;}result.push(record);}
- if(!result.length)throw Error("Tidak ada baris valid. Gunakan judul Nama Driver dan WhatsApp, serta nomor Indonesia yang valid. Format kolom WhatsApp sebagai teks.");
+ const {rows:result,invalid}=await parseExcelFile(file);
+ if(!["owner","admin_owner"].includes(window.currentRole))return;
  window.excelImportData=result;
  preview.replaceChildren();const p=document.createElement("p");p.textContent=result.length+" data siap diimpor; "+invalid+" baris tidak valid dilewati.";preview.append(p);
  const label=document.createElement("label");label.textContent="Jika nomor WhatsApp sudah ada: ";const select=document.createElement("select");select.id="excelDuplicateMode";for(const [v,t] of [["skip","Lewati data duplikat"],["update","Perbarui data duplikat"]]){const opt=document.createElement("option");opt.value=v;opt.textContent=t;select.append(opt);}label.append(select);preview.append(label);
@@ -2116,8 +2219,9 @@ document.getElementById("showSignupButton")
 document.getElementById("signupButton")
   .addEventListener("click", signup);
 
-document.getElementById("togglePassword")
-  .addEventListener("click", togglePasswordVisibility);
+for (const toggleId of ["togglePassword", "toggleNewAdminPassword"]) {
+  bindPasswordVisibility(toggleId);
+}
 
 document.getElementById("forgotPasswordButton")
   .addEventListener("click", forgotPassword);
@@ -2186,6 +2290,8 @@ async function startApp() {
         .eq("id", user.id)
         .single();
 
+      if (profile && showAdminPasswordSetup(user, profile)) return;
+
       if (adminInvitationPage && profile?.role === "user") {
         showRecoveryForm();
         return;
@@ -2206,12 +2312,7 @@ async function startApp() {
     } else if (profile.role === "driver") {
         document.getElementById("loginPage").classList.add("hidden");
         document.getElementById("dashboard").classList.add("hidden");
-        document.getElementById("driverDashboard").classList.remove("hidden");
-
         window.currentRole = "driver";
-      loadCommissionPanel("driverCommission");
-      driverClaims.reload(); loadDriverPhoneRequests();
-      driverHistory.reload();
 
         document.getElementById("driverName").textContent =
           profile.full_name || "";
@@ -2221,6 +2322,7 @@ async function startApp() {
 
         document.getElementById("driverWhatsApp").textContent =
           profile.whatsapp || "";
+        await checkDriverProfile();
 
       } else {
         throw new Error("Role akun tidak dikenali.");
@@ -2320,8 +2422,6 @@ function openPartnerEditor(partner) {
   elBDG("partnerEditId").value = partner?.id || "";
   if (partner) fillPartnerForm("partner",partner);
   elBDG("partnerEditorTitle").textContent = partner ? "Edit Data Mitra" : "Tambah Mitra";
-  elBDG("partnerTemporaryCredentials").classList.toggle("hidden",!!partner);
-  for (const id of ["partnerTemporaryPassword","partnerTemporaryRepeat"]) elBDG(id).required = !partner;
   elBDG("partnerSubmit").textContent = partner ? "Simpan Mitra" : "Simpan Mitra & Buat Akun";
   for (const key of partnerKeys) {
     elBDG("partner_"+key).required = !partner || key === "name";
@@ -2353,7 +2453,7 @@ function renderPartners() {
     ]));
     add("Edit", () => openPartnerEditor(p));
     if (["pending","approved"].includes(p.status)) {
-      if (p.account?.state === "no_account") add("Buat Akun Admin Mitra", () => setExistingPartnerPassword(p));
+      if (p.account?.state === "no_account") add("Buat Akun Admin Mitra", () => managePartnerAccount(p,"existing"));
       if (["unconfirmed","email_failed","password_required"].includes(p.account?.state)) {
         add("Kirim Ulang Email Aktivasi", () => managePartnerAccount(p,"resend"));
       }
@@ -2373,62 +2473,6 @@ function renderPartners() {
 elBDG("partnerStatusFilter").onchange = renderPartners;
 
 const partnerAccountRequests = new Set();
-function setExistingPartnerPassword(partner) {
-  if (!staffBDG() || !partner.email) {
-    message("partnerListMessage","Lengkapi email Admin Mitra melalui Edit.","error");
-    return;
-  }
-  const dialog = operationNode("dialog");
-  dialog.className = "data-dialog";
-  const form = operationNode("form");
-  const status = operationNode("p");
-  status.setAttribute("role","status");
-  const credentials = ["Password sementara","Ulangi Password"].map(label => {
-    const wrapper = operationNode("label",label);
-    const input = operationNode("input");
-    input.type = "password";
-    input.minLength = 8;
-    input.required = true;
-    input.autocomplete = "new-password";
-    wrapper.append(input);
-    form.append(wrapper);
-    return input;
-  });
-  const save = operationNode("button","Buat Akun");
-  save.type = "submit";
-  save.className = "primary";
-  const cancel = operationButton("Batal",()=>dialog.close());
-  form.append(cancel,save,status);
-  dialog.append(operationNode("h3","Buat Akun Admin Mitra"),
-    operationNode("p",partner.name+" · "+partner.email),form);
-  dialog.addEventListener("close",()=>dialog.remove(),{once:true});
-  dialog.addEventListener("cancel",event=>{if (save.disabled) event.preventDefault();});
-  form.onsubmit = async event => {
-    event.preventDefault();
-    const [password,confirmation] = credentials.map(input => input.value);
-    if (!staffBDG() || save.disabled) return;
-    if (password !== confirmation) {
-      status.textContent = "Password dan konfirmasi tidak sama.";
-      return;
-    }
-    save.disabled = cancel.disabled = true;
-    try {
-      const result = await invokeInvitation("partner-onboarding",{
-        action:"existing",setup:"password",partnerId:partner.id,email:partner.email,password,confirmation
-      });
-      dialog.close();
-      await loadPartners();
-      if (staffBDG()) message("partnerListMessage",result.message,"success");
-    } catch (error) {
-      status.textContent = error.message;
-    } finally {
-      save.disabled = cancel.disabled = false;
-    }
-  };
-  document.body.append(dialog);
-  dialog.showModal();
-}
-
 async function managePartnerAccount(partner, action) {
   if (!staffBDG() || partnerAccountRequests.has(partner.id)) return;
   const email = action === "resend" ? partner.account.email : partner.email;
@@ -2553,12 +2597,6 @@ elBDG("partnerForm").addEventListener("submit",async event => {
       return;
     }
   }
-  const password = elBDG("partnerTemporaryPassword").value;
-  const confirmation = elBDG("partnerTemporaryRepeat").value;
-  if (!id && (password !== confirmation || password.length < 8)) {
-    message("partnerMessage","Gunakan password sementara minimal 8 karakter yang sama di kedua kolom.","error");
-    return;
-  }
   editor.setSaving(true);
   message("partnerMessage","Sedang menyimpan Mitra…");
   try {
@@ -2567,7 +2605,7 @@ elBDG("partnerForm").addEventListener("submit",async event => {
       const {error} = await db.rpc("update_partner_profile",args);
       if (error) throw error;
     } else {
-      result = await invokeInvitation("partner-onboarding",{action:"create",setup:"password",details,password,confirmation});
+      result = await invokeInvitation("partner-onboarding",{action:"create",details});
     }
     editor.close(true);
     await Promise.all([loadPartners(),loadDashboardStats()]);
@@ -2578,7 +2616,9 @@ elBDG("partnerForm").addEventListener("submit",async event => {
     editor.setSaving(false);
   }
 });
-elBDG("partnerForm").addEventListener("reset",()=>{elBDG("partnerEditId").value="";});
+elBDG("partnerForm").addEventListener("reset", () => {
+  elBDG("partnerEditId").value = "";
+});
 elBDG("partnerSearch").addEventListener("input",renderPartners);
 elBDG("partnerReload").onclick=loadPartners;
 
@@ -2722,6 +2762,9 @@ async function invokeInvitation(name,payload) {
       const result = await response.json().catch(() => null);
       if (result?.message) throw Error(result.message);
     }
+    if (name === "admin-owner-invite" && payload.action === "create") {
+      throw Error("Gagal menghubungi layanan pendaftaran Admin Owner. Silakan coba kembali.");
+    }
     throw Error("Gagal menghubungi layanan undangan. Silakan coba kembali.");
   }
   return data;
@@ -2732,6 +2775,9 @@ function sendAdminInvitation(payload) {
 function resetAdminCheck() {
   checkedAdminEmail = "";
   creatingAdmin = false;
+  elBDG("newAdminPassword").value = "";
+  elBDG("newAdminConfirmation").value = "";
+  setPasswordVisibility("toggleNewAdminPassword", false);
   elBDG("adminAccountResult").textContent = "";
   elBDG("adminAccountActions").replaceChildren();
   elBDG("newAdminFields").classList.add("hidden");
@@ -2810,15 +2856,22 @@ elBDG("adminForm").onsubmit = async event => {
     message("adminEditorMessage","Masukkan nomor WhatsApp Indonesia yang valid.","error");
     return;
   }
-  if (!confirm("Kirim undangan Admin Owner ke "+email+"?")) return;
+  const password = elBDG("newAdminPassword").value;
+  const confirmation = elBDG("newAdminConfirmation").value;
+  const name = elBDG("newAdminName").value.trim();
+  const address = elBDG("newAdminAddress").value.trim();
+  if (!name || !address || password.length < 8 || new TextEncoder().encode(password).length > 72 || password !== confirmation) {
+    message("adminEditorMessage", "Isi nama, alamat, dan konfirmasi password sementara yang valid.", "error");
+    return;
+  }
   editor.setSaving(true);
-  message("adminEditorMessage","Mengirim undangan…");
+  message("adminEditorMessage","Membuat akun Admin Owner…");
   try {
-    await sendAdminInvitation({action:"invite",email,whatsapp:phone,
-      name:elBDG("newAdminName").value.trim(),address:elBDG("newAdminAddress").value.trim()});
+    await sendAdminInvitation({action:"create",email,whatsapp:phone,name,address,password,confirmation});
+    resetAdminCheck();
     editor.close(true);
     await loadAdminOwners();
-    if (window.currentRole === "owner") message("adminListMessage","Undangan Admin Owner berhasil dikirim.","success");
+    if (window.currentRole === "owner") message("adminListMessage","Akun Admin Owner dibuat. Sampaikan password sementara melalui jalur yang aman.","success");
   } catch (error) {
     message("adminEditorMessage",error.message,"error");
   } finally {
@@ -3026,7 +3079,7 @@ async function openMitraDriverProfile(driver) {
  const result=await db.rpc("mitra_driver_account_status",{p_partner_id:partner,p_driver_id:driver.driver_id});if(!active())return;
  account.textContent="Status akun: "+(result.error?"Tidak dapat diperiksa":result.data);
  if(!result.error&&result.data==="Belum memiliki akun terhubung"){const create=operationButton("Buat Akun Driver",()=>{if(!active())return;dialog.close();assistedDriverSignup(data,partner);});create.className="primary";content.append(create);}
- const invite=operationButton("Kirim Undangan WhatsApp",()=>window.open("https://wa.me/"+String(data.phone).replace(/[^0-9]/g,"").replace(/^0/,"62")+"?text="+encodeURIComponent("Silakan buka Bali Driver & Guide untuk daftar atau login: https://tewesemara.github.io/bali-driver-guide/"),"_blank","noopener,noreferrer"));content.append(invite);
+ const invite=operationButton("Kirim Undangan WhatsApp",()=>window.open("https://wa.me/"+String(data.phone).replace(/[^0-9]/g,"").replace(/^0/,"62")+"?text="+encodeURIComponent("Silakan buka Bali Driver & Guide untuk daftar atau login: https://driver.kingdombali.com/"),"_blank","noopener,noreferrer"));content.append(invite);
  edit.disabled=false;edit.onclick=()=>{if(!active())return;dialog.close();editDriverProfileDialog(data,driver.driver_id,partner,()=>{elBDG("mitraSearchForm").requestSubmit();});};
  }catch(e){if(dialog.open)content.textContent="Gagal memuat profil: "+e.message;}
 }
@@ -3042,38 +3095,249 @@ function assistedDriverSignup(data,partner){
    if(fields.password.value!==fields.repeat.value){status.textContent="Password tidak sama.";return;}
    save.disabled=true;
    try {
-     await invokeInvitation("driver-onboarding",{email:fields.email.value.trim(),
+     const result = await invokeInvitation("driver-onboarding",{email:fields.email.value.trim(),
        password:fields.password.value,confirmation:fields.repeat.value,fullName:data.name,whatsapp:data.phone});
      fields.password.value="";fields.repeat.value="";
-     status.textContent="Pendaftaran berhasil. Driver dapat login dan mengajukan penghubungan akun dari Dashboard Driver.";
+     status.textContent=result.message;
    } catch(error) {
      status.textContent=error.message;save.disabled=false;
    }
  };
 }
-function editDriverProfileDialog(data,id,partner,onSaved){
+function editDriverProfileDialog(data,id,partner,onSaved,{complete=false}={}){
  const role=window.currentRole;const active=()=>window.currentRole===role&&(role==="driver"||mitraApproved&&mitraId===partner);
  if(!active())return;
  const dialog=operationNode("dialog");dialog.className="driver-detail-modal";const form=operationNode("form");const fields={};
  for(const [key,label,max] of [["name","Nama lengkap",150],["kabupaten","Kabupaten / Kota",100],["address","Alamat",300],["vehicle_type","Jenis kendaraan",100],["plate_no","Nomor Polisi",30]]){
- const l=operationNode("label",label);const input=operationNode(key==="kabupaten"?"select":"input");if(key==="kabupaten"){fillDistrict(input,data[key]);}else{input.value=data[key]||"";input.maxLength=max;}if(key==="name")input.required=true;if(key==="plate_no")input.oninput=()=>input.value=input.value.toUpperCase();fields[key]=input;l.append(input);form.append(l);}
+ const l=operationNode("label",label);const input=operationNode(key==="kabupaten"?"select":"input");if(key==="kabupaten"){
+   for(const option of elBDG("kabupaten").options) {
+     if(!option.hasAttribute("data-legacy")) input.add(new Option(option.text,option.value));
+   }
+   fillDistrict(input,data[key]);
+ }else{input.value=data[key]||"";input.maxLength=max;}if(key==="name" || complete)input.required=true;
+ if(complete && key!=="name" && !input.value.trim()) {
+   const hint=operationNode("small","Belum diisi");
+   hint.id="driver-profile-missing-"+key;
+   input.setAttribute("aria-describedby",hint.id);
+   l.append(hint);
+ }
+ if(key==="plate_no")input.oninput=()=>input.value=input.value.toUpperCase();fields[key]=input;l.append(input);form.append(l);}
  if(role==="partner_admin"){const label=operationNode("label","Nomor WhatsApp");const phone=operationNode("input");phone.type="tel";phone.required=true;phone.value=data.phone||"";phone.maxLength=25;fields.phone=phone;label.append(phone);form.insertBefore(label,form.children[1]);form.append(operationNode("p","Pastikan nomor baru milik Driver yang sama. Perubahan nomor memerlukan persetujuan Driver melalui akunnya."));}
- const status=operationNode("p");status.setAttribute("role","status");const save=operationNode("button","Simpan");save.type="submit";save.className="primary";const actions=operationNode("div");actions.className="profile-edit-actions";actions.append(operationButton("Batal",()=>dialog.close()),save);form.append(status,actions);dialog.append(operationNode("h3","Edit Profil Driver"),form);document.body.append(dialog);dialog.addEventListener("close",()=>dialog.remove(),{once:true});dialog.showModal();
- form.onsubmit=async e=>{e.preventDefault();if(!active()||save.disabled)return;if(fields.phone&&fields.phone.value.trim()!==data.phone&&!confirm("Pastikan nomor WhatsApp baru milik Driver yang sama. Simpan perubahan?"))return;save.disabled=true;try{const args={p_partner_id:partner,p_driver_id:id};for(const [key,input] of Object.entries(fields))args["p_"+key]=input.value.trim();const {error}=await db.rpc(role==="partner_admin"?"edit_driver_profile_phone":"edit_driver_profile",args);if(error)throw error;if(active()){dialog.close();onSaved(args);if(fields.phone&&fields.phone.value.trim()!==data.phone){if(confirm("Permintaan tersimpan. Driver harus memiliki akun terhubung dan menyetujui perubahan. Buka WhatsApp untuk memberi tahu Driver?"))window.open("https://wa.me/"+String(data.phone).replace(/[^0-9]/g,"").replace(/^0/,"62")+"?text="+encodeURIComponent("Silakan login atau daftar Bali Driver & Guide untuk menyetujui perubahan nomor WhatsApp: https://tewesemara.github.io/bali-driver-guide/"),"_blank","noopener,noreferrer");}}}catch(e){status.textContent=e.message;}finally{save.disabled=false;}};
+ const status=operationNode("p");status.setAttribute("role","status");const save=operationNode("button","Simpan");save.type="submit";save.className="primary";const actions=operationNode("div");actions.className="profile-edit-actions";if(complete){
+   dialog.addEventListener("cancel",event=>event.preventDefault());
+   const exit=operationButton("Keluar",async()=>{
+     if(save.disabled)return;
+     await logout();
+     if(window.currentRole!=="driver")dialog.close();
+   });
+   actions.append(exit,save);
+ }else actions.append(operationButton("Batal",()=>dialog.close()),save);
+ form.append(status,actions);dialog.append(operationNode("h3",complete?"Lengkapi Profil Driver":"Edit Profil Driver"),form);document.body.append(dialog);dialog.addEventListener("close",()=>dialog.remove(),{once:true});dialog.showModal();
+ form.onsubmit=async e=>{e.preventDefault();if(!active()||save.disabled)return;if(complete && Object.values(fields).some(input=>!input.value.trim())){status.textContent="Lengkapi semua kolom sebelum menyimpan.";return;}if(fields.phone&&fields.phone.value.trim()!==data.phone&&!confirm("Pastikan nomor WhatsApp baru milik Driver yang sama. Simpan perubahan?"))return;save.disabled=true;try{const args={p_partner_id:partner,p_driver_id:id};for(const [key,input] of Object.entries(fields))args["p_"+key]=input.value.trim();const {error}=await db.rpc(role==="partner_admin"?"edit_driver_profile_phone":"edit_driver_profile",args);if(error)throw error;if(active()){dialog.close();onSaved(args);if(fields.phone&&fields.phone.value.trim()!==data.phone){if(confirm("Permintaan tersimpan. Driver harus memiliki akun terhubung dan menyetujui perubahan. Buka WhatsApp untuk memberi tahu Driver?"))window.open("https://wa.me/"+String(data.phone).replace(/[^0-9]/g,"").replace(/^0/,"62")+"?text="+encodeURIComponent("Silakan login atau daftar Bali Driver & Guide untuk menyetujui perubahan nomor WhatsApp: https://driver.kingdombali.com/"),"_blank","noopener,noreferrer");}}}catch(e){status.textContent=e.message;}finally{save.disabled=false;}};
 }
-async function editOwnDriverProfile(){
- if(window.currentRole!=="driver")return;
- const {data,error}=await db.from("drivers").select("id,name,kabupaten,address,vehicle_type,plate_no").maybeSingle();
- if(window.currentRole!=="driver")return;
- if(error||!data){alert(error?.message||"Akun Driver belum terhubung dengan database.");return;}
- editDriverProfileDialog(data,data.id,null,args=>{elBDG("driverName").textContent=args.p_name;});
+const driverProfileKeys = ["kabupaten", "address", "vehicle_type", "plate_no"];
+let driverProfileRequest = 0;
+let driverProfileLoading = false;
+function fetchOwnDriverProfile() {
+  return db.from("drivers").select("id,name,kabupaten,address,vehicle_type,plate_no").maybeSingle();
 }
-elBDG("driverEditOwn").onclick=editOwnDriverProfile;
+function openDriverDashboard() {
+  elBDG("driverProfileGate").classList.add("hidden");
+  elBDG("driverDashboard").classList.remove("hidden");
+  loadCommissionPanel("driverCommission");
+  driverClaims.reload();
+  loadDriverPhoneRequests();
+  driverHistory.reload();
+}
+async function checkDriverProfile() {
+  const request = ++driverProfileRequest;
+  const current = () => request === driverProfileRequest && window.currentRole === "driver";
+  const progress = elBDG("driverProfileProgress");
+  const retry = elBDG("driverRetryProfile");
+  const account = elBDG("driverCheckAccount");
+  elBDG("driverDashboard").classList.add("hidden");
+  elBDG("driverProfileGate").classList.remove("hidden");
+  progress.textContent = "Memeriksa profil Driver…";
+  retry.classList.add("hidden");
+  account.classList.add("hidden");
+  try {
+    const {data,error} = await fetchOwnDriverProfile();
+    if (!current()) return;
+    if (error) throw error;
+    if (!data) {
+      progress.textContent = "Akun belum terhubung dengan data Driver. Cek status akun, lalu coba lagi setelah akun terhubung.";
+      retry.classList.remove("hidden");
+      account.classList.remove("hidden");
+      driverClaims.reload();
+      return;
+    }
+    if (driverProfileKeys.every(key => String(data[key] ?? "").trim())) {
+      openDriverDashboard();
+      return;
+    }
+    progress.textContent = "Lengkapi kabupaten/kota, alamat, jenis kendaraan, dan nomor polisi untuk membuka dashboard.";
+    editDriverProfileDialog(data,data.id,null,args=>{
+      if (!current()) return;
+      elBDG("driverName").textContent = args.p_name;
+      openDriverDashboard();
+    },{complete:true});
+  } catch {
+    if (!current()) return;
+    progress.textContent = "Profil Driver belum bisa dimuat. Silakan coba lagi.";
+    retry.classList.remove("hidden");
+  }
+}
+async function editOwnDriverProfile() {
+  if (window.currentRole !== "driver" || driverProfileLoading) return;
+  const request = driverProfileRequest;
+  driverProfileLoading = true;
+  try {
+    const {data,error} = await fetchOwnDriverProfile();
+    if (request !== driverProfileRequest || window.currentRole !== "driver") return;
+    if (error || !data) throw error || Error("Akun belum terhubung.");
+    editDriverProfileDialog(data,data.id,null,args=>{
+      elBDG("driverName").textContent=args.p_name;
+    });
+  } catch {
+    if (request === driverProfileRequest && window.currentRole === "driver") {
+      alert("Profil Driver belum bisa dimuat. Silakan coba lagi.");
+    }
+  } finally {
+    if (request === driverProfileRequest) driverProfileLoading = false;
+  }
+}
+elBDG("driverEditOwn").onclick = editOwnDriverProfile;
+elBDG("driverRetryProfile").onclick = checkDriverProfile;
+elBDG("driverGateLogout").onclick = logout;
+const driverSettingsDialog = elBDG("driverSettingsDialog");
+const driverSettingsTitles = {
+  Profile: "Profil Driver", Status: "Status Akun", Email: "Ganti Email",
+  WhatsApp: "Ganti WhatsApp", Password: "Ganti Password", Delete: "Hapus Akun"
+};
+for (const button of document.querySelectorAll("[data-driver-setting]")) {
+  button.onclick = () => {
+    if (window.currentRole !== "driver") return;
+    const setting = button.dataset.driverSetting;
+    elBDG("driverSettings").open = false;
+    elBDG("driverSettingsTitle").textContent = driverSettingsTitles[setting];
+    for (const key of Object.keys(driverSettingsTitles)) {
+      elBDG("driverSetting" + key).hidden = key !== setting;
+    }
+    if (!driverSettingsDialog.open) driverSettingsDialog.showModal();
+  };
+}
+elBDG("driverSettingsClose").onclick = () => driverSettingsDialog.close();
+driverSettingsDialog.addEventListener("close", () => {
+  for (const id of ["driverEmailForm", "driverPasswordForm"]) {
+    const form = elBDG(id);
+    form.reset();
+    form.querySelector("[role=status]").textContent = "";
+  }
+});
+function showDriverAction(id, count, label) {
+  const button = elBDG(id);
+  button.classList.toggle("hidden", !count);
+  button.textContent = count ? label + " (" + count + ")" : "";
+  elBDG("driverActions").classList.toggle("hidden", !elBDG("driverActions").querySelector("button:not(.hidden)"));
+}
+elBDG("driverUnlinkAccount").onclick = async event => {
+  const button = event.currentTarget;
+  if (button.disabled || window.currentRole !== "driver" ||
+      !confirm("Putuskan tautan akun dengan data Driver?")) return;
+  button.disabled = true;
+  const status = elBDG("driverUnlinkStatus");
+  status.textContent = "Memutus tautan…";
+  const request = driverProfileRequest;
+  try {
+    const {error} = await db.rpc("unlink_own_driver_account");
+    if (error) throw error;
+    if (window.currentRole !== "driver" || request !== driverProfileRequest) return;
+    resetDriverSettings();
+    driverHistory.clear();
+    commissionEpoch++;
+    elBDG("driverCommissionList").replaceChildren();
+    elBDG("driverCommissionMsg").textContent = "";
+    checkDriverProfile();
+    const notice = elBDG("driverUnlinkSuccess");
+    notice.textContent = "Akun sudah di hapus";
+    notice.classList.remove("hidden");
+  } catch {
+    if (window.currentRole === "driver" && request === driverProfileRequest) {
+      status.textContent = "Tautan belum berhasil diputus. Silakan coba lagi.";
+    }
+  } finally {
+    button.disabled = false;
+  }
+};
+function resetDriverSettings() {
+  elBDG("driverUnlinkSuccess").classList.add("hidden");
+  elBDG("driverUnlinkStatus").textContent = "";
+  driverProfileRequest++;
+  driverProfileLoading = false;
+  elBDG("driverProfileGate").classList.add("hidden");
+  driverSettingsDialog.close();
+  elBDG("driverSettings").open = false;
+  elBDG("driverCommissionDetails").open = false;
+  elBDG("driverPhoneRequests").replaceChildren();
+  showDriverAction("driverPendingPhone", 0);
+  showDriverAction("driverPendingCommissions", 0);
+}
+elBDG("driverPendingCommissions").onclick = () => {
+  const details = elBDG("driverCommissionDetails");
+  details.open = true;
+  const first = details.querySelector("[data-driver-correction]") || details.querySelector("summary");
+  first.focus();
+  first.scrollIntoView({block:"center"});
+};
+for (const id of ["driverEmailForm", "driverPasswordForm"]) {
+  const form = elBDG(id);
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (window.currentRole !== "driver") return;
+    const status = form.querySelector("[role=status]");
+    const button = form.querySelector("button");
+    if (button.disabled) return;
+    const fields = new FormData(form);
+    const email = fields.get("email")?.trim();
+    const password = fields.get("password");
+    if (email && email.toLowerCase() === elBDG("driverEmail").textContent.toLowerCase()) {
+      status.textContent = "Masukkan alamat email yang berbeda.";
+      return;
+    }
+    if (password && password !== fields.get("repeat")) {
+      status.textContent = "Password baru dan ulangannya harus sama.";
+      return;
+    }
+    button.disabled = true;
+    status.textContent = "Memproses…";
+    try {
+      const result = email
+        ? await db.auth.updateUser({email}, {emailRedirectTo:new URL("./", location.href).href})
+        : await db.auth.updateUser({password});
+      if (result.error) throw result.error;
+      if (window.currentRole !== "driver" || !driverSettingsDialog.open) return;
+      form.reset();
+      if (email && result.data.user?.email) elBDG("driverEmail").textContent = result.data.user.email;
+      status.textContent = !email ? "Password berhasil diperbarui."
+        : result.data.user?.email?.toLowerCase() === email.toLowerCase()
+          ? "Email berhasil diperbarui."
+          : "Periksa kotak masuk email untuk menyelesaikan perubahan.";
+    } catch {
+      if (window.currentRole === "driver" && driverSettingsDialog.open) {
+        status.textContent = "Perubahan gagal. Coba lagi atau hubungi administrasi.";
+      }
+    } finally {
+      button.disabled = false;
+    }
+  };
+}
+
 async function loadDriverPhoneRequests(){
  const root=elBDG("driverPhoneRequests");root.replaceChildren();if(window.currentRole!=="driver")return;
  const {data,error}=await db.from("driver_phone_requests").select("id,old_phone,new_phone,status").eq("status","pending");
  if(window.currentRole!=="driver")return;
- root.replaceChildren(operationNode("h3","Permintaan Perubahan WhatsApp ("+(data?.length||0)+")"));
+ showDriverAction("driverPendingPhone", data?.length || 0, "Tinjau perubahan WhatsApp");
+ root.replaceChildren(operationNode("h4","Permintaan Perubahan WhatsApp ("+(data?.length||0)+")"));
  if(error){root.append(operationNode("p",error.message));return;}
  for(const r of data||[]){const card=operationNode("div");card.append(operationNode("p",r.old_phone+" → "+r.new_phone));for(const approve of [false,true])card.append(operationButton(approve?"Setujui":"Tolak",async()=>{if(window.currentRole!=="driver"||!confirm(approve?"Setujui nomor baru?":"Tolak permintaan?"))return;const {error}=await db.rpc("decide_driver_phone",{p_id:r.id,p_approve:approve});if(error){alert(error.message);return;}if(approve)elBDG("driverWhatsApp").textContent=r.new_phone;loadDriverPhoneRequests();}));root.append(card);}
 }
@@ -3185,11 +3449,17 @@ function selectVisitDriver(driver) {
 const driverIntake = createDriverIntake();
 let driverIntakeSaving = false;
 let driverIntakeKeyword = "";
+function updateDriverIntakeSave() {
+  driverIntake.save.disabled = driverIntakeSaving || !driverIntake.consent.checked;
+}
+driverIntake.consent.addEventListener("change", updateDriverIntakeSave);
+updateDriverIntakeSave();
 function resetDriverIntake() {
   driverIntakeKeyword = "";
   elBDG("mitraAddDriver").classList.add("hidden");
   driverIntake.form.classList.add("hidden");
   driverIntake.form.reset();
+  updateDriverIntakeSave();
   driverIntake.status.textContent = "";
 }
 elBDG("mitraKeyword").addEventListener("input", () => {
@@ -3204,6 +3474,7 @@ elBDG("mitraAddDriver").onclick = () => {
   else driverIntake.fields.name.value = driverIntakeKeyword;
   elBDG("mitraAddDriver").classList.add("hidden");
   driverIntake.form.classList.remove("hidden");
+  updateDriverIntakeSave();
   driverIntake.fields.name.focus();
 };
 driverIntake.cancel.onclick = () => {
@@ -3215,7 +3486,7 @@ driverIntake.cancel.onclick = () => {
 };
 driverIntake.form.onsubmit = async event => {
   event.preventDefault();
-  if (driverIntakeSaving || !mitraApproved || !mitraId) return;
+  if (driverIntakeSaving || !mitraApproved || !mitraId || !driverIntake.consent.checked) return;
   const partner = mitraId;
   const epoch = searchEpoch;
   const fields = Object.fromEntries(Object.entries(driverIntake.fields).map(([key, field]) => [key, field.value.trim()]));
@@ -3224,6 +3495,8 @@ driverIntake.form.onsubmit = async event => {
     driverIntake.status.textContent = "Masukkan nama dan nomor WhatsApp Indonesia yang valid.";
     return;
   }
+  const duplicatePhone = "Nomor WhatsApp sudah terdaftar.";
+  const duplicateGuidance = duplicatePhone + " Cari nomor itu dan pilih data Driver hanya jika orangnya sama. Jika namanya berbeda, gunakan Ajukan Koreksi Data setelah memastikan identitasnya, atau hubungi administrasi jika nomor sudah berganti pemilik.";
   driverIntakeSaving = true;
   driverIntake.save.disabled = driverIntake.cancel.disabled = elBDG("mitraKeyword").disabled = true;
   const active = () => epoch === searchEpoch && mitraApproved && partner === mitraId;
@@ -3233,7 +3506,7 @@ driverIntake.form.onsubmit = async event => {
     if (!active()) return;
     if (found.error) throw found.error;
     if (found.data?.some(driver => normalizeWhatsApp(driver.phone) === phone)) {
-      throw Error("Nomor WhatsApp sudah terdaftar. Cari dan gunakan data Driver yang sudah tersedia.");
+      throw Error(duplicatePhone);
     }
     driverIntake.status.textContent = "Menyimpan Driver…";
     const {data, error} = await db.rpc("partner_add_driver", {
@@ -3247,10 +3520,13 @@ driverIntake.form.onsubmit = async event => {
     selectVisitDriver({driver_id:data,name:fields.name,phone});
     mitraSummary.reload();
   } catch (error) {
-    if (active()) driverIntake.status.textContent = error.message;
+    if (active()) driverIntake.status.textContent = error.message?.startsWith(duplicatePhone)
+      ? duplicateGuidance
+      : error.message;
   } finally {
     driverIntakeSaving = false;
-    driverIntake.save.disabled = driverIntake.cancel.disabled = elBDG("mitraKeyword").disabled = false;
+    driverIntake.cancel.disabled = elBDG("mitraKeyword").disabled = false;
+    updateDriverIntakeSave();
   }
 };
 elBDG("visitCancel").onclick=()=>{if(!visitSaving)clearVisit();};
@@ -3281,12 +3557,22 @@ async function loadCommissionPanel(id){
  if(epoch!==commissionEpoch||role!==window.currentRole)return;
  const rows=id==="mitraCommission"?data.filter(c=>matchesCommissionDriver(c.driver,c.phone,c.reference_code,c.visit_date)).sort((a,b)=>Number(a.status==="paid")-Number(b.status==="paid")||String(b.visit_date||"").localeCompare(String(a.visit_date||""))):data;
  if(id==="mitraCommission"){const searching=!!(elBDG("mitraCommissionKeyword").value.trim()||elBDG("mitraCommissionDate").value);elBDG("mitraCommissionResultsTitle").textContent=searching?"Hasil pencarian Driver":"Daftar komisi kunjungan";}
+ if (id === "driverCommission") {
+   rows.sort((a,b) => Number(b.corrections?.some(r=>r.status==="pending") || false) -
+     Number(a.corrections?.some(r=>r.status==="pending") || false));
+   const pending = rows.reduce((count, row) => count + (row.corrections || []).filter(r=>r.status==="pending").length, 0);
+   showDriverAction("driverPendingCommissions", pending, "Tinjau koreksi komisi");
+ }
  msg.textContent=rows.length?"":"Belum ada komisi yang cocok.";
  for(const c of rows){
  const card=document.createElement("div");card.className="card";box.append(card);
+ if (role === "driver" && c.corrections?.some(r=>r.status==="pending")) {
+   card.dataset.driverCorrection = "";
+   card.tabIndex = -1;
+ }
  const line=t=>{const p=document.createElement("p");p.textContent=t;card.append(p);};
  const commissionActions=operationNode("div");
- const action=(label,fn)=>{const b=document.createElement("button");b.type="button";b.className="secondary";b.textContent=label;(role==="partner_admin"?commissionActions:card).append(b);b.onclick=async()=>{if(b.disabled||role!==window.currentRole)return;b.disabled=true;try{await fn();await loadCommissionPanel(id);}catch(e){msg.textContent=e.message||"Gagal";}finally{b.disabled=false;}};};
+ const action=(label,fn)=>{const b=document.createElement("button");b.type="button";b.className="secondary";b.textContent=label;(role==="partner_admin"?commissionActions:card).append(b);b.onclick=async()=>{if(b.disabled||role!==window.currentRole)return;b.disabled=true;try{await fn();if(role==="driver"&&role===window.currentRole)driverHistory.reload();await loadCommissionPanel(id);}catch(e){msg.textContent=e.message||"Gagal";}finally{b.disabled=false;}};};
  const rpc=async(name,args)=>{const {error}=await db.rpc(name,args);if(error)throw error;};
  const corrections=c.corrections||[];
  const settled = corrections.filter(r=>r.status==="approved"&&r.decided_at&&Date.parse(r.requested_at)>=Date.parse(c.paid_at))
@@ -3311,7 +3597,7 @@ async function loadCommissionPanel(id){
  action("Tolak koreksi",async()=>{if(confirm("Tolak perubahan ini?"))await rpc("decide_commission_correction",{p_id:r.id,p_accept:false});});
  }}
  if(role==="partner_admin"){
- if(c.status==="paid"&&!c.linked&&corrections.some(r=>r.status==="pending")){line("Driver ini belum memiliki akun Bali Driver & Guide yang terhubung. Silakan informasikan kepada Driver agar segera mendaftar atau menghubungkan akunnya, kemudian login untuk menyetujui pengajuan koreksi komisi.");action("Salin pesan pendaftaran",async()=>{await navigator.clipboard.writeText("Mohon daftar dengan nomor WhatsApp Anda, lalu login untuk melihat status klaim dan koreksi komisi di https://tewesemara.github.io/bali-driver-guide/");});}
+ if(c.status==="paid"&&!c.linked&&corrections.some(r=>r.status==="pending")){line("Driver ini belum memiliki akun Bali Driver & Guide yang terhubung. Silakan informasikan kepada Driver agar segera mendaftar atau menghubungkan akunnya, kemudian login untuk menyetujui pengajuan koreksi komisi.");action("Salin pesan pendaftaran",async()=>{await navigator.clipboard.writeText("Mohon daftar dengan nomor WhatsApp Anda, lalu login untuk melihat status klaim dan koreksi komisi di https://driver.kingdombali.com/");});}
  if(mitraApproved&&c.status!=="cancelled"&&!corrections.some(r=>r.status==="pending")) {
    action(c.status==="paid"?"Ajukan koreksi":"Edit komisi",async()=>{
      const correction = await editCommissionAmount(effectiveAmount, c.status==="paid");
