@@ -1595,6 +1595,9 @@ async function login() {
       throw new Error("Data profil akun tidak ditemukan.");
     }
 
+    if (data.user.app_metadata?.bdg_public_partner && profile?.role !== "partner_admin") {
+      throw new Error("Akun Mitra belum terhubung dengan benar. Hubungi Admin BDG.");
+    }
     if (showAdminPasswordSetup(data.user, profile)) return;
 
     if (
@@ -2627,7 +2630,10 @@ async function startApp() {
         .eq("id", user.id)
         .single();
 
-      if (profile && showAdminPasswordSetup(user, profile)) return;
+      if (user.app_metadata?.bdg_public_partner && profile?.role !== "partner_admin") {
+      throw new Error("Akun Mitra belum terhubung dengan benar. Hubungi Admin BDG.");
+    }
+    if (profile && showAdminPasswordSetup(user, profile)) return;
 
       if (adminInvitationPage && profile?.role === "user") {
         showRecoveryForm();
@@ -3231,9 +3237,14 @@ elBDG("adminForm").onsubmit = async event => {
 
 let mitraId=null;
 let mitraApproved=false;
+let mitraOperational=false;
 let mitraProfile = null;
 const mitraPages = [...document.querySelectorAll("[data-mitra-page]")];
+function mitraPageAllowed(id) {
+  return id==="mitraHome" || (["mitraSearchPanel","mitraCommissionPanel"].includes(id) ? mitraOperational : mitraApproved);
+}
 function showMitraPage(id) {
+  if (!mitraPageAllowed(id)) id="mitraHome";
   for (const button of mitraPages) {
     const active = button.dataset.mitraPage === id;
     elBDG(button.dataset.mitraPage).classList.toggle("hidden", !active);
@@ -3249,7 +3260,7 @@ function showMitraPage(id) {
 }
 for (const button of mitraPages) {
   button.onclick = () => {
-    if (button.hasAttribute("data-active-mitra") && !mitraApproved) return;
+    if (!mitraPageAllowed(button.dataset.mitraPage)) return;
     closeMitraProfile();
     showMitraPage(button.dataset.mitraPage);
   };
@@ -3278,7 +3289,7 @@ let selectedVisitDriver=null;
 let visitSaving=false;
 let visitRequestId=null;
 function clearVisit(){selectedVisitDriver=null;visitRequestId=null;elBDG("mitraVisitForm").reset();elBDG("mitraVisitForm").classList.add("hidden");elBDG("visitDriverName").textContent="";}
-function resetMitraSearch(){clearVisit();resetDriverIntake();elBDG("visitMessage").textContent="";searchEpoch++;mitraApproved=false;elBDG("mitraSearchForm").classList.add("hidden");elBDG("mitraSearchTable").classList.add("hidden");elBDG("mitraSearchRows").replaceChildren();elBDG("mitraSearchForm").reset();elBDG("mitraSearchMessage").textContent="";elBDG("mitraSearchButton").disabled=false;}
+function resetMitraSearch(){clearVisit();resetDriverIntake();elBDG("visitMessage").textContent="";searchEpoch++;mitraApproved=false;mitraOperational=false;elBDG("mitraSearchForm").classList.add("hidden");elBDG("mitraSearchTable").classList.add("hidden");elBDG("mitraSearchRows").replaceChildren();elBDG("mitraSearchForm").reset();elBDG("mitraSearchMessage").textContent="";elBDG("mitraSearchButton").disabled=false;}
 function mitraIdentity(profile) {
   return {
     name:profile?.name?.trim() || "Profil Mitra",
@@ -3294,7 +3305,7 @@ function renderMitraIdentity(profile) {
 }
 function mitraStatusNotice(status) {
   const label=({approved:"Aktif",pending:"Menunggu persetujuan Admin",rejected:"Ditolak",suspended:"Nonaktif"})[status];
-  return label ? "Status: "+label : "";
+  return status==="pending" ? "Status: "+label+". Diperlukan persetujuan Admin BDG untuk membuka seluruh fasilitas aplikasi. Untuk sementara, Anda dapat melakukan registrasi Driver dan pengelolaan komisi." : label ? "Status: "+label : "";
 }
 function mitraStatusRefresh(refresh) {
   const label="Segarkan status Mitra";
@@ -3313,7 +3324,8 @@ function mitraStatusRefresh(refresh) {
 let mitraBusy=false;
 async function openMitraDashboard(){
  window.currentRole="partner_admin";
- for(const id of ["dashboard","driverDashboard","loginPage"])elBDG(id).classList.add("hidden");
+ driverProfileRequest++;
+ for(const id of ["dashboard","driverDashboard","driverProfileGate","loginPage"])elBDG(id).classList.add("hidden");
  elBDG("partnerDashboard").classList.remove("hidden");
  showMitraPage("mitraHome");
  await loadMitraProfile();
@@ -3347,10 +3359,10 @@ async function loadMitraProfile(){
    if(temporaryPasswordPartnerId) message("loginMessage","Ganti password sementara sebelum membuka Dashboard Mitra.");
    return;
  }
- mitraId=p.id;mitraProfile=p;renderMitraIdentity(p);mitraApproved=p.status==="approved";elBDG("mitraSearchForm").classList.toggle("hidden",!mitraApproved);elBDG("mitraServices").textContent=mitraApproved?"Cari driver berdasarkan nama atau WhatsApp.":"Pencarian driver tersedia setelah mitra disetujui.";fillPartnerForm("mitra", p);
+ mitraId=p.id;mitraProfile=p;renderMitraIdentity(p);mitraApproved=p.status==="approved" && !!auth.user.email_confirmed_at;mitraOperational=!!auth.user.email_confirmed_at && ["pending","approved"].includes(p.status);elBDG("mitraSearchForm").classList.toggle("hidden",!mitraOperational);elBDG("mitraServices").textContent=mitraOperational?"Cari driver berdasarkan nama atau WhatsApp.":"Pencarian driver tersedia setelah mitra disetujui.";fillPartnerForm("mitra", p);
  elBDG("mitraStatus").textContent=mitraStatusNotice(p.status);
  elBDG("mitraMenu").classList.remove("hidden");
- for (const button of mitraPages) if (button.hasAttribute("data-active-mitra")) button.classList.toggle("hidden",!mitraApproved);
+ for (const button of mitraPages) {button.disabled=!mitraPageAllowed(button.dataset.mitraPage);button.classList.remove("hidden");}
  }
  closeMitraProfile();showMitraPage("mitraHome");
  elBDG("mitraSave").disabled=false;message("mitraMessage","");
@@ -3387,7 +3399,7 @@ elBDG("mitraForm").onsubmit=async e=>{
 };
 
 elBDG("mitraSearchForm").onsubmit=async e=>{
- e.preventDefault();if(window.currentRole!=="partner_admin"||!mitraApproved||!mitraId)return;
+ e.preventDefault();if(window.currentRole!=="partner_admin"||!mitraOperational||!mitraId)return;
  const original=elBDG("mitraKeyword").value.trim().replace(/\s+/g," ");
  const keyword=driverSearchPhone(original)||normalizeDriverSearch(original);if(keyword.length<3||keyword.length>100){message("mitraSearchMessage","Masukkan 3–100 karakter.","error");return;}
  if(visitSaving||driverIntakeSaving)return;clearVisit();resetDriverIntake();const epoch=++searchEpoch;const button=elBDG("mitraSearchButton");button.disabled=true;
@@ -3416,13 +3428,13 @@ elBDG("mitraSearchForm").onsubmit=async e=>{
  }catch(e){if(epoch===searchEpoch)message("mitraSearchMessage",e.message,"error");}finally{if(epoch===searchEpoch)button.disabled=false;}
 };
 async function openMitraDriverProfile(driver) {
- if(!mitraApproved||!mitraId||window.currentRole!=="partner_admin")return;
+ if(!mitraOperational||!mitraId||window.currentRole!=="partner_admin")return;
  const partner=mitraId,dialog=operationNode("dialog");dialog.className="driver-detail-modal";
  const content=operationNode("div","Memuat profil…");const actions=operationNode("div");actions.className="profile-edit-actions";
  const close=operationButton("Tutup",()=>dialog.close());const edit=operationButton("Edit");edit.className="primary";edit.disabled=true;actions.append(close,edit);
  dialog.append(operationNode("h3","Detail Profil Driver"),content,actions);
  dialog.addEventListener("close",()=>dialog.remove(),{once:true});document.body.append(dialog);dialog.showModal();
- const active=()=>dialog.open&&window.currentRole==="partner_admin"&&mitraId===partner&&mitraApproved;
+ const active=()=>dialog.open&&window.currentRole==="partner_admin"&&mitraId===partner&&mitraOperational;
  try{const {data:record,error}=await db.rpc("mitra_driver_detail",{p_partner_id:partner,p_driver_id:driver.driver_id});if(!active()){if(dialog.open)dialog.close();return;}if(error)throw error;
  const data = formatDriverDirectoryRecord(record);
  const fields=[["Nama lengkap",data.name],["WhatsApp",data.phone],["Kabupaten / Kota",data.kabupaten],["Alamat",data.address],["Jenis kendaraan",data.vehicle_type],["Nomor polisi",data.plate_no],["Nomor SIM / KTP",data.license_no],["Status Driver",data.status]];
@@ -3436,14 +3448,14 @@ async function openMitraDriverProfile(driver) {
  }catch(e){if(dialog.open)content.textContent="Gagal memuat profil: "+e.message;}
 }
 function assistedDriverSignup(data,partner){
- if(window.currentRole!=="partner_admin"||!mitraApproved||mitraId!==partner)return;
+ if(window.currentRole!=="partner_admin"||!mitraOperational||mitraId!==partner)return;
  const dialog=operationNode("dialog");dialog.className="driver-detail-modal";const form=operationNode("form");
  dialog.append(operationNode("h3","Buat Akun Driver"),operationNode("p",data.name+" · "+data.phone),operationNode("p","Gunakan email milik Driver. Serahkan perangkat kepada Driver untuk memasukkan password pribadinya. Setelah pendaftaran, login dan ajukan penghubungan akun melalui Dashboard Driver."));
  const fields={};for(const [key,label,type] of [["email","Email milik Driver","email"],["password","Password Driver","password"],["repeat","Ulangi password","password"]]){const l=operationNode("label",label);const input=operationNode("input");input.type=type;input.required=true;input.autocomplete=type==="password"?"new-password":"off";if(type==="password")input.minLength=8;l.append(input);form.append(l);fields[key]=input;}
  const status=operationNode("p");status.setAttribute("role","status");const save=operationNode("button","Buat Akun");save.type="submit";save.className="primary";const actions=operationNode("div");actions.className="profile-edit-actions";actions.append(operationButton("Batal",()=>dialog.close()),save);form.append(status,actions);dialog.append(form);document.body.append(dialog);dialog.addEventListener("close",()=>{fields.password.value="";fields.repeat.value="";dialog.remove();},{once:true});dialog.showModal();
  form.onsubmit=async e=>{
    e.preventDefault();
-   if(window.currentRole!=="partner_admin"||!mitraApproved||mitraId!==partner||save.disabled)return;
+   if(window.currentRole!=="partner_admin"||!mitraOperational||mitraId!==partner||save.disabled)return;
    if(fields.password.value!==fields.repeat.value){status.textContent="Password tidak sama.";return;}
    save.disabled=true;
    try {
@@ -3458,7 +3470,7 @@ function assistedDriverSignup(data,partner){
 }
 function editDriverProfileDialog(data,id,partner,onSaved,{complete=false}={}){
  data = formatDriverDirectoryRecord(data);
- const role=window.currentRole;const active=()=>window.currentRole===role&&(role==="driver"||mitraApproved&&mitraId===partner);
+ const role=window.currentRole;const active=()=>window.currentRole===role&&(role==="driver"||mitraOperational&&mitraId===partner);
  if(!active())return;
  const dialog=operationNode("dialog");dialog.className="driver-detail-modal";const form=operationNode("form");const fields={};
  for(const [key,label,max] of [["name","Nama lengkap",150],["kabupaten","Kabupaten / Kota",100],["address","Alamat",300],["vehicle_type","Jenis kendaraan",100],["plate_no","Nomor Polisi",30]]){
@@ -3495,6 +3507,7 @@ function fetchOwnDriverProfile() {
   return db.from("drivers").select("id,name,kabupaten,address,vehicle_type,plate_no").maybeSingle();
 }
 function openDriverDashboard() {
+  if (window.currentRole !== "driver") return;
   elBDG("driverProfileGate").classList.add("hidden");
   elBDG("driverDashboard").classList.remove("hidden");
   loadCommissionPanel("driverCommission");
@@ -3503,6 +3516,7 @@ function openDriverDashboard() {
   driverHistory.reload();
 }
 async function checkDriverProfile() {
+  if (window.currentRole !== "driver") return;
   const request = ++driverProfileRequest;
   const current = () => request === driverProfileRequest && window.currentRole === "driver";
   const progress = elBDG("driverProfileProgress");
@@ -3697,7 +3711,7 @@ async function loadDriverPhoneRequests(){
 }
 
 function openMitraDriverActions(driver) {
-  if (!mitraApproved || window.currentRole !== "partner_admin") return;
+  if (!mitraOperational || window.currentRole !== "partner_admin") return;
   const dialog = operationNode("dialog");
   dialog.className = "driver-detail-modal";
   const status = operationNode("span", driver.status || "—");
@@ -3719,14 +3733,14 @@ function openMitraDriverActions(driver) {
 }
 
 async function openCommissionDriverHistory(visitId,name){
- if(window.currentRole!=="partner_admin"||!mitraApproved||!mitraId)return;const partner=mitraId;
+ if(window.currentRole!=="partner_admin"||!mitraOperational||!mitraId)return;const partner=mitraId;
  const {data,error}=await db.from("visits").select("driver_id").eq("id",visitId).eq("partner_id",partner).maybeSingle();
- if(window.currentRole!=="partner_admin"||mitraId!==partner||!mitraApproved)return;
+ if(window.currentRole!=="partner_admin"||mitraId!==partner||!mitraOperational)return;
  if(error||!data){message("mitraCommissionMsg",error?.message||"Kunjungan tidak ditemukan.","error");return;}
  await openDriverPaymentHistory({driver_id:data.driver_id,name});
 }
 async function openDriverPaymentHistory(driver) {
-  if (!mitraApproved || window.currentRole !== "partner_admin") return;
+  if (!mitraOperational || window.currentRole !== "partner_admin") return;
   const partner = mitraId;
   const dialog = operationNode("dialog");
   dialog.className = "driver-detail-modal";
@@ -3736,7 +3750,7 @@ async function openDriverPaymentHistory(driver) {
   dialog.addEventListener("close", () => dialog.remove(), {once:true});
   document.body.append(dialog);
   dialog.showModal();
-  const active = () => dialog.open && window.currentRole === "partner_admin" && mitraApproved && mitraId === partner;
+  const active = () => dialog.open && window.currentRole === "partner_admin" && mitraOperational && mitraId === partner;
   async function reload() {
     content.textContent = "Memuat riwayat pembayaran…";
     try {
@@ -3788,7 +3802,7 @@ async function openDriverPaymentHistory(driver) {
   await reload();
 }
 function selectVisitDriver(driver) {
-  if (visitSaving || !mitraApproved) return;
+  if (visitSaving || !mitraOperational) return;
   clearVisit();
   selectedVisitDriver = driver.driver_id;
   visitRequestId = crypto.randomUUID();
@@ -3822,7 +3836,7 @@ elBDG("mitraKeyword").addEventListener("input", () => {
   elBDG("mitraSearchButton").disabled = false;
 });
 elBDG("mitraAddDriver").onclick = () => {
-  if (!mitraApproved || driverIntakeSaving || !driverIntakeKeyword) return;
+  if (!mitraOperational || driverIntakeSaving || !driverIntakeKeyword) return;
   driverIntake.form.reset();
   if (driverSearchPhone(driverIntakeKeyword)) driverIntake.fields.phone.value = normalizeWhatsApp(driverIntakeKeyword);
   else driverIntake.fields.name.value = driverIntakeKeyword;
@@ -3840,7 +3854,7 @@ driverIntake.cancel.onclick = () => {
 };
 driverIntake.form.onsubmit = async event => {
   event.preventDefault();
-  if (driverIntakeSaving || !mitraApproved || !mitraId || !driverIntake.consent.checked) return;
+  if (driverIntakeSaving || !mitraOperational || !mitraId || !driverIntake.consent.checked) return;
   const partner = mitraId;
   const epoch = searchEpoch;
   const fields = Object.fromEntries(Object.entries(driverIntake.fields).map(([key, field]) => [key, field.value.trim()]));
@@ -3853,7 +3867,7 @@ driverIntake.form.onsubmit = async event => {
   const duplicateGuidance = duplicatePhone + " Cari nomor itu dan pilih data Driver hanya jika orangnya sama. Jika namanya berbeda, gunakan Ajukan Koreksi Data setelah memastikan identitasnya, atau hubungi administrasi jika nomor sudah berganti pemilik.";
   driverIntakeSaving = true;
   driverIntake.save.disabled = driverIntake.cancel.disabled = elBDG("mitraKeyword").disabled = true;
-  const active = () => epoch === searchEpoch && mitraApproved && partner === mitraId;
+  const active = () => epoch === searchEpoch && mitraOperational && partner === mitraId;
   driverIntake.status.textContent = "Memeriksa nomor WhatsApp…";
   try {
     const found = await db.rpc("search_drivers", {p_partner_id:partner,p_keyword:phone});
@@ -3885,7 +3899,7 @@ driverIntake.form.onsubmit = async event => {
 };
 elBDG("visitCancel").onclick=()=>{if(!visitSaving)clearVisit();};
 elBDG("mitraVisitForm").onsubmit=async e=>{
- e.preventDefault();if(visitSaving||window.currentRole!=="partner_admin"||!mitraApproved||!mitraId||!selectedVisitDriver)return;
+ e.preventDefault();if(visitSaving||window.currentRole!=="partner_admin"||!mitraOperational||!mitraId||!selectedVisitDriver)return;
  const count=Number(elBDG("visitGuestCount").value);
 
  const origin=elBDG("visitOrigin").value.trim(),accommodation=elBDG("visitAccommodation").value.trim();
@@ -3952,14 +3966,14 @@ async function loadCommissionPanel(id){
  }}
  if(role==="partner_admin"){
  if(c.status==="paid"&&!c.linked&&corrections.some(r=>r.status==="pending")){line("Driver ini belum memiliki akun Bali Driver & Guide yang terhubung. Silakan informasikan kepada Driver agar segera mendaftar atau menghubungkan akunnya, kemudian login untuk menyetujui pengajuan koreksi komisi.");action("Salin pesan pendaftaran",async()=>{await navigator.clipboard.writeText("Mohon daftar dengan nomor WhatsApp Anda, lalu login untuk melihat status klaim dan koreksi komisi di https://driver.kingdombali.com/");});}
- if(mitraApproved&&c.status!=="cancelled"&&!corrections.some(r=>r.status==="pending")) {
+ if(mitraOperational&&c.status!=="cancelled"&&!corrections.some(r=>r.status==="pending")) {
    action(c.status==="paid"?"Ajukan koreksi":"Edit komisi",async()=>{
      const correction = await editCommissionAmount(effectiveAmount, c.status==="paid");
      if(correction) await rpc("request_commission_correction",{p_id:c.id,p_amount:correction.amount,p_reason:correction.reason});
    });
  }
- if(mitraApproved&&c.status==="pending")action("Setujui komisi",async()=>{if(confirm("Setujui komisi?"))await rpc("approve_commission",{p_commission_id:c.id});});
- if(mitraApproved&&c.status==="approved")action("Catat pembayaran",async()=>{const proof=prompt("URL bukti pembayaran (opsional)");if(proof===null)return;if(confirm("Pastikan pembayaran benar-benar telah dilakukan."))await rpc("pay_commission",{p_commission_id:c.id,p_payment_proof_url:proof||null});});
+ if(mitraOperational&&c.status==="pending")action("Setujui komisi",async()=>{if(confirm("Setujui komisi?"))await rpc("approve_commission",{p_commission_id:c.id});});
+ if(mitraOperational&&c.status==="approved")action("Catat pembayaran",async()=>{const proof=prompt("URL bukti pembayaran (opsional)");if(proof===null)return;if(confirm("Pastikan pembayaran benar-benar telah dilakukan."))await rpc("pay_commission",{p_commission_id:c.id,p_payment_proof_url:proof||null});});
  commissionActions.append(operationButton("Riwayat / Koreksi",()=>openCommissionDriverHistory(c.visit_id,c.driver)));
  if(commissionActions.children.length)card.append(actionMenu("Aksi komisi",Array.from(commissionActions.children)));
  }
@@ -3980,7 +3994,7 @@ let registrationCount=null,registrationCountEpoch=0;
 function allRegistrationsOpen(){return !elBDG("mitraAllBody").classList.contains("hidden");}
 function updateAllRegistrationLabel(){const open=allRegistrationsOpen(),b=elBDG("mitraAllToggle");b.textContent=(open?"Tutup Seluruh Registrasi":"Lihat Seluruh Registrasi")+(registrationCount===null?"":" ("+registrationCount.toLocaleString("id-ID")+")")+(open?" ▴":" ▾");b.setAttribute("aria-expanded",String(open));}
 function closeAllRegistrations(){registrationCountEpoch++;registrationCount=null;elBDG("mitraAllBody").classList.add("hidden");mitraAllRegistrations.clear();updateAllRegistrationLabel();}
-async function refreshRegistrationCount(){const epoch=++registrationCountEpoch,partner=mitraId;if(window.currentRole!=="partner_admin"||!mitraApproved||!partner)return;try{const {count,error}=await db.from("visits").select("id",{count:"exact",head:true}).eq("partner_id",partner);if(epoch!==registrationCountEpoch||window.currentRole!=="partner_admin"||mitraId!==partner)return;registrationCount=error?null:count;updateAllRegistrationLabel();}catch(e){if(epoch===registrationCountEpoch){registrationCount=null;updateAllRegistrationLabel();}}}
+async function refreshRegistrationCount(){const epoch=++registrationCountEpoch,partner=mitraId;if(window.currentRole!=="partner_admin"||!mitraOperational||!partner)return;try{const {count,error}=await db.from("visits").select("id",{count:"exact",head:true}).eq("partner_id",partner);if(epoch!==registrationCountEpoch||window.currentRole!=="partner_admin"||mitraId!==partner)return;registrationCount=error?null:count;updateAllRegistrationLabel();}catch(e){if(epoch===registrationCountEpoch){registrationCount=null;updateAllRegistrationLabel();}}}
 elBDG("mitraAllToggle").onclick=()=>{if(window.currentRole!=="partner_admin")return;const open=allRegistrationsOpen();elBDG("mitraAllBody").classList.toggle("hidden",open);updateAllRegistrationLabel();if(open)mitraAllRegistrations.clear();else{mitraAllRegistrations.reload();refreshRegistrationCount();}};
 function refreshOtherCommissionTable(allRegistrations){if(window.currentRole==="partner_admin"){if(allRegistrations)mitraUndetermined.reload();else if(allRegistrationsOpen())mitraAllRegistrations.reload();refreshRegistrationCount();}}
 const mitraSummary = createMitraSummary("mitraSummary");
