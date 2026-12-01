@@ -716,23 +716,6 @@ body > header::after {content:"";position:absolute;inset:0 0 0 auto;width:58%;z-
 body > header .bdg-brand {visibility:visible;position:relative;z-index:1;}
 body > header .bdg-brand img {width:72px;height:72px;object-fit:contain;aspect-ratio:1;}
 @media(max-width:650px){body > header{height:auto;min-height:76px;padding:10px 12px;}body > header::after{width:48%;opacity:.55;}body > header .bdg-brand img{width:52px;height:52px;}}
-/* BDG login blue-green redesign */
-#loginPage:not(.hidden){display:grid;grid-template-columns:minmax(0,1.1fr) minmax(320px,.9fr);max-width:1200px;margin:24px auto;padding:24px;gap:24px;border-radius:24px;background:linear-gradient(135deg,#d8f2ff,#b8e9e8 52%,#d9f9cf);align-items:stretch;}
-#loginPage .bdg-login-hero{display:flex;flex-direction:column;justify-content:space-between;min-height:460px;padding:28px;border-radius:18px;background:linear-gradient(180deg,#087eaeaa,#064d65bb),url("./bdg-panorama.webp?v=6") center / cover;color:white;}
-#loginPage .bdg-login-hero img{width:80px;height:80px;object-fit:contain;}
-#loginPage .bdg-login-hero h2{font-size:clamp(24px,3vw,38px);color:white;margin:12px 0;}
-#loginPage .bdg-login-hero h2 span{color:#ffdf36;}
-#loginPage .bdg-login-hero p{color:white;}
-#loginPage .bdg-login-roles{display:flex;gap:12px;flex-wrap:wrap;}
-#loginPage .bdg-login-roles span{padding:10px 14px;border:1px solid #ffffff88;border-radius:12px;background:#063f5688;font-weight:700;}
-#loginPage > .card{margin:0;padding:28px;border-radius:20px;background:white;box-shadow:0 12px 36px #125c7020;}
-#loginPage #authTitle{font-size:26px;color:#123b60;text-align:center;}
-#loginPage input{border-radius:10px;min-height:44px;}
-#loginPage button.primary{background:linear-gradient(105deg,#0876bd,#168b87,#238b40);color:white;border:0;}
-#loginPage .bdg-social{display:grid;gap:10px;margin-top:18px;}
-#loginPage .bdg-social button{background:white;color:#173a52;border:1px solid #b8c9d5;border-radius:10px;padding:12px;width:100%;}
-#loginPage .bdg-social button:disabled{opacity:.65;cursor:not-allowed;}
-@media(max-width:760px){#loginPage:not(.hidden){grid-template-columns:1fr;margin:12px;padding:12px;gap:12px;}#loginPage .bdg-login-hero{min-height:180px;padding:16px;}#loginPage .bdg-login-hero img{width:52px;height:52px;}#loginPage > .card{padding:20px;}}
 </style>
 </head>
 
@@ -751,7 +734,6 @@ body > header .bdg-brand img {width:72px;height:72px;object-fit:contain;aspect-r
 
 <!-- HALAMAN LOGIN -->
 <div id="loginPage" class="login">
-  <section class="bdg-login-hero"><div><img src="./bdg-gapura-512.png?v=6" alt="BDG"><h2>Bali Driver <span>&amp; Guide</span></h2><p>Sistem Informasi Driver, Guide &amp; Mitra Wisata</p></div><div class="bdg-login-roles"><span>Driver</span><span>Guide</span><span>Mitra Wisata</span></div></section>
   <div class="card">
     <h3 id="authTitle">Login</h3>
 
@@ -828,7 +810,6 @@ body > header .bdg-brand img {width:72px;height:72px;object-fit:contain;aspect-r
   </button>
 </div>
 
-    <div class="bdg-social"><button type="button" disabled>Login dengan Google — segera hadir</button><button type="button" disabled>Login dengan tautan email — segera hadir</button></div>
     <div id="loginMessage" class="message"></div>
   </div>
 </div>
