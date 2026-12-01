@@ -729,6 +729,10 @@ body > header .bdg-brand img {width:72px;height:72px;object-fit:contain;aspect-r
 #qrOwnerList h3{font-size:16px;margin:0 0 8px;}
 #qrOwnerList a{display:block;overflow-wrap:anywhere;font-size:12px;}
 #qrOwnerList .qr-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:10px 0;}
+#qrOwnerList .qr-settings-row{display:flex;align-items:center;gap:8px;margin-top:8px;}
+#qrOwnerList .qr-settings-row .qr-save{flex:0 1 65%;margin:0;}
+#qrOwnerList .qr-enabled{display:inline-flex;align-items:center;gap:4px;flex:0 0 auto;margin:0;padding:0;font-size:11px;white-space:nowrap;}
+#qrOwnerList .qr-enabled input[type=checkbox]{appearance:auto;box-sizing:border-box;width:14px;height:14px;min-width:14px;min-height:0;margin:0;padding:0;accent-color:#2563eb;}
 #qrOwnerList .qr-save{box-sizing:border-box;width:65%;min-width:0;max-width:100%;font-size:12px;padding:6px 8px;min-height:30px;height:auto;white-space:normal;line-height:1.25;}
 #qrOwnerList .qr-actions button{font-size:12px;padding:9px 10px;min-height:38px;}
 #qrOwnerList input[type=url]{width:100%;min-width:0;}
@@ -4167,7 +4171,8 @@ async function loadOwnerQr(){
  generate.onclick=()=>{if(window.currentRole!=="owner")return;try{qrCanvas=drawOwnerQr(row.slug,title.textContent);qrCanvas.style.cssText="display:block;width:100%;max-width:330px;height:auto;margin:auto;border:1px solid #dce5e0;border-radius:10px";qrCanvas.setAttribute("role","img");qrCanvas.setAttribute("aria-label","QR "+title.textContent);preview.replaceChildren(qrCanvas);download.classList.remove("hidden");}catch(e){status.textContent=e.message;}};
  download.onclick=()=>{if(window.currentRole!=="owner"||!qrCanvas)return;const a=document.createElement("a");a.href=qrCanvas.toDataURL("image/png");a.download="BDG-QR-"+row.slug+".png";a.click();};
  qrActions.append(generate,download);
- status.className="qr-status";card.append(title,qrActions,preview,link,count,label,enableLabel,save,status);root.append(card);
+ const settingsRow=document.createElement("div");settingsRow.className="qr-settings-row";enableLabel.className="qr-enabled";settingsRow.append(save,enableLabel);
+ status.className="qr-status";card.append(title,qrActions,preview,link,count,label,settingsRow,status);root.append(card);
  card.onsubmit=async e=>{e.preventDefault();if(window.currentRole!=="owner")return;save.disabled=true;try{const u=new URL(input.value);if(u.protocol!=="https:"||!(u.hostname==="kingdombali.com"||u.hostname.endsWith(".kingdombali.com"))||u.username||u.password||u.port||u.pathname.endsWith("/qr.html"))throw Error("Gunakan URL HTTPS domain Kingdom Bali, bukan halaman pengalihan QR.");const {data,error}=await db.from("bdg_qr_links").update({destination:u.href,enabled:enabled.checked}).eq("slug",row.slug).select("slug").single();if(error||!data)throw error||Error("Akses ditolak");status.textContent="Tersimpan.";}catch(err){status.textContent=err.message;}finally{save.disabled=false;}};
  }
 }
