@@ -765,7 +765,7 @@ body > header .bdg-brand img {width:72px;height:72px;object-fit:contain;aspect-r
   <label for="signupBusinessType">Jenis Usaha *</label><select id="signupBusinessType"><option value="">Pilih jenis usaha</option><option>Objek Wisata</option><option>Restoran</option><option>Toko Oleh-oleh</option><option>Spa & Wellness</option><option>Aktivitas Wisata</option><option>Hotel & Akomodasi</option><option>Lainnya</option></select>
   <label for="signupKabupaten">Kabupaten / Kota *</label><select id="signupKabupaten"><option value="">Pilih kabupaten</option><option>Badung</option><option>Bangli</option><option>Buleleng</option><option>Denpasar</option><option>Gianyar</option><option>Jembrana</option><option>Karangasem</option><option>Klungkung</option><option>Tabanan</option></select>
   <label for="signupAddress">Alamat Usaha *</label><textarea id="signupAddress" maxlength="500" data-bdg-format="title"></textarea>
-  <p class="small">Verifikasi email dan persetujuan Owner wajib sebelum akses penuh Dashboard Mitra.</p>
+  <p class="small">Verifikasi email dan persetujuan Admin wajib sebelum akses penuh Dashboard Mitra.</p>
   </div>
 
   <label>Ulangi Password</label>
@@ -3209,7 +3209,7 @@ function renderMitraIdentity(profile) {
   elBDG("mitraIdentityPhone").textContent=phone;
 }
 function mitraStatusNotice(status) {
-  const label=({approved:"Aktif",pending:"Menunggu persetujuan Owner atau Admin Owner",rejected:"Ditolak",suspended:"Nonaktif"})[status];
+  const label=({approved:"Aktif",pending:"Menunggu persetujuan Admin",rejected:"Ditolak",suspended:"Nonaktif"})[status];
   return label ? "Status: "+label : "";
 }
 function mitraStatusRefresh(refresh) {
@@ -3244,7 +3244,7 @@ async function loadMitraProfile(){
  const {data:auth,error:authError}=await db.auth.getUser();if(authError||!auth.user)throw new Error("Sesi tidak valid");
  const {data:members,error:memberError}=await db.from("partner_users").select("partner_id").eq("user_id",auth.user.id).eq("role","partner_admin");if(memberError)throw memberError;
  if(window.currentRole!=="partner_admin")return;
- if(members.length>1)throw new Error("Akun memiliki beberapa mitra. Hubungi Owner.");
+ if(members.length>1)throw new Error("Akun memiliki beberapa mitra. Hubungi Admin.");
  if(!members.length){elBDG("mitraStatus").textContent="Belum ada objek wisata terdaftar.";elBDG("mitraCreateProfile").classList.remove("hidden");}
  else{
  const {data:p,error}=await db.from("partners").select("id,name,kabupaten,address,contact_name,phone,email,status").eq("id",members[0].partner_id).single();if(error)throw error;
