@@ -729,6 +729,7 @@ body > header .bdg-brand img {width:72px;height:72px;object-fit:contain;aspect-r
 #qrOwnerList h3{font-size:16px;margin:0 0 8px;}
 #qrOwnerList a{display:block;overflow-wrap:anywhere;font-size:12px;}
 #qrOwnerList .qr-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:10px 0;}
+#qrOwnerList .qr-save{box-sizing:border-box;width:65%;min-width:0;max-width:100%;font-size:12px;padding:6px 8px;min-height:30px;height:auto;white-space:normal;line-height:1.25;}
 #qrOwnerList .qr-actions button{font-size:12px;padding:9px 10px;min-height:38px;}
 #qrOwnerList input[type=url]{width:100%;min-width:0;}
 #qrOwnerList .qr-preview:empty{display:none;}
@@ -4156,7 +4157,7 @@ async function loadOwnerQr(){
  const label=document.createElement("label");label.textContent="URL tujuan";
  const input=document.createElement("input");input.type="url";input.required=true;input.maxLength=500;input.value=row.destination;label.append(input);
  const enableLabel=document.createElement("label");const enabled=document.createElement("input");enabled.type="checkbox";enabled.checked=row.enabled;enableLabel.append(enabled,document.createTextNode(" QR aktif"));
- const save=document.createElement("button");save.type="submit";save.textContent="Simpan Pengaturan";save.style.cssText="background:#168343;color:white";
+ const save=document.createElement("button");save.type="submit";save.textContent="Simpan Pengaturan";save.classList.add("qr-save");save.style.cssText=row.slug==="install"?"background:#f5c518;color:#292000;border-color:#f5c518":row.slug==="mitra"?"background:#c8102e;color:#fff":"background:#168343;color:#fff";
  const status=document.createElement("p");status.setAttribute("role","status");
  const qrActions=document.createElement("div");qrActions.className="actions qr-actions";
  const generate=document.createElement("button");generate.type="button";generate.textContent="Generate QR Code";generate.style.cssText=row.slug==="install"?"background:#f5c518;color:#292000;border-color:#f5c518":row.slug==="mitra"?"background:#c8102e;color:#fff":"background:#168343;color:#fff";
