@@ -4120,7 +4120,7 @@ async function loadOwnerQr(){
  root.replaceChildren();
  for(const row of data){
  const card=document.createElement("form");card.className="card";
- const title=document.createElement("h3");title.textContent=({driver:"Driver",mitra:"Mitra Wisata",bdg:"BDG Umum"})[row.slug];
+ const title=document.createElement("h3");title.textContent=({driver:"Driver",mitra:"Mitra Wisata",bdg:"BDG Umum",install:"Instalasi Aplikasi BDG"})[row.slug];
  const link=document.createElement("a");link.href="https://driver.kingdombali.com/qr.html?code="+row.slug;link.textContent=link.href;link.target="_blank";link.rel="noopener noreferrer";
  const count=document.createElement("p");count.textContent="Jumlah akses: "+row.scan_count;
  const label=document.createElement("label");label.textContent="URL tujuan";
