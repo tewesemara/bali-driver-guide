@@ -433,7 +433,7 @@ button:focus-visible { outline:3px solid #499e85; outline-offset:3px; }
 #authTitle { font-size:26px; margin-bottom:8px; }
 .login .actions:first-of-type { display:grid; grid-template-columns:1fr 1fr; padding:5px; background:#edf3f0; border-radius:12px; }
 #showLoginButton,#showSignupButton { background:transparent; color:#426057; }
-.login:has(#signupFields.hidden) #showLoginButton,.login:has(#signupFields:not(.hidden)) #showSignupButton { background:#fff; color:#176b50; box-shadow:0 1px 5px #17362e18; }
+.login:not(:has(#signupChoices:not(.hidden), #signupFields:not(.hidden))) #showLoginButton,.login:has(#signupChoices:not(.hidden), #signupFields:not(.hidden)) #showSignupButton { background:#fff; color:#176b50; box-shadow:0 1px 5px #17362e18; }
 #forgotPasswordButton { background:transparent; color:#176b50; padding-left:0; }
 #togglePassword { background:#edf3f0; flex-shrink:0; }
 .login input { min-width:0; }
@@ -658,7 +658,7 @@ tbody tr:hover {background:#fff9ec;}
 #logoutButton.owner-logout,#logoutButton,#driverLogoutButton,#mitraLogout,.bdg-exit {background:#fff;color:#a30c25;border-color:#c8102e;}
 #logoutButton.owner-logout:hover,#logoutButton:hover,#driverLogoutButton:hover,#mitraLogout:hover,.bdg-exit:hover {background:#fce8eb;}
 .login .actions:first-of-type {background:#f0eeee;}
-.login:has(#signupFields.hidden) #showLoginButton,.login:has(#signupFields:not(.hidden)) #showSignupButton,#forgotPasswordButton {color:#a30c25;}
+.login:not(:has(#signupChoices:not(.hidden), #signupFields:not(.hidden))) #showLoginButton,.login:has(#signupChoices:not(.hidden), #signupFields:not(.hidden)) #showSignupButton,#forgotPasswordButton {color:#a30c25;}
 .detail-header {border-bottom-color:#c8102e;}
 .report-bar {accent-color:#c8102e;}
 
@@ -716,6 +716,11 @@ body > header::after {content:"";position:absolute;inset:0 0 0 auto;width:58%;z-
 body > header .bdg-brand {visibility:visible;position:relative;z-index:1;}
 body > header .bdg-brand img {width:72px;height:72px;object-fit:contain;aspect-ratio:1;}
 @media(max-width:650px){body > header{height:auto;min-height:76px;padding:10px 12px;}body > header::after{width:48%;opacity:.55;}body > header .bdg-brand img{width:52px;height:52px;}}
+/* Authentication navigation: active red, inactive green */
+#loginPage #showLoginButton,#loginPage #showSignupButton {background:#168343;color:#fff;border:0;box-shadow:none;}
+#loginPage:not(:has(#signupChoices:not(.hidden), #signupFields:not(.hidden))) #showLoginButton,
+#loginPage:has(#signupChoices:not(.hidden), #signupFields:not(.hidden)) #showSignupButton {background:#cf1035;color:#fff;}
+#loginPage #showLoginButton:active,#loginPage #showSignupButton:active {background:#cf1035;color:#fff;}
 </style>
 </head>
 
