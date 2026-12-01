@@ -756,6 +756,9 @@ body > header .bdg-brand img {width:72px;height:72px;object-fit:contain;aspect-r
 <button type="button" id="signupDriverChoice" style="width:100%;background:#168343;color:white;border:0;padding:16px;margin-bottom:12px">Daftar sebagai Driver</button>
 <button type="button" id="signupPartnerChoice" style="width:100%;background:#cf1035;color:white;border:0;padding:16px">Daftar sebagai Mitra Wisata</button>
 </div>
+<div id="signupBackRow" class="hidden">
+  <button type="button" id="signupBackChoice" style="margin:12px 0">← Kembali ke pilihan akun</button>
+</div>
 <div id="authCredentials">
 <label>Email</label>
 <input id="email" data-bdg-format="lower" type="email" placeholder="Masukkan email">
@@ -769,7 +772,6 @@ body > header .bdg-brand img {width:72px;height:72px;object-fit:contain;aspect-r
 
 </div>
 <div id="signupFields" class="hidden">
-  <button type="button" id="signupBackChoice" style="margin:12px 0">← Kembali ke pilihan akun</button>
   <div id="signupPartnerFields" class="hidden">
   <label for="signupBusinessName">Nama Usaha *</label><input id="signupBusinessName" maxlength="150" data-bdg-format="title">
   <label for="signupBusinessType">Jenis Usaha *</label><select id="signupBusinessType"><option value="">Pilih jenis usaha</option><option>Objek Wisata</option><option>Restoran</option><option>Toko Oleh-oleh</option><option>Spa & Wellness</option><option>Aktivitas Wisata</option><option>Hotel & Akomodasi</option><option>Lainnya</option></select>
@@ -1600,6 +1602,7 @@ async function login() {
 
 let temporaryPasswordPartnerId = null;
 function showLoginForm() {
+  document.getElementById("signupBackRow").classList.add("hidden");
   temporaryPasswordPartnerId = null;
   document.getElementById("authTitle").textContent = "Login";
   document.getElementById("authCredentials").classList.remove("hidden");
@@ -1621,6 +1624,7 @@ function showLoginForm() {
 /* TAMPILAN PENDAFTARAN */
 
 function showSignupForm() {
+  document.getElementById("signupBackRow").classList.add("hidden");
   publicSignupPartner=null;
   document.getElementById("authTitle").textContent = "Pendaftaran Akun BDG";
   document.getElementById("signupChoices").classList.remove("hidden");
@@ -1663,6 +1667,7 @@ function bindPasswordVisibility(toggleId) {
 
 let publicSignupPartner=null;
 function selectPublicSignup(partner){
+ document.getElementById("signupBackRow").classList.remove("hidden");
  publicSignupPartner=partner;
  document.getElementById("signupPartnerFields").classList.toggle("hidden",!partner);
  document.getElementById("signupChoices").classList.add("hidden");
