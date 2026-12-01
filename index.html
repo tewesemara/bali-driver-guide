@@ -668,6 +668,29 @@ body > header .bdg-brand {position:relative;}
 body > header .bdg-brand h2,body > header .bdg-brand p {text-shadow:0 1px 4px #000;}
 .sidebar {background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20480%20120%22%3E%3Cpath%20fill%3D%22%23151515%22%20d%3D%22M0%20120V105L80%2060%20140%2095%20220%2038%20310%20100%20380%2065%20480%20110V120Z%22%2F%3E%3Cg%20fill%3D%22%23151515%22%3E%3Cpath%20d%3D%22M325%20120V100H300L325%2085H306L325%2072H312L325%2060H316L333%2043%20350%2060H341L354%2072H341L360%2085H341L366%20100H341V120Z%22%2F%3E%3Cpath%20d%3D%22M400%20120V82H380L405%2065%20430%2082H412V120Z%22%2F%3E%3C%2Fg%3E%3Cpath%20d%3D%22M0%20118Q180%20120%20480%208%22%20fill%3D%22none%22%20stroke%3D%22%23ffc107%22%20stroke-width%3D%225%22%2F%3E%3Cpath%20d%3D%22M0%20120Q180%20122%20480%2015%22%20fill%3D%22none%22%20stroke%3D%22%23287451%22%20stroke-width%3D%223%22%2F%3E%3C%2Fsvg%3E"),linear-gradient(160deg,#141414 70%,#20382b);background-repeat:no-repeat;background-position:right bottom,center;background-size:100% auto,cover;}
 @media(max-width:650px){body > header {background-size:auto 70%,cover;} .sidebar {background-image:linear-gradient(160deg,#141414 70%,#20382b);}}
+/* Executive dashboard layout v2 */
+body > header {padding:12px 24px;min-height:76px;}
+body > header h2 {font-weight:800;}
+.sidebar {width:220px;min-height:calc(100vh - 76px);}
+.main-content {padding:18px; }
+.main-content > .topbar,.mitra-identity-surface,#driverDashboard > .topbar {border:1px solid #edc5ca;border-radius:14px;background:linear-gradient(165deg,#fff 85%,#ffc107 86%,#287451 90%,#146a32 100%);padding:16px 20px;}
+#dashboardStats .stat-card {min-height:112px;display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:6px 10px;}
+#dashboardStats .stat-card::before {grid-row:1 / 3;margin:0;background:#c8102e;color:#fff;content:"▦";}
+#dashboardStats .stat-card:nth-child(even)::before {background:#ffc107;color:#191919;}
+#dashboardStats .stat-value {margin:0;grid-column:2;}
+.stat-card {background:linear-gradient(165deg,#fff 86%,#ffc107 87%,#287451 91%,#146a32 100%);box-shadow:0 3px 8px #0002;}
+#dashboardStats .stat-card:nth-child(1){order:0} #dashboardStats .stat-card:nth-child(5){order:1} #dashboardStats .stat-card:nth-child(6){order:2} #dashboardStats .stat-card:nth-child(7){order:3} #dashboardStats .stat-card:nth-child(2),#dashboardStats .stat-card:nth-child(3),#dashboardStats .stat-card:nth-child(4){order:4}
+#partnerDashboard:not(.hidden),#driverDashboard:not(.hidden) {max-width:none!important;margin:0!important;padding:18px 18px 18px 238px!important;min-height:calc(100vh - 76px);position:relative;}
+#mitraMenu:not(.hidden),#driverDashboard > .executive-driver-nav {position:absolute;left:0;top:0;bottom:0;width:220px;margin:0;padding:18px 12px;border:0;border-radius:0;background:linear-gradient(155deg,#151515 75%,#234b35);display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:6px;}
+#mitraMenu button,#driverDashboard > .executive-driver-nav button {text-align:left;background:transparent;color:white;width:100%;}
+#mitraMenu button[aria-current="page"],#driverDashboard > .executive-driver-nav button:first-of-type {background:#c8102e;color:white;box-shadow:inset 4px 0 #ffc107;outline:none;}
+.executive-nav-title {color:#ffc107;font-size:13px;font-weight:800;padding:8px;}
+.executive-shortcuts {display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:14px 0;}
+.executive-shortcuts button {background:#fff;color:#191919;border:1px solid #ddd;border-left:4px solid #c8102e;box-shadow:0 2px 5px #0001;text-align:left;padding:14px;}
+.executive-shortcuts button:hover {background:#fff4d4;}
+#driverDashboard .driver-total {background:linear-gradient(165deg,#fff 85%,#ffc107 86%,#287451 92%);border:1px solid #ddd;box-shadow:0 2px 6px #0001;padding:16px;}
+@media(max-width:850px){#partnerDashboard:not(.hidden),#driverDashboard:not(.hidden){padding:12px!important;}#mitraMenu:not(.hidden),#driverDashboard > .executive-driver-nav{position:static;width:100%;flex-direction:row;overflow:auto;margin-bottom:12px;border-radius:10px;}#mitraMenu button,#driverDashboard > .executive-driver-nav button{width:auto;flex:none;} .executive-nav-title{display:none;}}
+@media(max-width:650px){.sidebar{width:100%;min-height:0}.main-content{padding:12px}#dashboardStats .stat-card{grid-template-columns:1fr;min-height:100px;}#dashboardStats .stat-card::before{display:none}#dashboardStats .stat-value{grid-column:1;}}
 </style>
 </head>
 
@@ -880,7 +903,7 @@ body > header .bdg-brand h2,body > header .bdg-brand p {text-shadow:0 1px 4px #0
 
       </div>
 
-      <div id="statsMessage" class="small" style="margin-bottom:15px"></div>
+      <div id="statsMessage" class="small" style="margin-bottom:15px"></div><div class="executive-shortcuts"><button type="button" onclick="showPage('page-drivers')">Kelola Driver →</button><button type="button" onclick="showPage('page-partners')">Kelola Mitra →</button><button type="button" onclick="showPage('page-commissions')">Kelola Komisi →</button><button type="button" onclick="showPage('page-reports')">Laporan →</button></div>
 
     </section>
 
@@ -1244,7 +1267,7 @@ body > header .bdg-brand h2,body > header .bdg-brand p {text-shadow:0 1px 4px #0
 
 <!-- DASHBOARD DRIVER -->
 
-<div id="driverDashboard" class="hidden">
+<div id="driverDashboard" class="hidden"><nav class="executive-driver-nav" aria-label="Menu Driver"><div class="executive-nav-title">DASHBOARD DRIVER</div><button type="button" onclick="document.getElementById('driverDashboard').scrollIntoView()">Dashboard</button><button type="button" onclick="document.getElementById('driverHistory').scrollIntoView()">Laporan Kunjungan</button><button type="button" onclick="document.getElementById('driverCommissionDetails').open=true;document.getElementById('driverCommissionDetails').scrollIntoView()">Riwayat Komisi</button><button type="button" onclick="document.getElementById('driverSettings').open=true;document.getElementById('driverSettings').scrollIntoView()">Pengaturan</button><button type="button" onclick="document.getElementById('driverLogoutButton').click()">Keluar</button></nav>
 
   <div class="card topbar">
     <div class="bdg-brand">
@@ -1350,7 +1373,7 @@ body > header .bdg-brand h2,body > header .bdg-brand p {text-shadow:0 1px 4px #0
     <button id="mitraLogout" class="danger">Keluar</button>
     <div id="mitraStatusRow" class="mitra-status-row"><p id="mitraStatus" role="status" class="small"></p></div>
   </div>
-</div><nav class="card actions mitra-menu hidden" id="mitraMenu" aria-label="Menu Admin Mitra">
+</div><nav class="card actions mitra-menu hidden" id="mitraMenu" aria-label="Menu Admin Mitra"><div class="executive-nav-title">DASHBOARD MITRA</div>
   <button type="button" class="secondary" data-mitra-page="mitraHome">Dashboard</button>
   <button type="button" class="secondary" data-mitra-page="mitraSearchPanel" data-active-mitra>Registrasi Driver</button>
   <button type="button" class="secondary" data-mitra-page="mitraToday" data-active-mitra>Kunjungan Hari Ini</button>
