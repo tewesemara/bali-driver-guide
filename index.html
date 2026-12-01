@@ -711,10 +711,10 @@ body > header .bdg-brand img,#driverDashboard .bdg-brand img {width:72px;height:
 @media(max-width:650px){body > header{min-height:64px;}body > header .bdg-brand img{width:52px;height:52px;}}
 
 /* Panorama header: final approved full banner */
-body > header {position:relative;overflow:hidden;box-sizing:border-box;min-height:0;height:auto;aspect-ratio:2112 / 356;padding:0;background:#101010 url("./bdg-header-final.webp?v=5") center / contain no-repeat;border-bottom:0;}
+body > header {position:relative;overflow:hidden;box-sizing:border-box;min-height:0;height:clamp(76px,8vw,100px);aspect-ratio:auto;padding:0;background:#101010 url("./bdg-header-final.webp?v=5") center / contain no-repeat;border-bottom:0;}
 body > header::after {content:none;}
 body > header .bdg-brand {visibility:hidden;}
-@media(max-width:650px){body > header{aspect-ratio:auto;min-height:64px;padding:10px 12px;background:linear-gradient(100deg,#151515,#681019); }body > header .bdg-brand{visibility:visible;}}
+@media(max-width:650px){body > header{aspect-ratio:auto;height:auto;min-height:64px;padding:10px 12px;background:linear-gradient(100deg,#151515,#681019); }body > header .bdg-brand{visibility:visible;}}
 </style>
 </head>
 
