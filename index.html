@@ -704,10 +704,11 @@ body > header h2 span {color:#ffc107;}
 .stat-card,#driverDashboard .driver-total,.main-content > .topbar,.mitra-identity-surface,#driverDashboard > .topbar {background:linear-gradient(165deg,#fff 92%,#ffc107 93%,#8BCF36 95%,#65A91F 99%);border-bottom:3px solid #8BCF36;}
 @media(max-width:650px){body > header{background-size:auto 75%,cover;padding:10px 12px;}body > header .bdg-brand img{width:76px;height:42px;}body > header .bdg-brand > div{padding-left:8px;}body > header p{font-size:11px;}}
 /* Official BDG brand assets */
-body > header {background:#151515 url("./bdg-header.webp?v=4") left center / 100% 100% no-repeat;min-height:clamp(75px,9vw,150px);}
-body > header .bdg-brand {visibility:hidden;}
-#driverDashboard .bdg-brand img {width:48px;height:48px;object-fit:contain;}
-@media(max-width:650px){body > header{background-image:none;min-height:64px;}body > header .bdg-brand{visibility:visible;}body > header .bdg-brand img{width:48px;height:48px;}}
+body > header {min-height:88px;background-color:#151515;}
+body > header .bdg-brand {visibility:visible;position:relative;z-index:1;}
+body > header .bdg-brand img,#driverDashboard .bdg-brand img {width:72px;height:72px;aspect-ratio:1 / 1;object-fit:contain;flex-shrink:0;border:0;border-radius:12px;background:transparent;}
+#driverDashboard .bdg-brand img {width:48px;height:48px;}
+@media(max-width:650px){body > header{min-height:64px;}body > header .bdg-brand img{width:52px;height:52px;}}
 </style>
 </head>
 
