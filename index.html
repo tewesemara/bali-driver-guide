@@ -758,6 +758,15 @@ body > header .bdg-brand img {width:72px;height:72px;object-fit:contain;aspect-r
 </div>
 
 <div id="signupFields" class="hidden">
+  <label>Jenis akun</label>
+  <div class="actions"><button type="button" id="signupDriverChoice" class="primary" aria-pressed="true">Daftar sebagai Driver</button><button type="button" id="signupPartnerChoice" class="secondary" aria-pressed="false">Daftar sebagai Mitra Wisata</button></div>
+  <div id="signupPartnerFields" class="hidden">
+  <label for="signupBusinessName">Nama Usaha *</label><input id="signupBusinessName" maxlength="150" data-bdg-format="title">
+  <label for="signupBusinessType">Jenis Usaha *</label><select id="signupBusinessType"><option value="">Pilih jenis usaha</option><option>Objek Wisata</option><option>Restoran</option><option>Toko Oleh-oleh</option><option>Spa & Wellness</option><option>Aktivitas Wisata</option><option>Hotel & Akomodasi</option><option>Lainnya</option></select>
+  <label for="signupKabupaten">Kabupaten / Kota *</label><select id="signupKabupaten"><option value="">Pilih kabupaten</option><option>Badung</option><option>Bangli</option><option>Buleleng</option><option>Denpasar</option><option>Gianyar</option><option>Jembrana</option><option>Karangasem</option><option>Klungkung</option><option>Tabanan</option></select>
+  <label for="signupAddress">Alamat Usaha *</label><textarea id="signupAddress" maxlength="500" data-bdg-format="title"></textarea>
+  <p class="small">Verifikasi email dan persetujuan Owner wajib sebelum akses penuh Dashboard Mitra.</p>
+  </div>
 
   <label>Ulangi Password</label>
   <input id="confirmPassword" type="password"
@@ -1637,6 +1646,15 @@ function bindPasswordVisibility(toggleId) {
 
 /* PENDAFTARAN DRIVER */
 
+let publicSignupPartner=false;
+function selectPublicSignup(partner){
+ publicSignupPartner=partner;
+ document.getElementById("signupPartnerFields").classList.toggle("hidden",!partner);
+ for(const [id,active] of [["signupDriverChoice",!partner],["signupPartnerChoice",partner]]){const b=document.getElementById(id);b.className=active?"primary":"secondary";b.setAttribute("aria-pressed",String(active));}
+ document.getElementById("signupVerificationHelp").textContent=partner?"Nomor WhatsApp penanggung jawab usaha.":"Nomor WhatsApp digunakan untuk kontak dan pencocokan data Driver.";
+}
+document.getElementById("signupDriverChoice").onclick=()=>selectPublicSignup(false);
+document.getElementById("signupPartnerChoice").onclick=()=>selectPublicSignup(true);
 async function signup() {
   ["email", "signupName", "signupWhatsApp"].forEach(id => formatInput(document.getElementById(id)));
   const email = document.getElementById("email").value.trim();
@@ -1670,14 +1688,18 @@ async function signup() {
     return;
   }
 
+  const partner=publicSignupPartner;
+  const details=partner?{businessName:document.getElementById("signupBusinessName").value.trim(),businessType:document.getElementById("signupBusinessType").value,kabupaten:document.getElementById("signupKabupaten").value,address:document.getElementById("signupAddress").value.trim()}:{};
+  if(partner&&Object.values(details).some(v=>!v)){message("loginMessage","Lengkapi data usaha Mitra.","error");return;}
   button.disabled = true;
-  message("loginMessage", "Sedang membuat akun Driver...");
+  message("loginMessage", partner?"Sedang membuat akun Mitra...":"Sedang membuat akun Driver...");
 
   try {
-    const result = await invokeInvitation("driver-onboarding",{
-      email,password,confirmation:confirmPassword,fullName,whatsapp
+    const result = await invokeInvitation(partner?"partner-public-onboarding":"driver-onboarding",{
+      email,password,confirmation:confirmPassword,fullName,whatsapp,...details
     });
-    for (const id of ["password","confirmPassword","signupName","signupWhatsApp"]) elBDG(id).value = "";
+    for (const id of ["password","confirmPassword","signupName","signupWhatsApp","signupBusinessName","signupBusinessType","signupKabupaten","signupAddress"]) elBDG(id).value = "";
+    selectPublicSignup(false);
     showLoginForm();
     message("loginMessage",result.message,result.sent === false ? "error" : "success");
   } catch (error) {
