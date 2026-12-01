@@ -5,9 +5,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bali Driver & Guide</title>
-<link rel="manifest" href="./manifest.webmanifest?v=2">
-<link rel="icon" href="./bdg-gapura-192.png" type="image/png" sizes="192x192">
-<link rel="apple-touch-icon" href="./bdg-gapura-192.png">
+<link rel="manifest" href="./manifest.webmanifest?v=4">
+<link rel="icon" href="./bdg-gapura-192.png?v=4" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="./bdg-gapura-192.png?v=4">
 <meta name="theme-color" content="#141414">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="BDG">
@@ -625,6 +625,7 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 #ownerPreviewDialog .preview-heading h2 {margin:0;font-size:20px;}
 #ownerPreviewDialog .preview-header p {margin:6px 0;}
 #ownerPreviewDialog .actions .secondary {background:#dcece4;color:#245743;}
+
 /* BDG Premium Executive — visual theme only */
 :root { --bdg-ink:#191919; --bdg-line:#e4dfe0; --bdg-red:#c8102e; --bdg-gold:#ffc107; --bdg-green:#287451; }
 body {background:#f6f6f7;color:var(--bdg-ink);}
@@ -668,6 +669,7 @@ body > header .bdg-brand {position:relative;}
 body > header .bdg-brand h2,body > header .bdg-brand p {text-shadow:0 1px 4px #000;}
 .sidebar {background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20480%20120%22%3E%3Cpath%20fill%3D%22%23151515%22%20d%3D%22M0%20120V105L80%2060%20140%2095%20220%2038%20310%20100%20380%2065%20480%20110V120Z%22%2F%3E%3Cg%20fill%3D%22%23151515%22%3E%3Cpath%20d%3D%22M325%20120V100H300L325%2085H306L325%2072H312L325%2060H316L333%2043%20350%2060H341L354%2072H341L360%2085H341L366%20100H341V120Z%22%2F%3E%3Cpath%20d%3D%22M400%20120V82H380L405%2065%20430%2082H412V120Z%22%2F%3E%3C%2Fg%3E%3Cpath%20d%3D%22M0%20118Q180%20120%20480%208%22%20fill%3D%22none%22%20stroke%3D%22%23ffc107%22%20stroke-width%3D%225%22%2F%3E%3Cpath%20d%3D%22M0%20120Q180%20122%20480%2015%22%20fill%3D%22none%22%20stroke%3D%22%23287451%22%20stroke-width%3D%223%22%2F%3E%3C%2Fsvg%3E"),linear-gradient(160deg,#141414 70%,#20382b);background-repeat:no-repeat;background-position:right bottom,center;background-size:100% auto,cover;}
 @media(max-width:650px){body > header {background-size:auto 70%,cover;} .sidebar {background-image:linear-gradient(160deg,#141414 70%,#20382b);}}
+
 /* Executive dashboard layout v2 */
 body > header {padding:12px 24px;min-height:76px;}
 body > header h2 {font-weight:800;}
@@ -701,6 +703,11 @@ body > header h2 span {color:#ffc107;}
 .sidebar {border-bottom:3px solid #8BCF36;background-image:linear-gradient(160deg,#151515 82%,#354c24);}
 .stat-card,#driverDashboard .driver-total,.main-content > .topbar,.mitra-identity-surface,#driverDashboard > .topbar {background:linear-gradient(165deg,#fff 92%,#ffc107 93%,#8BCF36 95%,#65A91F 99%);border-bottom:3px solid #8BCF36;}
 @media(max-width:650px){body > header{background-size:auto 75%,cover;padding:10px 12px;}body > header .bdg-brand img{width:76px;height:42px;}body > header .bdg-brand > div{padding-left:8px;}body > header p{font-size:11px;}}
+/* Official BDG brand assets */
+body > header {background:#151515 url("./bdg-header.webp?v=4") left center / 100% 100% no-repeat;min-height:clamp(75px,9vw,150px);}
+body > header .bdg-brand {visibility:hidden;}
+#driverDashboard .bdg-brand img {width:48px;height:48px;object-fit:contain;}
+@media(max-width:650px){body > header{background-image:none;min-height:64px;}body > header .bdg-brand{visibility:visible;}body > header .bdg-brand img{width:48px;height:48px;}}
 </style>
 </head>
 
@@ -708,7 +715,7 @@ body > header h2 span {color:#ffc107;}
 
 <header>
   <div class="bdg-brand">
-    <img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20150%2072%22%3E%3Cpath%20d%3D%22M45%2026L78%205%20116%2028%2098%2022%2078%2012%2061%2024Z%22%20fill%3D%22%23ffc107%22%20stroke%3D%22white%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20fill%3D%22white%22%20d%3D%22M24%2059V49H12L24%2041H15L24%2034H18L24%2027H20L28%2015%2036%2027H32L38%2034H32L41%2041H32L44%2049H32V59Z%22%2F%3E%3Ctext%20x%3D%2239%22%20y%3D%2253%22%20font-family%3D%22Arial%2Csans-serif%22%20font-weight%3D%22900%22%20font-style%3D%22italic%22%20font-size%3D%2235%22%20fill%3D%22white%22%3EBDG%3C%2Ftext%3E%3Cpath%20d%3D%22M5%2066Q55%2052%20142%2060%22%20fill%3D%22none%22%20stroke%3D%22%23ffc107%22%20stroke-width%3D%224%22%2F%3E%3Cpath%20d%3D%22M35%2068Q85%2058%20145%2063%22%20fill%3D%22none%22%20stroke%3D%22%23d00019%22%20stroke-width%3D%223%22%2F%3E%3C%2Fsvg%3E" width="48" height="48" alt="">
+    <img src="./bdg-gapura-192.png?v=4" width="48" height="48" alt="">
     <div>
       <h2>Bali Driver <span>&amp; Guide</span></h2>
       <p>Sistem Informasi Driver &amp; Mitra Wisata</p>
@@ -1281,7 +1288,7 @@ body > header h2 span {color:#ffc107;}
 
   <div class="card topbar">
     <div class="bdg-brand">
-      <img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20150%2072%22%3E%3Cpath%20d%3D%22M45%2026L78%205%20116%2028%2098%2022%2078%2012%2061%2024Z%22%20fill%3D%22%23ffc107%22%20stroke%3D%22white%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20fill%3D%22white%22%20d%3D%22M24%2059V49H12L24%2041H15L24%2034H18L24%2027H20L28%2015%2036%2027H32L38%2034H32L41%2041H32L44%2049H32V59Z%22%2F%3E%3Ctext%20x%3D%2239%22%20y%3D%2253%22%20font-family%3D%22Arial%2Csans-serif%22%20font-weight%3D%22900%22%20font-style%3D%22italic%22%20font-size%3D%2235%22%20fill%3D%22white%22%3EBDG%3C%2Ftext%3E%3Cpath%20d%3D%22M5%2066Q55%2052%20142%2060%22%20fill%3D%22none%22%20stroke%3D%22%23ffc107%22%20stroke-width%3D%224%22%2F%3E%3Cpath%20d%3D%22M35%2068Q85%2058%20145%2063%22%20fill%3D%22none%22%20stroke%3D%22%23d00019%22%20stroke-width%3D%223%22%2F%3E%3C%2Fsvg%3E" width="40" height="40" alt="">
+      <img src="./bdg-gapura-192.png?v=4" width="40" height="40" alt="">
       <div>
         <h3>Bali Driver &amp; Guide</h3>
         <div class="small">Dashboard Driver</div>
