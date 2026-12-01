@@ -4135,7 +4135,7 @@ async function loadOwnerQr(){
  if(window.currentRole!=="owner")return;
  if(error){root.textContent=error.message;return;}
  root.replaceChildren();
- for(const row of data){
+ for(const row of data.filter(row=>row.slug!=="bdg")){
  const card=document.createElement("form");card.className="card";
  const title=document.createElement("h3");title.textContent=({driver:"Driver",mitra:"Mitra Wisata",bdg:"BDG Umum",install:"Instalasi Aplikasi BDG"})[row.slug];
  const link=document.createElement("a");link.href="https://driver.kingdombali.com/qr.html?code="+row.slug;link.textContent=link.href;link.target="_blank";link.rel="noopener noreferrer";
