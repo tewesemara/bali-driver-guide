@@ -1595,6 +1595,9 @@ async function login() {
       throw new Error("Data profil akun tidak ditemukan.");
     }
 
+    if (data.user.app_metadata?.bdg_public_partner && profile?.role !== "partner_admin") {
+      throw new Error("Akun Mitra belum terhubung dengan benar. Hubungi Admin BDG.");
+    }
     if (showAdminPasswordSetup(data.user, profile)) return;
 
     if (
@@ -2627,7 +2630,10 @@ async function startApp() {
         .eq("id", user.id)
         .single();
 
-      if (profile && showAdminPasswordSetup(user, profile)) return;
+      if (user.app_metadata?.bdg_public_partner && profile?.role !== "partner_admin") {
+      throw new Error("Akun Mitra belum terhubung dengan benar. Hubungi Admin BDG.");
+    }
+    if (profile && showAdminPasswordSetup(user, profile)) return;
 
       if (adminInvitationPage && profile?.role === "user") {
         showRecoveryForm();
@@ -3318,7 +3324,8 @@ function mitraStatusRefresh(refresh) {
 let mitraBusy=false;
 async function openMitraDashboard(){
  window.currentRole="partner_admin";
- for(const id of ["dashboard","driverDashboard","loginPage"])elBDG(id).classList.add("hidden");
+ driverProfileRequest++;
+ for(const id of ["dashboard","driverDashboard","driverProfileGate","loginPage"])elBDG(id).classList.add("hidden");
  elBDG("partnerDashboard").classList.remove("hidden");
  showMitraPage("mitraHome");
  await loadMitraProfile();
@@ -3500,6 +3507,7 @@ function fetchOwnDriverProfile() {
   return db.from("drivers").select("id,name,kabupaten,address,vehicle_type,plate_no").maybeSingle();
 }
 function openDriverDashboard() {
+  if (window.currentRole !== "driver") return;
   elBDG("driverProfileGate").classList.add("hidden");
   elBDG("driverDashboard").classList.remove("hidden");
   loadCommissionPanel("driverCommission");
@@ -3508,6 +3516,7 @@ function openDriverDashboard() {
   driverHistory.reload();
 }
 async function checkDriverProfile() {
+  if (window.currentRole !== "driver") return;
   const request = ++driverProfileRequest;
   const current = () => request === driverProfileRequest && window.currentRole === "driver";
   const progress = elBDG("driverProfileProgress");
