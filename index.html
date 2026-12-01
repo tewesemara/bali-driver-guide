@@ -711,11 +711,10 @@ body > header .bdg-brand img,#driverDashboard .bdg-brand img {width:72px;height:
 @media(max-width:650px){body > header{min-height:64px;}body > header .bdg-brand img{width:52px;height:52px;}}
 
 /* Panorama header: isolate scenic right side of approved artwork */
-body > header {position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(100deg,#151515 0%,#151515 34%,#351418 65%,#a10d17 100%);}
-body > header::after {content:"";position:absolute;inset:0 0 0 auto;width: min(48%,560px);height:100%;pointer-events:none;z-index:-1;background-image:url("./bdg-header.webp?v=4");background-repeat:no-repeat;background-size:auto 100%;background-position:right center;mask-image:linear-gradient(to right,transparent 0%,#000 32%);-webkit-mask-image:linear-gradient(to right,transparent 0%,#000 32%);}
-/* Artwork occupies the final 30% of the original wide banner; clip away embedded title. */
-body > header::after {width:min(34%, calc(clamp(88px, 7vw, 110px) * 1.65));background-size:auto 100%;}
-@media(max-width:650px){body > header::after{width: min(30%,105px);opacity:.65;}}
+body > header {position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(100deg,#151515 0%,#151515 30%,#351418 62%,#a10d17 100%);}
+body > header::after {content:"";position:absolute;inset:0 0 0 auto;width:min(48%,260px);height:100%;pointer-events:none;z-index:-1;background-image:url("./bdg-header.webp?v=4");background-repeat:no-repeat;background-size:auto 135%;background-position:right 58%;mask-image:linear-gradient(to right,transparent 0%,#000 35%);-webkit-mask-image:linear-gradient(to right,transparent 0%,#000 35%);}
+@media(min-width:1000px){body > header::after{width: min(40%,310px);background-size:auto 155%;}}
+@media(max-width:650px){body > header::after{width:min(32%,125px);background-size:auto 115%;opacity:.65;}}
 </style>
 </head>
 
