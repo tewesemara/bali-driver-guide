@@ -353,6 +353,9 @@ const commissionLabels = {
 function createVisitPanel(id, partner, today = false, undetermined = false, allRegistrations = false) {
   const title = allRegistrations ? "Seluruh Registrasi Driver" : undetermined ? "Input Komisi Kunjungan" : today ? "Kunjungan hari ini" : "Riwayat kunjungan";
   const date=operationNode("input");date.type="date";date.value=baliDate();
+  const visitPeriod=operationNode("select");
+  for(const [value,label] of [["today","Hari ini"],["yesterday","Kemarin"],["week","Minggu ini"],["month","Bulan ini"],["year","Tahun ini"],["custom","Pilih tanggal"],["all","Semua waktu"]]){const o=operationNode("option",label);o.value=value;visitPeriod.append(o);}
+  visitPeriod.value=today?"today":"all";
   const panel=operationPanel(id, title, async (reload, current, status) => {
     const partnerId = mitraId;
     let visits;
@@ -361,7 +364,10 @@ function createVisitPanel(id, partner, today = false, undetermined = false, allR
       if (!mitraApproved || !partnerId) return operationNode("p", "Riwayat tersedia setelah persetujuan Mitra.");
       visits = await operationPages(() => {
         let query = db.rpc("partner_visit_rows_with_reference", {p_partner_id: partnerId}).order("created_at", {ascending:false}).order("id");
-        if (today) query = query.eq("visit_date", date.value || baliDate());
+        if (!undetermined && visitPeriod.value!=="all") {
+          const [from,to]=driverActivityRange(visitPeriod.value,baliDate(),date.value,date.value);
+          query=query.gte("visit_date",from).lte("visit_date",to);
+        }
         if (undetermined && !allRegistrations) query = query.eq("visit_date", commissionFilterDate());
         return query;
       });
@@ -427,7 +433,13 @@ function createVisitPanel(id, partner, today = false, undetermined = false, allR
     }));
     if(partner&&undetermined){const section=operationNode("div");section.append(operationNode("p",`Menampilkan ${visits.length} dari ${total} kunjungan`),table);return section;}if(partner&&!undetermined){const section=operationNode("div");section.append(summary,table);return section;}return table;
   });
-  if(today&&partner){const label=operationNode("label","Tanggal kunjungan");label.append(date);panel.controls.prepend(label);date.onchange=()=>{if(!date.value)date.value=baliDate();panel.reload();};const reload=panel.reload;panel.reload=()=>{if(!date.value)date.value=baliDate();return reload();};const clear=panel.clear;panel.clear=()=>{date.value=baliDate();clear();};}
+  if(partner&&!undetermined){
+    const label=operationNode("label","Rentang waktu kunjungan");label.append(visitPeriod);
+    const dateLabel=operationNode("label","Tanggal kunjungan");dateLabel.append(date);dateLabel.classList.add("hidden");
+    panel.controls.classList.add("visit-period-controls");panel.controls.prepend(label,dateLabel);
+    visitPeriod.onchange=()=>{dateLabel.classList.toggle("hidden",visitPeriod.value!=="custom");panel.reload();};
+    date.onchange=()=>{if(!date.value)date.value=baliDate();panel.reload();};
+  }
   return panel;
 }
 
@@ -608,7 +620,7 @@ function createMitraSummary(id) {
 
 function createDriverHistory(id) {
   const period = operationNode("select");
-  for (const [value, label] of [["day", "Harian"], ["month", "Bulanan"], ["year", "Tahunan"], ["all", "Semua waktu"]]) {
+  for (const [value, label] of [["today","Hari ini"],["yesterday","Kemarin"],["week","Minggu ini"],["currentMonth","Bulan ini"],["currentYear","Tahun ini"],["day","Harian"],["month","Bulanan"],["year","Tahunan"],["all","Semua waktu"]]) {
     const option = operationNode("option", label);
     option.value = value;
     period.append(option);
@@ -626,7 +638,9 @@ function createDriverHistory(id) {
     if (!date.value) date.value = baliDate();
     const mode = period.value;
     let from = date.value, to = date.value;
-    if (mode === "month") {
+    if (["today","yesterday","week","currentMonth","currentYear"].includes(mode)) {
+      [from,to]=driverActivityRange(({currentMonth:"month",currentYear:"year"})[mode]||mode,baliDate());
+    } else if (mode === "month") {
       const [year, month] = date.value.split("-").map(Number);
       const endOfMonth = new Date(0);
       endOfMonth.setUTCFullYear(year, month, 0);
@@ -673,7 +687,7 @@ function createDriverHistory(id) {
   panel.controls.classList.add("driver-period");
   panel.controls.prepend(periodLabel, dateLabel);
   period.onchange = () => {
-    dateLabel.classList.toggle("hidden", period.value === "all");
+    dateLabel.classList.toggle("hidden", !["day","month","year"].includes(period.value));
     panel.reload();
   };
   date.onchange = panel.reload;
