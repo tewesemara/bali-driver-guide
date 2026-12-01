@@ -7,25 +7,19 @@
   "scope": "./",
   "display": "standalone",
   "background_color": "#f2f5f4",
-  "theme_color": "#123b35",
+  "theme_color": "#141414",
   "icons": [
     {
-      "src": "bdg-gapura-192.png",
+      "src": "bdg-gapura-192.png?v=4",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "bdg-gapura-512.png",
+      "src": "bdg-gapura-512.png?v=4",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
-    },
-    {
-      "src": "bdg-gapura-maskable-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
     }
   ]
 }
