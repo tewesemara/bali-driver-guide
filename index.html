@@ -772,17 +772,18 @@ body > header .bdg-brand img {width:72px;height:72px;object-fit:contain;aspect-r
 
 </div>
 <div id="signupFields" class="hidden">
+  <label>Ulangi Password</label>
+  <input id="confirmPassword" type="password"
+    placeholder="Ulangi password">
   <div id="signupPartnerFields" class="hidden">
   <label for="signupBusinessName">Nama Usaha *</label><input id="signupBusinessName" maxlength="150" data-bdg-format="title">
   <label for="signupBusinessType">Jenis Usaha *</label><select id="signupBusinessType"><option value="">Pilih jenis usaha</option><option>Objek Wisata</option><option>Restoran</option><option>Toko Oleh-oleh</option><option>Spa & Wellness</option><option>Aktivitas Wisata</option><option>Hotel & Akomodasi</option><option>Lainnya</option></select>
   <label for="signupKabupaten">Kabupaten / Kota *</label><select id="signupKabupaten"><option value="">Pilih kabupaten</option><option>Badung</option><option>Bangli</option><option>Buleleng</option><option>Denpasar</option><option>Gianyar</option><option>Jembrana</option><option>Karangasem</option><option>Klungkung</option><option>Tabanan</option></select>
-  <label for="signupAddress">Alamat Usaha *</label><textarea id="signupAddress" maxlength="500" data-bdg-format="title"></textarea>
+  <label for="signupAddress">Alamat Usaha *</label><textarea id="signupAddress" maxlength="500" data-bdg-format="title" style="box-sizing:border-box;width:100%;min-height:80px;padding:12px;border:1px solid #c5d8ce;border-radius:10px;resize:vertical"></textarea>
   <p class="small">Verifikasi email dan persetujuan Admin wajib sebelum akses penuh Dashboard Mitra.</p>
   </div>
 
-  <label>Ulangi Password</label>
-  <input id="confirmPassword" type="password"
-    placeholder="Ulangi password">
+
 
   <label>Nama Lengkap</label>
   <input id="signupName" data-bdg-format="title" type="text"
@@ -1667,6 +1668,8 @@ function bindPasswordVisibility(toggleId) {
 
 let publicSignupPartner=null;
 function selectPublicSignup(partner){
+ document.getElementById("togglePassword").setAttribute("aria-controls","password confirmPassword");
+ setPasswordVisibility("togglePassword",false);
  document.getElementById("signupBackRow").classList.remove("hidden");
  publicSignupPartner=partner;
  document.getElementById("signupPartnerFields").classList.toggle("hidden",!partner);
