@@ -4111,6 +4111,23 @@ async function openOwnerPreview(kind,id) {
   show(pages[0]);
 }
 
+// ISO QR matrices for the four permanent redirect addresses. The destination remains editable in Supabase.
+const bdgQrMatrices={"driver":"/uokP8FgaRBuvBuLt0kilduq8uLsE5J5B/qqqv4AODAAn5HTy/itmYcWkvpzroR5Tl+6f5IaJKSuIkobgOApcmSt5kAbfABOnxX46OXdqhi8UdBpYRlWCjVowsjHp58iVaIl2q2Z+YBRkEU/osxqkFGSceutpz+V16D6nuhLXn8Ek2Q//srRuAA=","mitra":"/nC7P8EQ1xButKeLt1QGVduq/NLsFpCBB/qqqv4B1TgAvlRRvjhCfJtQyfE6j7eN7dbmuKTD6kkdrnwfqcRAYkjcZpdCWNqoXpvt2UuGxKHTn+ktgj3EbrxZBkxoww04qTwely5S/ABrPkX/nXBq0FuvsfuvqS/d1asCfuquM8kEXkzc/oFD8QA=","bdg":"/ii/P8EI1BBusqcLt1oGVdurfNLsF1CBB/qqqv4BtTgAvlRRvjT+fpt7t/G6iaWNrdQsOKTHwkkNr53HqcVgbkjcXltCWJI2XpvowMqGwK0T3++7gl3EQqxJBh74ww1hvTwfi+ZS/YB8PEX/jPDq0FrvMfuuae/d1IsCduo+M8kE6kzc/qlD8QA=","install":"/mi7P8EQ1hBuvKeLt1AGVdutfNLsF5CBB/qqqv4BlTgAvkRRvnKWfJt20/C6jp+NrdC1uCTDRGkdrc5XicWBlljcP5FSWID9Xpvt+soG2hrT3+934j3FLOzZBspIgw1LjRwfr9JS/ABlPkX/lfHq0F0vsfutKS/d1pvCfus+M8kE6kzc/ulD8QA="};
+function drawOwnerQr(slug,title){
+ const encoded=bdgQrMatrices[slug];if(!encoded)throw Error("Jenis QR belum didukung.");
+ const bits=atob(encoded),n=33,scale=18,quiet=4,qrSize=(n+quiet*2)*scale;
+ const canvas=document.createElement("canvas");canvas.width=900;canvas.height=1080;
+ const ctx=canvas.getContext("2d");if(!ctx)throw Error("Browser tidak mendukung pembuatan PNG.");
+ const accent=slug==="mitra"?"#c8102e":"#168343";
+ ctx.fillStyle="#fff";ctx.fillRect(0,0,900,1080);
+ ctx.fillStyle=accent;ctx.fillRect(0,0,900,152);
+ ctx.fillStyle="#fff";ctx.textAlign="center";ctx.font="bold 34px Arial,sans-serif";ctx.fillText("BALI DRIVER & GUIDE",450,58);
+ ctx.font="bold 32px Arial,sans-serif";ctx.fillText(title,450,112,840);
+ const x=Math.floor((900-qrSize)/2),y=170;ctx.fillStyle="#000";
+ for(let i=0;i<n*n;i++){if((bits.charCodeAt(i>>3)>>(7-(i&7)))&1)ctx.fillRect(x+(quiet+i%n)*scale,y+(quiet+Math.floor(i/n))*scale,scale,scale);}
+ ctx.fillStyle="#172b22";ctx.font="bold 28px Arial,sans-serif";ctx.fillText(slug==="install"?"Scan untuk instal aplikasi BDG":"Scan untuk membuka BDG",450,960,850);
+ ctx.fillStyle=accent;ctx.font="24px Arial,sans-serif";ctx.fillText("driver.kingdombali.com",450,1012);return canvas;
+}
 async function loadOwnerQr(){
  if(window.currentRole!=="owner")return;
  const root=document.getElementById("qrOwnerList");root.textContent="Memuat…";
@@ -4128,7 +4145,15 @@ async function loadOwnerQr(){
  const enableLabel=document.createElement("label");const enabled=document.createElement("input");enabled.type="checkbox";enabled.checked=row.enabled;enableLabel.append(enabled,document.createTextNode(" QR aktif"));
  const save=document.createElement("button");save.type="submit";save.textContent="Simpan Pengaturan";save.style.cssText="background:#168343;color:white";
  const status=document.createElement("p");status.setAttribute("role","status");
- card.append(title,link,count,label,enableLabel,save,status);root.append(card);
+ const qrActions=document.createElement("div");qrActions.className="actions";qrActions.style.cssText="display:flex;flex-wrap:wrap;gap:8px;margin:14px 0";
+ const generate=document.createElement("button");generate.type="button";generate.textContent="Generate QR Code";generate.style.cssText="background:#168343;color:#fff";
+ const download=document.createElement("button");download.type="button";download.textContent="Simpan PNG";download.classList.add("hidden");
+ const preview=document.createElement("div");preview.style.cssText="text-align:center;margin:12px 0";
+ let qrCanvas=null;
+ generate.onclick=()=>{if(window.currentRole!=="owner")return;try{qrCanvas=drawOwnerQr(row.slug,title.textContent);qrCanvas.style.cssText="display:block;width:100%;max-width:330px;height:auto;margin:auto;border:1px solid #dce5e0;border-radius:10px";qrCanvas.setAttribute("role","img");qrCanvas.setAttribute("aria-label","QR "+title.textContent);preview.replaceChildren(qrCanvas);download.classList.remove("hidden");}catch(e){status.textContent=e.message;}};
+ download.onclick=()=>{if(window.currentRole!=="owner"||!qrCanvas)return;const a=document.createElement("a");a.href=qrCanvas.toDataURL("image/png");a.download="BDG-QR-"+row.slug+".png";a.click();};
+ qrActions.append(generate,download);
+ card.append(title,link,count,qrActions,preview,label,enableLabel,save,status);root.append(card);
  card.onsubmit=async e=>{e.preventDefault();if(window.currentRole!=="owner")return;save.disabled=true;try{const u=new URL(input.value);if(u.protocol!=="https:"||!(u.hostname==="kingdombali.com"||u.hostname.endsWith(".kingdombali.com"))||u.username||u.password||u.port||u.pathname.endsWith("/qr.html"))throw Error("Gunakan URL HTTPS domain Kingdom Bali, bukan halaman pengalihan QR.");const {data,error}=await db.from("bdg_qr_links").update({destination:u.href,enabled:enabled.checked}).eq("slug",row.slug).select("slug").single();if(error||!data)throw error||Error("Akses ditolak");status.textContent="Tersimpan.";}catch(err){status.textContent=err.message;}finally{save.disabled=false;}};
  }
 }
