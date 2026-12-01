@@ -710,11 +710,12 @@ body > header .bdg-brand img,#driverDashboard .bdg-brand img {width:72px;height:
 #driverDashboard .bdg-brand img {width:48px;height:48px;}
 @media(max-width:650px){body > header{min-height:64px;}body > header .bdg-brand img{width:52px;height:52px;}}
 
-/* Panorama header: final approved full banner */
-body > header {position:relative;overflow:hidden;box-sizing:border-box;min-height:0;height:clamp(76px,8vw,100px);aspect-ratio:auto;padding:0;background:#101010 url("./bdg-header-final.webp?v=5") center / contain no-repeat;border-bottom:0;}
-body > header::after {content:none;}
-body > header .bdg-brand {visibility:hidden;}
-@media(max-width:650px){body > header{aspect-ratio:auto;height:auto;min-height:64px;padding:10px 12px;background:linear-gradient(100deg,#151515,#681019); }body > header .bdg-brand{visibility:visible;}}
+/* Panorama header: separate square logo and scenic background */
+body > header {position:relative;isolation:isolate;overflow:hidden;box-sizing:border-box;min-height:90px;height:96px;padding:10px 24px;background:linear-gradient(90deg,#151515 0%,#151515 38%,#310b10 65%,#8a0912 100%);border-bottom:2px solid #c8102e;}
+body > header::after {content:"";position:absolute;inset:0 0 0 auto;width:58%;z-index:-1;pointer-events:none;background:url("./bdg-panorama.webp?v=6") right center / cover no-repeat;mask-image:linear-gradient(90deg,transparent,#000 40%);-webkit-mask-image:linear-gradient(90deg,transparent,#000 40%);}
+body > header .bdg-brand {visibility:visible;position:relative;z-index:1;}
+body > header .bdg-brand img {width:72px;height:72px;object-fit:contain;aspect-ratio:1;}
+@media(max-width:650px){body > header{height:auto;min-height:76px;padding:10px 12px;}body > header::after{width:48%;opacity:.55;}body > header .bdg-brand img{width:52px;height:52px;}}
 </style>
 </head>
 
@@ -722,7 +723,7 @@ body > header .bdg-brand {visibility:hidden;}
 
 <header>
   <div class="bdg-brand">
-    <img src="./bdg-gapura-192.png?v=4" width="48" height="48" alt="">
+    <img src="./bdg-gapura-512.png?v=6" width="72" height="72" alt="BDG">
     <div>
       <h2>Bali Driver <span>&amp; Guide</span></h2>
       <p>Sistem Informasi Driver &amp; Mitra Wisata</p>
