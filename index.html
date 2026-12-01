@@ -901,6 +901,7 @@ body > header .bdg-brand img {width:72px;height:72px;object-fit:contain;aspect-r
         📊 Laporan
       </button>
 
+      <button id="qrOwnerNav" class="nav-button hidden" data-page="page-qr">Pengelolaan QR Code</button>
       <button class="nav-button" data-page="page-settings">Akun</button>
 
     </nav>
@@ -1149,6 +1150,7 @@ body > header .bdg-brand img {width:72px;height:72px;object-fit:contain;aspect-r
 
     <!-- HALAMAN PENGATURAN -->
 
+    <section id="page-qr" class="page-section hidden"><div class="page-heading"><h2>Pengelolaan QR Code</h2></div><div class="card"><p>Ubah tujuan tanpa mencetak ulang QR. Statistik adalah jumlah akses, bukan jumlah pengguna unik.</p><div id="qrOwnerList"></div></div></section>
     <section id="page-settings" class="page-section hidden">
       <div class="page-heading"><h2>Akun</h2></div>
       <div class="card">
@@ -1491,6 +1493,7 @@ function message(id, text, type = "") {
 
 function showPage(pageId) {
   if (!staffBDG() || !closeStaffEditors()) return;
+  if (pageId === "page-qr") {if(window.currentRole!=="owner")return;loadOwnerQr();}
   if (pageId === "page-claims") staffClaims.reload();
   if (pageId === "page-visits") ownerVisits.reload();
   if (pageId === "page-reports") ownerReport.reload();
@@ -1934,6 +1937,7 @@ async function checkAdmin(user) {
   elBDG("staffAccount").textContent = elBDG("adminEmail").textContent;
 
   document.getElementById("adminOwnerNav").classList.toggle("hidden", data.role !== "owner");
+  document.getElementById("qrOwnerNav").classList.toggle("hidden",data.role!=="owner");
   showPage("page-dashboard");
   const verifyEmail = elBDG("verifyAdminEmail");
   verifyEmail.classList.add("hidden");
@@ -2589,6 +2593,7 @@ async function startApp() {
       return;
     }
 
+    if (!data.session && !adminInvitationPage && !location.hash) { const kind=new URLSearchParams(location.search).get("register");if(["driver","mitra"].includes(kind)){showSignupForm();selectPublicSignup(kind==="mitra");} }
     if (data.session) {
       const user = data.session.user;
 
@@ -4106,6 +4111,27 @@ async function openOwnerPreview(kind,id) {
   show(pages[0]);
 }
 
+async function loadOwnerQr(){
+ if(window.currentRole!=="owner")return;
+ const root=document.getElementById("qrOwnerList");root.textContent="Memuat…";
+ const {data,error}=await db.from("bdg_qr_links").select("slug,destination,enabled,scan_count").order("slug");
+ if(window.currentRole!=="owner")return;
+ if(error){root.textContent=error.message;return;}
+ root.replaceChildren();
+ for(const row of data){
+ const card=document.createElement("form");card.className="card";
+ const title=document.createElement("h3");title.textContent=({driver:"Driver",mitra:"Mitra Wisata",bdg:"BDG Umum"})[row.slug];
+ const link=document.createElement("a");link.href="https://driver.kingdombali.com/qr.html?code="+row.slug;link.textContent=link.href;link.target="_blank";link.rel="noopener noreferrer";
+ const count=document.createElement("p");count.textContent="Jumlah akses: "+row.scan_count;
+ const label=document.createElement("label");label.textContent="URL tujuan";
+ const input=document.createElement("input");input.type="url";input.required=true;input.maxLength=500;input.value=row.destination;label.append(input);
+ const enableLabel=document.createElement("label");const enabled=document.createElement("input");enabled.type="checkbox";enabled.checked=row.enabled;enableLabel.append(enabled,document.createTextNode(" QR aktif"));
+ const save=document.createElement("button");save.type="submit";save.textContent="Simpan Pengaturan";save.style.cssText="background:#168343;color:white";
+ const status=document.createElement("p");status.setAttribute("role","status");
+ card.append(title,link,count,label,enableLabel,save,status);root.append(card);
+ card.onsubmit=async e=>{e.preventDefault();if(window.currentRole!=="owner")return;save.disabled=true;try{const u=new URL(input.value);if(u.protocol!=="https:"||!(u.hostname==="kingdombali.com"||u.hostname.endsWith(".kingdombali.com"))||u.username||u.password||u.port||u.pathname.endsWith("/qr.html"))throw Error("Gunakan URL HTTPS domain Kingdom Bali, bukan halaman pengalihan QR.");const {data,error}=await db.from("bdg_qr_links").update({destination:u.href,enabled:enabled.checked}).eq("slug",row.slug).select("slug").single();if(error||!data)throw error||Error("Akses ditolak");status.textContent="Tersimpan.";}catch(err){status.textContent=err.message;}finally{save.disabled=false;}};
+ }
+}
 startApp();
 
 </script>
