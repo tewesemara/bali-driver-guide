@@ -1781,7 +1781,7 @@ async function signup() {
     });
     for (const id of ["password","confirmPassword","signupName","signupWhatsApp","signupBusinessName","signupBusinessType","signupKabupaten","signupAddress"]) elBDG(id).value = "";
     showLoginForm();
-    message("loginMessage",result.message,result.sent === false ? "error" : "success");
+    message("loginMessage",result.sent === true ? "Pendaftaran berhasil! Silakan buka email Anda untuk konfirmasi akun. Periksa juga folder Spam jika email belum terlihat."+(partner?" Setelah konfirmasi email, akun Mitra menunggu persetujuan Owner.":"") : result.message,result.sent === false ? "error" : "success");
   } catch (error) {
     message("loginMessage","Pendaftaran gagal: " + error.message,"error");
   } finally {
