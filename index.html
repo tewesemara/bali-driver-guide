@@ -723,6 +723,19 @@ body > header .bdg-brand img {width:72px;height:72px;object-fit:contain;aspect-r
 #loginPage #showLoginButton,#loginPage #showSignupButton {background:transparent;color:#426057;border:0;box-shadow:none;}
 #loginPage:not(:has(#signupChoices:not(.hidden), #signupFields:not(.hidden))) #showLoginButton,
 #loginPage:has(#signupChoices:not(.hidden), #signupFields:not(.hidden)) #showSignupButton {background:#fff;color:#c8102e;box-shadow:0 1px 5px #17362e18;}
+/* Compact Owner QR management */
+#qrOwnerList{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start;}
+#qrOwnerList>.card{min-width:0;padding:14px;margin:0;}
+#qrOwnerList h3{font-size:16px;margin:0 0 8px;}
+#qrOwnerList a{display:block;overflow-wrap:anywhere;font-size:12px;}
+#qrOwnerList .qr-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:10px 0;}
+#qrOwnerList .qr-actions button{font-size:12px;padding:9px 10px;min-height:38px;}
+#qrOwnerList input[type=url]{width:100%;min-width:0;}
+#qrOwnerList .qr-preview:empty{display:none;}
+#qrOwnerList .qr-preview{margin:10px 0;text-align:center;}
+#qrOwnerList .qr-status:empty{display:none;}
+@media(max-width:1000px){#qrOwnerList{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(max-width:600px){#qrOwnerList{grid-template-columns:1fr;}}
 /* Partner profile edit action */
 #partnerDashboard #mitraEditProfile {background:#168343;color:#fff;border-color:#168343;}
 #partnerDashboard #mitraEditProfile:hover {background:#126c37;color:#fff;}
@@ -4135,7 +4148,7 @@ async function loadOwnerQr(){
  if(window.currentRole!=="owner")return;
  if(error){root.textContent=error.message;return;}
  root.replaceChildren();
- for(const row of data.filter(row=>row.slug!=="bdg")){
+ for(const row of data.filter(row=>row.slug!=="bdg").sort((a,b)=>["driver","mitra","install"].indexOf(a.slug)-["driver","mitra","install"].indexOf(b.slug))){
  const card=document.createElement("form");card.className="card";
  const title=document.createElement("h3");title.textContent=({driver:"Driver",mitra:"Mitra Wisata",bdg:"BDG Umum",install:"Instalasi Aplikasi BDG"})[row.slug];
  const link=document.createElement("a");link.href="https://driver.kingdombali.com/qr.html?code="+row.slug;link.textContent=link.href;link.target="_blank";link.rel="noopener noreferrer";
@@ -4145,15 +4158,15 @@ async function loadOwnerQr(){
  const enableLabel=document.createElement("label");const enabled=document.createElement("input");enabled.type="checkbox";enabled.checked=row.enabled;enableLabel.append(enabled,document.createTextNode(" QR aktif"));
  const save=document.createElement("button");save.type="submit";save.textContent="Simpan Pengaturan";save.style.cssText="background:#168343;color:white";
  const status=document.createElement("p");status.setAttribute("role","status");
- const qrActions=document.createElement("div");qrActions.className="actions";qrActions.style.cssText="display:flex;flex-wrap:wrap;gap:8px;margin:14px 0";
- const generate=document.createElement("button");generate.type="button";generate.textContent="Generate QR Code";generate.style.cssText="background:#168343;color:#fff";
+ const qrActions=document.createElement("div");qrActions.className="actions qr-actions";
+ const generate=document.createElement("button");generate.type="button";generate.textContent="Generate QR Code";generate.style.cssText=row.slug==="install"?"background:#f5c518;color:#292000;border-color:#f5c518":row.slug==="mitra"?"background:#c8102e;color:#fff":"background:#168343;color:#fff";
  const download=document.createElement("button");download.type="button";download.textContent="Simpan PNG";download.classList.add("hidden");
- const preview=document.createElement("div");preview.style.cssText="text-align:center;margin:12px 0";
+ const preview=document.createElement("div");preview.className="qr-preview";
  let qrCanvas=null;
  generate.onclick=()=>{if(window.currentRole!=="owner")return;try{qrCanvas=drawOwnerQr(row.slug,title.textContent);qrCanvas.style.cssText="display:block;width:100%;max-width:330px;height:auto;margin:auto;border:1px solid #dce5e0;border-radius:10px";qrCanvas.setAttribute("role","img");qrCanvas.setAttribute("aria-label","QR "+title.textContent);preview.replaceChildren(qrCanvas);download.classList.remove("hidden");}catch(e){status.textContent=e.message;}};
  download.onclick=()=>{if(window.currentRole!=="owner"||!qrCanvas)return;const a=document.createElement("a");a.href=qrCanvas.toDataURL("image/png");a.download="BDG-QR-"+row.slug+".png";a.click();};
  qrActions.append(generate,download);
- card.append(title,link,count,qrActions,preview,label,enableLabel,save,status);root.append(card);
+ status.className="qr-status";card.append(title,qrActions,preview,link,count,label,enableLabel,save,status);root.append(card);
  card.onsubmit=async e=>{e.preventDefault();if(window.currentRole!=="owner")return;save.disabled=true;try{const u=new URL(input.value);if(u.protocol!=="https:"||!(u.hostname==="kingdombali.com"||u.hostname.endsWith(".kingdombali.com"))||u.username||u.password||u.port||u.pathname.endsWith("/qr.html"))throw Error("Gunakan URL HTTPS domain Kingdom Bali, bukan halaman pengalihan QR.");const {data,error}=await db.from("bdg_qr_links").update({destination:u.href,enabled:enabled.checked}).eq("slug",row.slug).select("slug").single();if(error||!data)throw error||Error("Akses ditolak");status.textContent="Tersimpan.";}catch(err){status.textContent=err.message;}finally{save.disabled=false;}};
  }
 }
