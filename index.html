@@ -747,6 +747,12 @@ body > header .bdg-brand img {width:72px;height:72px;object-fit:contain;aspect-r
     </div>
 
     
+<div id="signupChoices" class="hidden">
+<p style="text-align:center">Silakan pilih jenis akun Anda</p>
+<button type="button" id="signupDriverChoice" style="width:100%;background:#168343;color:white;border:0;padding:16px;margin-bottom:12px">Daftar sebagai Driver</button>
+<button type="button" id="signupPartnerChoice" style="width:100%;background:#cf1035;color:white;border:0;padding:16px">Daftar sebagai Mitra Wisata</button>
+</div>
+<div id="authCredentials">
 <label>Email</label>
 <input id="email" data-bdg-format="lower" type="email" placeholder="Masukkan email">
 
@@ -757,9 +763,9 @@ body > header .bdg-brand img {width:72px;height:72px;object-fit:contain;aspect-r
   <button type="button" id="togglePassword" aria-label="Tampilkan password" aria-controls="password" aria-pressed="false">👁</button>
 </div>
 
+</div>
 <div id="signupFields" class="hidden">
-  <label>Jenis akun</label>
-  <div class="actions"><button type="button" id="signupDriverChoice" class="primary" aria-pressed="true">Daftar sebagai Driver</button><button type="button" id="signupPartnerChoice" class="secondary" aria-pressed="false">Daftar sebagai Mitra Wisata</button></div>
+  <button type="button" id="signupBackChoice" style="margin:12px 0">← Kembali ke pilihan akun</button>
   <div id="signupPartnerFields" class="hidden">
   <label for="signupBusinessName">Nama Usaha *</label><input id="signupBusinessName" maxlength="150" data-bdg-format="title">
   <label for="signupBusinessType">Jenis Usaha *</label><select id="signupBusinessType"><option value="">Pilih jenis usaha</option><option>Objek Wisata</option><option>Restoran</option><option>Toko Oleh-oleh</option><option>Spa & Wellness</option><option>Aktivitas Wisata</option><option>Hotel & Akomodasi</option><option>Lainnya</option></select>
@@ -1592,6 +1598,8 @@ let temporaryPasswordPartnerId = null;
 function showLoginForm() {
   temporaryPasswordPartnerId = null;
   document.getElementById("authTitle").textContent = "Login";
+  document.getElementById("authCredentials").classList.remove("hidden");
+  document.getElementById("signupChoices").classList.add("hidden");
   document.getElementById("signupFields").classList.add("hidden");
   document.getElementById("loginButton").classList.remove("hidden");
   document.getElementById("signupButton").classList.add("hidden");
@@ -1609,10 +1617,13 @@ function showLoginForm() {
 /* TAMPILAN PENDAFTARAN */
 
 function showSignupForm() {
-  document.getElementById("authTitle").textContent = "Daftar Akun Driver";
-  document.getElementById("signupFields").classList.remove("hidden");
+  publicSignupPartner=null;
+  document.getElementById("authTitle").textContent = "Pendaftaran Akun BDG";
+  document.getElementById("signupChoices").classList.remove("hidden");
+  document.getElementById("authCredentials").classList.add("hidden");
+  document.getElementById("signupFields").classList.add("hidden");
   document.getElementById("loginButton").classList.add("hidden");
-  document.getElementById("signupButton").classList.remove("hidden");
+  document.getElementById("signupButton").classList.add("hidden");
   document.getElementById("forgotPasswordButton").classList.add("hidden");
   document.getElementById("passwordRecoveryFields").classList.add("hidden");
 
@@ -1646,16 +1657,26 @@ function bindPasswordVisibility(toggleId) {
 
 /* PENDAFTARAN DRIVER */
 
-let publicSignupPartner=false;
+let publicSignupPartner=null;
 function selectPublicSignup(partner){
  publicSignupPartner=partner;
  document.getElementById("signupPartnerFields").classList.toggle("hidden",!partner);
- for(const [id,active] of [["signupDriverChoice",!partner],["signupPartnerChoice",partner]]){const b=document.getElementById(id);b.className=active?"primary":"secondary";b.setAttribute("aria-pressed",String(active));}
+ document.getElementById("signupChoices").classList.add("hidden");
+ document.getElementById("authCredentials").classList.remove("hidden");
+ document.getElementById("signupFields").classList.remove("hidden");
+ document.getElementById("authTitle").textContent=partner?"Daftar Akun Mitra Wisata":"Daftar Akun Driver";
+ const submit=document.getElementById("signupButton");
+ submit.classList.remove("hidden");
+ submit.style.background=partner?"#cf1035":"#168343";
+ submit.textContent=partner?"DAFTAR MITRA WISATA":"DAFTAR DRIVER";
+ message("loginMessage","");
  document.getElementById("signupVerificationHelp").textContent=partner?"Nomor WhatsApp penanggung jawab usaha.":"Nomor WhatsApp digunakan untuk kontak dan pencocokan data Driver.";
 }
 document.getElementById("signupDriverChoice").onclick=()=>selectPublicSignup(false);
 document.getElementById("signupPartnerChoice").onclick=()=>selectPublicSignup(true);
+document.getElementById("signupBackChoice").onclick=()=>showSignupForm();
 async function signup() {
+  if(publicSignupPartner===null)return;
   ["email", "signupName", "signupWhatsApp"].forEach(id => formatInput(document.getElementById(id)));
   const email = document.getElementById("email").value.trim();
   const password = document.getElementById("password").value;
@@ -1699,7 +1720,6 @@ async function signup() {
       email,password,confirmation:confirmPassword,fullName,whatsapp,...details
     });
     for (const id of ["password","confirmPassword","signupName","signupWhatsApp","signupBusinessName","signupBusinessType","signupKabupaten","signupAddress"]) elBDG(id).value = "";
-    selectPublicSignup(false);
     showLoginForm();
     message("loginMessage",result.message,result.sent === false ? "error" : "success");
   } catch (error) {
