@@ -893,6 +893,10 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
           <option>Tidak Aktif</option>
           <option>Menunggu</option>
         </select>
+        <div id="driverSourceFilters" class="hidden">
+          <label for="driverSourceFilter">Asal Pendaftaran</label><select id="driverSourceFilter"><option value="">Semua Pendaftaran</option><option value="self">Daftar Mandiri</option><option value="partner">Mitra</option><option value="owner">Owner</option><option value="unknown">Belum Teridentifikasi</option></select>
+          <label for="driverSourcePartner">Nama Mitra</label><select id="driverSourcePartner"><option value="">Semua Mitra</option></select>
+        </div>
         <div class="directory-toolbar">
           <div id="listMessage" role="status"></div>
           <div class="directory-toolbar-buttons">
@@ -912,6 +916,7 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
                 <th>Kendaraan</th>
                 <th>Plat</th>
                 <th>Status</th>
+                <th id="driverSourceHeader" class="hidden">Asal Pendaftaran</th>
                 <th>Aksi</th>
               </tr>
             </thead>
@@ -1171,6 +1176,7 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 
   <p><strong>Status akun</strong> <span id="detailAccount"></span></p>
   <p><strong>Tanggal pendaftaran</strong> <span id="detailRegistered"></span></p>
+  <p id="driverSourceDetail" class="hidden"></p>
   <div id="driverProvenance" role="status"></div>
   <div id="driverStatusHistory"></div>
   <p id="driverStatusMessage" role="status"></p>
@@ -1880,6 +1886,11 @@ async function logout() {
   elBDG("partnerForm").reset();
   elBDG("adminCandidate").value="";
   window.currentRole = null;
+  elBDG("driverSourceFilters").classList.add("hidden");
+  elBDG("driverSourceHeader").classList.add("hidden");
+  elBDG("driverSourceFilter").value="";
+  elBDG("driverSourcePartner").replaceChildren(new Option("Semua Mitra",""));
+  elBDG("driverSourceDetail").textContent="";
   for (const panel of operationalPanels) panel.clear();
   document.getElementById("excelPreview").replaceChildren();
   window.excelImportData = [];
@@ -1896,6 +1907,12 @@ async function logout() {
   message("loginMessage", "Anda sudah keluar.", "success");
 }
   
+function driverSourceLabel(s) { return s?.source === "partner" ? "Mitra " + (s.partner_name || "") : ({self:"Daftar Mandiri",owner:"Owner",unknown:"Belum Teridentifikasi"}[s?.source] || "Belum Teridentifikasi"); }
+async function attachDriverSources(rows) {
+  const sources = await operationPages(()=>db.from("driver_registration_sources").select("driver_id,source,partner_name").order("driver_id"));
+  const byId = new Map(sources.map(s=>[s.driver_id,s]));
+  return rows.map(d=>({...d,registration_source:byId.get(d.id),registration_label:driverSourceLabel(byId.get(d.id))}));
+}
 function driverDirectoryQuery() {
   return db.from("drivers")
     .select("id,name,phone,kabupaten,address,vehicle_type,plate_no,license_no,status,created_at,user_id")
@@ -1927,7 +1944,9 @@ function bindDirectoryExport(buttonId, messageId, sheet, query, columns, statuse
     button.disabled = true;
     message(messageId, "Menyiapkan file Excel…");
     try {
-      const data = await operationPages(query);
+      let data = await operationPages(query);
+      if (!current()) return;
+      if (sheet === "Driver") data = await attachDriverSources(data);
       if (!current()) return;
       const rows = data.map(source => {
         const row = sheet === "Driver" ? formatDriverDirectoryRecord(source) : source;
@@ -1961,9 +1980,16 @@ async function loadDrivers() {
 
   const role = window.currentRole;
   try {
-    const data = await operationPages(driverDirectoryQuery);
-    if (window.currentRole !== role) return;
+    const session = directoryExportSession;
+    let data = await operationPages(driverDirectoryQuery);
+    if (window.currentRole !== role || session !== directoryExportSession) return;
+    if (role === "owner") data = await attachDriverSources(data);
+    if (window.currentRole !== role || session !== directoryExportSession) return;
     drivers = data.map(formatDriverDirectoryRecord);
+    const partner = elBDG("driverSourcePartner"), previous = partner.value;
+    partner.replaceChildren(new Option("Semua Mitra",""));
+    if (role === "owner") for (const name of [...new Set(data.filter(d=>d.registration_source?.source==="partner").map(d=>d.registration_source.partner_name).filter(Boolean))].sort()) partner.add(new Option(name,name));
+    partner.value = [...partner.options].some(o=>o.value===previous) ? previous : "";
     refreshDriverCounts();
     renderDrivers();
   } catch (error) {
@@ -2001,9 +2027,16 @@ function renderDrivers() {
   const searchPhone = driverSearchPhone(keyword);
   const plateKeyword = keyword.replace(/\s+/g, "");
 
+  const owner = window.currentRole === "owner";
+  elBDG("driverSourceFilters").classList.toggle("hidden",!owner);
+  elBDG("driverSourceHeader").classList.toggle("hidden",!owner);
+  const source = owner ? elBDG("driverSourceFilter").value : "";
+  const partner = owner ? elBDG("driverSourcePartner").value : "";
   const status = elBDG("driverStatusFilter").value;
   const filtered = drivers.filter(function(d) {
     if (status && d.status !== status) return false;
+    if (source && (d.registration_source?.source || "unknown") !== source) return false;
+    if (partner && d.registration_source?.partner_name !== partner) return false;
     return (searchPhone && driverSearchPhone(d.phone).includes(searchPhone)) ||
       normalizeDriverSearch(d.plate_no).replace(/\s+/g, "").includes(plateKeyword) || [
       d.name,
@@ -2018,7 +2051,7 @@ function renderDrivers() {
   const tbody = document.getElementById("driverRows");
 
   if (!filtered.length) {
-    tbody.innerHTML = '<tr><td colspan="8">Data tidak ditemukan.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="'+(owner?9:8)+'">Data tidak ditemukan.</td></tr>';
 
     message(
       "listMessage",
@@ -2038,6 +2071,7 @@ function renderDrivers() {
         <td>${escapeHTML(d.vehicle_type)}</td>
         <td>${escapeHTML(d.plate_no)}</td>
         <td><span class="driver-status" data-status="${escapeHTML(d.status)}">${escapeHTML(d.status)}</span></td>
+        ${owner ? `<td>${escapeHTML(d.registration_label)}</td>` : ""}
         <td></td>
       </tr>
     `;
@@ -2169,6 +2203,8 @@ function showDriverDetail(id) {
       entry[1] || "-";
   });
 
+  elBDG("driverSourceDetail").classList.toggle("hidden",window.currentRole!=="owner");
+  elBDG("driverSourceDetail").textContent = window.currentRole==="owner" ? "Asal Pendaftaran: "+d.registration_label : "";
   openDriverStatus(d);
   document.getElementById("driverDetailModal").showModal();
   loadDriverProvenance(d.id);
@@ -2497,10 +2533,12 @@ const partnerAccountLabels = {
   temporary_password:"Wajib ganti password sementara", password_required:"Password belum dibuat", email_failed:"Email aktivasi gagal dikirim"
 };
 const partnerStatuses = {approved:"Disetujui",pending:"Menunggu Persetujuan",rejected:"Ditolak",suspended:"Ditangguhkan"};
+elBDG("driverSourceFilter").addEventListener("change",renderDrivers);
+elBDG("driverSourcePartner").addEventListener("change",renderDrivers);
 bindDirectoryExport("exportDrivers", "listMessage", "Driver", driverDirectoryQuery, [
   ["name", "Nama Driver"], ["phone", "WhatsApp"], ["kabupaten", "Kabupaten/Kota"],
   ["address", "Alamat"], ["vehicle_type", "Jenis Kendaraan"], ["plate_no", "Nomor Polisi"],
-  ["license_no", "Nomor SIM"], ["status", "Status"]
+  ["license_no", "Nomor SIM"], ["status", "Status"], ["registration_label", "Asal Pendaftaran"]
 ]);
 
 bindDirectoryExport("exportPartners", "partnerListMessage", "Mitra", partnerDirectoryQuery, [
