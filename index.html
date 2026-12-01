@@ -8,7 +8,7 @@
 <link rel="manifest" href="./manifest.webmanifest?v=2">
 <link rel="icon" href="./bdg-gapura-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="./bdg-gapura-192.png">
-<meta name="theme-color" content="#123b35">
+<meta name="theme-color" content="#141414">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="BDG">
 <script>
@@ -625,6 +625,43 @@ td button { min-height:36px; padding:8px 12px; margin:2px; font-size:12px; }
 #ownerPreviewDialog .preview-heading h2 {margin:0;font-size:20px;}
 #ownerPreviewDialog .preview-header p {margin:6px 0;}
 #ownerPreviewDialog .actions .secondary {background:#dcece4;color:#245743;}
+
+/* BDG Premium Executive — visual theme only */
+:root { --bdg-ink:#191919; --bdg-line:#e4dfe0; --bdg-red:#c8102e; --bdg-gold:#ffc107; --bdg-green:#287451; }
+body {background:#f6f6f7;color:var(--bdg-ink);}
+body > header {background:linear-gradient(112deg,#141414 0%,#191919 48%,#790d1d 72%,#c8102e 100%);border-bottom:3px solid #ffc107;box-shadow:0 2px 0 #287451;}
+body > header p {color:#f4e9e9;}
+.bdg-brand img {background:#ffc107;border:2px solid #ffc107;}
+.sidebar {background:linear-gradient(160deg,#141414 70%,#20382b);border-bottom:3px solid #287451;}
+.sidebar-title {color:#f4ca43;}
+.nav-button {color:#fff;}
+.nav-button:hover {background:#393033;}
+.nav-button.active {background:linear-gradient(110deg,#c8102e,#a40822);box-shadow:inset 4px 0 #ffc107;color:#fff;}
+h3,.page-heading h2,.detail-header h2 {color:#191919;}
+label,.small,.page-heading p {color:#555;}
+.card,.stat-card,.placeholder {border-color:var(--bdg-line);box-shadow:0 4px 16px #1919190c;}
+.stat-card {border-top:3px solid #c8102e;background:linear-gradient(155deg,#fff 87%,#fff7dc 100%);border-bottom:2px solid #287451;}
+.stat-card:nth-child(even) {border-top-color:#ffc107;}
+.stat-card::before {background:#fce8eb;}
+.stat-card:nth-child(even)::before {background:#fff0bf;}
+.stat-value {color:#191919;}
+.primary,.mitra-menu [aria-current="page"] {background:#c8102e;color:#fff;}
+.primary:hover:not(:disabled) {background:#a30c25;}
+.secondary {background:#f0eeee;color:#292929;}
+.secondary:hover:not(:disabled) {background:#e7e1e2;}
+input:focus,select:focus {border-color:#c8102e;box-shadow:0 0 0 3px #c8102e20;}
+button:focus-visible {outline-color:#a47700;}
+th {background:#f0eeee;color:#242424;}
+tbody tr:hover {background:#fff9ec;}
+.mitra-identity-surface {background:linear-gradient(110deg,#fff 70%,#fff2ce 94%,#dceee2);}
+#driverDashboard .driver-total,.visit-summary > div {background:#fff5dc;color:#222;border-bottom:2px solid #287451;}
+#logoutButton.owner-logout,#logoutButton,#driverLogoutButton,#mitraLogout,.bdg-exit {background:#fff;color:#a30c25;border-color:#c8102e;}
+#logoutButton.owner-logout:hover,#logoutButton:hover,#driverLogoutButton:hover,#mitraLogout:hover,.bdg-exit:hover {background:#fce8eb;}
+.login .actions:first-of-type {background:#f0eeee;}
+.login:has(#signupFields.hidden) #showLoginButton,.login:has(#signupFields:not(.hidden)) #showSignupButton,#forgotPasswordButton {color:#a30c25;}
+.detail-header {border-bottom-color:#c8102e;}
+.report-bar {accent-color:#c8102e;}
+
 </style>
 </head>
 
