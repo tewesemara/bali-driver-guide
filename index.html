@@ -804,6 +804,21 @@ button.excel-import::before {
   background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='white' d='M5 2h9l5 5v15H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z'/%3E%3Cpath fill='none' stroke='%23168343' stroke-width='1.4' stroke-linejoin='round' d='M14 2v5h5M6 10h10v9H6zM6 13h10M6 16h10M11 10v9'/%3E%3C/svg%3E");
 }
 </style>
+<style>
+dialog.bdg-driver-duplicate { width: min(360px, calc(100vw - 28px)); max-width: calc(100vw - 28px); max-height: 82dvh; box-sizing:border-box; padding:16px; border:1px solid #ddd; border-radius:14px; box-shadow:0 8px 30px #0003; overflow:auto; }
+dialog.bdg-driver-duplicate::backdrop { background:rgba(0,0,0,.12); }
+.bdg-driver-duplicate h3 { font-size:17px; margin:0 0 8px; }
+.bdg-driver-duplicate p { margin:6px 0; font-size:13px; line-height:1.4; }
+.bdg-driver-duplicate .duplicate-data { background:#f5f6f5; border-radius:8px; padding:9px 11px; margin:10px 0; }
+.bdg-driver-duplicate .duplicate-data strong { display:block; font-size:15px; overflow-wrap:anywhere; }
+.bdg-driver-duplicate .duplicate-actions { display:grid; grid-template-columns:1fr; gap:6px; margin-top:10px; }
+.bdg-driver-duplicate button { min-height:34px; padding:7px 10px; font-size:12px; }
+.bdg-driver-duplicate .duplicate-use { background:#168343; color:#fff; }
+.bdg-driver-duplicate input:not([type=checkbox]) { width:100%; box-sizing:border-box; min-height:34px; padding:6px 8px; }
+.bdg-driver-duplicate label { font-size:12px; }
+.bdg-driver-duplicate .duplicate-consent { display:flex; gap:7px; align-items:flex-start; margin-top:8px; }
+.bdg-driver-duplicate .duplicate-consent input { width:auto; flex:none; }
+</style>
 </head>
 
 <body>
@@ -3873,12 +3888,57 @@ const driverIntake = createDriverIntake();
 for (const [key, input] of Object.entries(driverIntake.fields)) bdgFormat.mark(input, key);
 let driverIntakeSaving = false;
 let driverIntakeKeyword = "";
+let duplicateLookupVersion=0,duplicateDialog=null;
+function closeDuplicateDriver(){duplicateLookupVersion++;if(duplicateDialog?.open)duplicateDialog.close();}
+async function findIntakeDuplicate(partner,phone){
+ const found=await db.rpc("search_drivers",{p_partner_id:partner,p_keyword:phone});
+ if(found.error)throw found.error;
+ const row=found.data?.find(d=>normalizeWhatsApp(d.phone)===phone);
+ return row?formatDriverDirectoryRecord(row):null;
+}
+function showIntakeDuplicate(driver,phone,partner,epoch){
+ if(duplicateDialog?.open)return;
+ const active=()=>window.currentRole==="partner_admin"&&mitraOperational&&mitraId===partner&&searchEpoch===epoch&&!driverIntake.form.classList.contains("hidden")&&normalizeWhatsApp(driverIntake.fields.phone.value)===phone;
+ if(!active())return;
+ const dialog=operationNode("dialog");dialog.className="driver-detail-modal bdg-driver-duplicate";dialog.setAttribute("aria-label","Driver sudah terdaftar");duplicateDialog=dialog;
+ const title=operationNode("h3","Driver sudah terdaftar");
+ const info=operationNode("p","Nomor WhatsApp ini sudah digunakan. Pastikan orangnya sama sebelum memakai atau mengoreksi data.");
+ const data=operationNode("div");data.className="duplicate-data";
+ data.append(operationNode("strong",driver.name||"—"),operationNode("p",driver.phone||"—"),operationNode("p",[driver.kabupaten,driver.vehicle_type,driver.plate_no].filter(Boolean).join(" · ")||"Data kendaraan belum tersedia"),operationNode("p","Status: "+(driver.status||"—")));
+ const status=operationNode("p");status.setAttribute("role","status");
+ const actions=operationNode("div");actions.className="duplicate-actions";
+ let saving=false;
+ const use=operationButton("Gunakan Driver Ini",()=>{if(saving||!active())return;if(!confirm("Pastikan Driver yang hadir adalah orang yang sama dengan data terdaftar."))return;dialog.close();resetDriverIntake();message("mitraSearchMessage","Driver terdaftar dipilih.","success");selectVisitDriver(driver);});use.className="duplicate-use";
+ const other=operationButton("Gunakan Nomor WhatsApp Lain",()=>{if(saving||!active())return;dialog.close();driverIntake.fields.phone.value="";driverIntake.status.textContent="Masukkan nomor WhatsApp lain milik Driver.";driverIntake.fields.phone.focus();});
+ const edit=operationButton("Edit Nama / WhatsApp",()=>{if(saving||!active())return;actions.hidden=true;editor.hidden=false;name.focus();});
+ const close=operationButton("Tutup",()=>{if(!saving)dialog.close();});
+ actions.append(use,edit,other,close);
+ const editor=operationNode("form");editor.hidden=true;
+ const nameLabel=operationNode("label","Nama Driver"),name=operationNode("input");name.value=driver.name||"";name.required=true;name.maxLength=150;nameLabel.append(name);
+ const waLabel=operationNode("label","WhatsApp"),wa=operationNode("input");wa.type="tel";wa.value=driver.phone||"";wa.required=true;wa.maxLength=25;waLabel.append(wa);
+ bdgFormat.mark(name,"name");bdgFormat.mark(wa,"phone");
+ const consentLabel=operationNode("label");consentLabel.className="duplicate-consent";const consent=operationNode("input");consent.type="checkbox";consent.required=true;consentLabel.append(consent,operationNode("span","Driver yang sama sudah menyetujui koreksi data ini."));
+ const hint=operationNode("p","Nama dapat dikoreksi. Nomor WhatsApp baru menunggu persetujuan Driver melalui akunnya.");
+ const editorActions=operationNode("div");editorActions.className="duplicate-actions";
+ const save=operationNode("button","Simpan Koreksi");save.type="submit";save.className="duplicate-use";save.disabled=true;consent.onchange=()=>save.disabled=saving||!consent.checked;
+ const back=operationButton("Batal Edit",()=>{if(!saving){editor.hidden=true;actions.hidden=false;status.textContent="";}});
+ editorActions.append(save,back);editor.append(nameLabel,waLabel,hint,consentLabel,editorActions);
+ editor.onsubmit=async e=>{e.preventDefault();if(saving||!active()||!consent.checked)return;const n=normalizeWhatsApp(wa.value);if(!n||!name.value.trim()){status.textContent="Nama atau WhatsApp Indonesia tidak valid.";return;}saving=true;save.disabled=back.disabled=true;status.textContent="Menyimpan koreksi…";try{
+ const result=await db.rpc("mitra_correct_driver_identity",{p_partner_id:partner,p_driver_id:driver.driver_id,p_old_name:driver.name,p_old_phone:driver.phone,p_name:name.value.trim(),p_phone:n,p_consent:true});
+ if(!active()||!dialog.open)return;if(result.error)throw result.error;
+ const corrected={...driver,name:result.data.name,phone:result.data.phone};dialog.close();resetDriverIntake();message("mitraSearchMessage",result.data.phone_pending?"Koreksi tersimpan. Nomor lama tetap digunakan sampai Driver menyetujui perubahan.":"Data Driver berhasil dikoreksi.","success");selectVisitDriver(corrected);
+ }catch(err){if(dialog.open&&active())status.textContent=err.message||"Koreksi gagal.";}finally{saving=false;save.disabled=!consent.checked;back.disabled=false;}};
+ dialog.append(title,info,data,actions,editor,status);document.body.append(dialog);dialog.addEventListener("cancel",e=>{if(saving)e.preventDefault();});dialog.addEventListener("close",()=>{if(duplicateDialog===dialog)duplicateDialog=null;dialog.remove();},{once:true});dialog.showModal();
+}
+driverIntake.fields.phone.addEventListener("input",()=>{duplicateLookupVersion++;});
+driverIntake.fields.phone.addEventListener("blur",async()=>{const phone=normalizeWhatsApp(driverIntake.fields.phone.value),partner=mitraId,epoch=searchEpoch,version=++duplicateLookupVersion;if(!phone||!partner||!mitraOperational||driverIntakeSaving||duplicateDialog?.open||driverIntake.form.classList.contains("hidden"))return;try{const row=await findIntakeDuplicate(partner,phone);if(version===duplicateLookupVersion&&!driverIntakeSaving&&row)showIntakeDuplicate(row,phone,partner,epoch);}catch{/* Submit repeats the check and displays any error. */}});
 function updateDriverIntakeSave() {
   driverIntake.save.disabled = driverIntakeSaving || !driverIntake.consent.checked;
 }
 driverIntake.consent.addEventListener("change", updateDriverIntakeSave);
 updateDriverIntakeSave();
 function resetDriverIntake() {
+  closeDuplicateDriver();
   driverIntakeKeyword = "";
   elBDG("mitraAddDriver").classList.add("hidden");
   driverIntake.form.classList.add("hidden");
@@ -3920,18 +3980,15 @@ driverIntake.form.onsubmit = async event => {
     return;
   }
   const duplicatePhone = "Nomor WhatsApp sudah terdaftar.";
-  const duplicateGuidance = duplicatePhone + " Cari nomor itu dan pilih data Driver hanya jika orangnya sama. Jika namanya berbeda, gunakan Ajukan Koreksi Data setelah memastikan identitasnya, atau hubungi administrasi jika nomor sudah berganti pemilik.";
+  const duplicateGuidance = duplicatePhone + " Data tidak dapat ditampilkan untuk hak akses ini. Hubungi Admin BDG atau gunakan nomor lain milik Driver.";
   driverIntakeSaving = true;
   driverIntake.save.disabled = driverIntake.cancel.disabled = elBDG("mitraKeyword").disabled = true;
   const active = () => epoch === searchEpoch && mitraOperational && partner === mitraId;
   driverIntake.status.textContent = "Memeriksa nomor WhatsApp…";
   try {
-    const found = await db.rpc("search_drivers", {p_partner_id:partner,p_keyword:phone});
+    const found = await findIntakeDuplicate(partner,phone);
     if (!active()) return;
-    if (found.error) throw found.error;
-    if (found.data?.some(driver => normalizeWhatsApp(driver.phone) === phone)) {
-      throw Error(duplicatePhone);
-    }
+    if (found) { driverIntake.status.textContent="Nomor WhatsApp sudah terdaftar.";showIntakeDuplicate(found,phone,partner,epoch);return; }
     driverIntake.status.textContent = "Menyimpan Driver…";
     const {data, error} = await db.rpc("partner_add_driver", {
       ...Object.fromEntries(Object.entries(fields).map(([key, value]) => ["p_" + key,value])),
@@ -3944,9 +4001,10 @@ driverIntake.form.onsubmit = async event => {
     selectVisitDriver({driver_id:data,name:fields.name,phone});
     mitraSummary.reload();
   } catch (error) {
-    if (active()) driverIntake.status.textContent = error.message?.startsWith(duplicatePhone)
-      ? duplicateGuidance
-      : error.message;
+    if(active()&&error.message?.startsWith(duplicatePhone)){
+      try{const existing=await findIntakeDuplicate(partner,phone);if(!active())return;if(existing){driverIntake.status.textContent=duplicatePhone;showIntakeDuplicate(existing,phone,partner,epoch);}else driverIntake.status.textContent=duplicateGuidance;}
+      catch{if(active())driverIntake.status.textContent=duplicateGuidance;}
+    }else if(active())driverIntake.status.textContent=error.message;
   } finally {
     driverIntakeSaving = false;
     driverIntake.cancel.disabled = elBDG("mitraKeyword").disabled = false;
