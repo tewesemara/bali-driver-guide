@@ -9,7 +9,7 @@ function operationNode(tag, value = "") {
 function operationButton(label, handler) {
   const button = operationNode("button", label);
   button.type = "button";
-  button.className = "secondary";
+  button.className = /^(?:ekspor|export)(?:\s+(?:to|ke))?\s+excel\b/i.test(label.trim()) ? "secondary excel-export" : "secondary";
   button.onclick = handler;
   return button;
 }
