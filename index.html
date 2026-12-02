@@ -812,6 +812,7 @@ dialog.bdg-driver-duplicate::backdrop { background:rgba(0,0,0,.12); }
 .bdg-driver-duplicate .duplicate-data { background:#f5f6f5; border-radius:8px; padding:9px 11px; margin:10px 0; }
 .bdg-driver-duplicate .duplicate-data strong { display:block; font-size:15px; overflow-wrap:anywhere; }
 .bdg-driver-duplicate .duplicate-actions { display:grid; grid-template-columns:1fr; gap:6px; margin-top:10px; }
+.bdg-driver-duplicate [hidden] { display:none !important; }
 .bdg-driver-duplicate button { min-height:34px; padding:7px 10px; font-size:12px; }
 .bdg-driver-duplicate .duplicate-use { background:#168343; color:#fff; }
 .bdg-driver-duplicate input:not([type=checkbox]) { width:100%; box-sizing:border-box; min-height:34px; padding:6px 8px; }
@@ -3894,7 +3895,7 @@ async function findIntakeDuplicate(partner,phone){
  const found=await db.rpc("search_drivers",{p_partner_id:partner,p_keyword:phone});
  if(found.error)throw found.error;
  const row=found.data?.find(d=>normalizeWhatsApp(d.phone)===phone);
- return row?formatDriverDirectoryRecord(row):null;
+ return row?{...formatDriverDirectoryRecord(row),identity_original_name:row.name}:null;
 }
 function showIntakeDuplicate(driver,phone,partner,epoch){
  if(duplicateDialog?.open)return;
@@ -3924,7 +3925,7 @@ function showIntakeDuplicate(driver,phone,partner,epoch){
  const back=operationButton("Batal Edit",()=>{if(!saving){editor.hidden=true;actions.hidden=false;status.textContent="";}});
  editorActions.append(save,back);editor.append(nameLabel,waLabel,hint,consentLabel,editorActions);
  editor.onsubmit=async e=>{e.preventDefault();if(saving||!active()||!consent.checked)return;const n=normalizeWhatsApp(wa.value);if(!n||!name.value.trim()){status.textContent="Nama atau WhatsApp Indonesia tidak valid.";return;}saving=true;save.disabled=back.disabled=true;status.textContent="Menyimpan koreksi…";try{
- const result=await db.rpc("mitra_correct_driver_identity",{p_partner_id:partner,p_driver_id:driver.driver_id,p_old_name:driver.name,p_old_phone:driver.phone,p_name:name.value.trim(),p_phone:n,p_consent:true});
+ const result=await db.rpc("mitra_correct_driver_identity",{p_partner_id:partner,p_driver_id:driver.driver_id,p_old_name:driver.identity_original_name??driver.name,p_old_phone:driver.phone,p_name:name.value.trim(),p_phone:n,p_consent:true});
  if(!active()||!dialog.open)return;if(result.error)throw result.error;
  const corrected={...driver,name:result.data.name,phone:result.data.phone};dialog.close();resetDriverIntake();message("mitraSearchMessage",result.data.phone_pending?"Koreksi tersimpan. Nomor lama tetap digunakan sampai Driver menyetujui perubahan.":"Data Driver berhasil dikoreksi.","success");selectVisitDriver(corrected);
  }catch(err){if(dialog.open&&active())status.textContent=err.message||"Koreksi gagal.";}finally{saving=false;save.disabled=!consent.checked;back.disabled=false;}};
