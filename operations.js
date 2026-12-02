@@ -363,14 +363,14 @@ function registrationCommissionStatus(status) {
 function registrationCommissionDisplay(status,amount) {
   if(status==="no_commission")return operationNode("span","Tidak Ada Komisi");
   const info=registrationCommissionStatus(status),root=operationNode("div");root.className="registration-commission-status";
-  root.style.cssText="display:flex;align-items:center;gap:4px;flex-wrap:wrap";
+  root.style.cssText="display:grid;grid-template-columns:minmax(0,1fr) 25px;align-items:center;column-gap:5px;row-gap:2px;width:100%;grid-column:1;grid-row:1";
   if(amount!=null&&status!=="undetermined"&&status!=="no_commission"){
-    const nominal=operationNode("span",formatRupiah(amount));nominal.style.cssText="white-space:nowrap;font-variant-numeric:tabular-nums";root.append(nominal);
+    const nominal=operationNode("span",formatRupiah(amount));nominal.style.cssText="grid-column:1;grid-row:1;justify-self:end;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums";root.append(nominal);
   }
-  const detail=operationNode("span",info.label);detail.hidden=true;detail.style.cssText="font-size:11px;font-weight:600;color:"+info.color;
+  const detail=operationNode("span",info.label);detail.hidden=true;detail.style.cssText="grid-column:1 / -1;grid-row:2;text-align:right;white-space:normal;font-size:11px;font-weight:600;color:"+info.color;
   const toggle=operationButton("",()=>{detail.hidden=!detail.hidden;toggle.setAttribute("aria-expanded",String(!detail.hidden));});
   toggle.title="Lihat status komisi";toggle.setAttribute("aria-label","Status komisi: "+info.label);toggle.setAttribute("aria-expanded","false");
-  toggle.style.cssText="display:inline-flex;align-items:center;justify-content:center;flex:none;width:25px;min-width:0;height:25px;min-height:0;padding:2px;margin:0;border:0;background:transparent;box-shadow:none;color:"+info.color;
+  toggle.style.cssText="grid-column:2;grid-row:1;justify-self:start;display:inline-flex;align-items:center;justify-content:center;width:25px;min-width:0;height:25px;min-height:0;padding:2px;margin:0;border:0;background:transparent;box-shadow:none;color:"+info.color;
   const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg"),path=document.createElementNS(ns,"path");
   svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("width","20");svg.setAttribute("height","20");svg.setAttribute("fill","none");svg.setAttribute("stroke","currentColor");svg.setAttribute("stroke-width","2");svg.setAttribute("stroke-linecap","round");svg.setAttribute("stroke-linejoin","round");svg.setAttribute("aria-hidden","true");path.setAttribute("d",info.path);svg.append(path);toggle.append(svg);root.append(toggle,detail);return root;
 }
