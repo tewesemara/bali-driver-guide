@@ -361,6 +361,7 @@ function registrationCommissionStatus(status) {
   return {label:"Status belum tersedia",color:"#64748b",path:"M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z M12 7v6 M12 17h.01"};
 }
 function registrationCommissionDisplay(status,amount) {
+  if(status==="no_commission")return operationNode("span","Tidak Ada Komisi");
   const info=registrationCommissionStatus(status),root=operationNode("div");root.className="registration-commission-status";
   root.style.cssText="display:flex;align-items:center;gap:4px;flex-wrap:wrap";
   if(amount!=null&&status!=="undetermined"&&status!=="no_commission"){
