@@ -774,6 +774,7 @@ body > header .bdg-brand img {width:72px;height:72px;object-fit:contain;aspect-r
 }
 </style>
 <style>.subscription-control{padding:12px 0;border-bottom:1px solid #e1e7e2}.subscription-control label{display:flex;align-items:center;gap:10px;margin:0;font-weight:600}.subscription-control input[type=checkbox]{width:18px;height:18px;flex:none}.subscription-control small{display:block;margin:4px 0 0 28px;color:#53655b}.subscription-plan{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid #e1e7e2}.subscription-info h3{margin:0}.subscription-info .topbar{align-items:center}</style>
+<style>.subscription-price-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid #e1e7e2}.subscription-price-row input[type=text]{max-width:280px;text-align:right;font-variant-numeric:tabular-nums}.subscription-price-row small{display:block;color:#52635a}.subscription-price-active{display:flex;align-items:center;gap:6px;margin:0}.subscription-price-active input{width:18px;height:18px;flex:none}</style>
 </head>
 
 <body>
@@ -1185,7 +1186,7 @@ body > header .bdg-brand img {width:72px;height:72px;object-fit:contain;aspect-r
 
     <section id="page-bonus-report" class="page-section hidden"><div class="page-heading"><h2>Laporan Bonus Driver</h2></div><div class="card"><button type="button" class="secondary" onclick="loadBonusReport('owner')">Muat ulang</button><div id="ownerBonusReport"></div></div></section>
     <section id="page-qr" class="page-section hidden"><div class="page-heading"><h2>Pengelolaan QR Code</h2></div><div class="card"><p>Ubah tujuan tanpa mencetak ulang QR. Statistik adalah jumlah akses, bukan jumlah pengguna unik.</p><div id="qrOwnerList"></div></div></section>
-    <section id="page-subscriptions" class="page-section hidden"><div class="page-heading"><h2>Manajemen Langganan</h2></div><div class="card"><h3>Kontrol Pengaktifan</h3><p id="subscriptionOwnerState" role="status">Memuat pengaturan...</p><form id="subscriptionControlForm"><div class="subscription-control"><label><input type="checkbox" id="subscriptionDriverSwitch" disabled> Wajib Langganan Driver</label><small>Detail transaksi dan laporan premium.</small></div><div class="subscription-control"><label><input type="checkbox" id="subscriptionMitraSwitch" disabled> Wajib Langganan Mitra</label><small>Tarif dan aturan akses Mitra belum ditetapkan.</small></div><div class="subscription-control"><label><input type="checkbox" id="subscriptionPaymentSwitch" disabled> Pembayaran Midtrans Produksi</label><small>Hanya dapat dibuka setelah integrasi produksi diuji.</small></div><div class="actions"><button type="submit" class="primary" id="subscriptionControlSave" disabled>Simpan Pengaturan</button><button type="button" class="secondary" id="subscriptionControlReload">Muat Ulang</button></div></form><p id="subscriptionOwnerNotice" role="status"></p><div class="actions"><button type="button" class="secondary" id="subscriptionDiagnosticButton">Uji Koneksi Midtrans (Tanpa Pembayaran)</button></div><p id="subscriptionDiagnosticResult" role="status" aria-live="polite"></p></div><div class="card"><h3>Paket Driver</h3><div id="subscriptionOwnerPlans"></div><p>Tarif Mitra belum ditentukan. Pembayaran produksi belum tersedia.</p></div></section>
+    <section id="page-subscriptions" class="page-section hidden"><div class="page-heading"><h2>Manajemen Langganan</h2></div><div class="card"><h3>Kontrol Pengaktifan</h3><p id="subscriptionOwnerState" role="status">Memuat pengaturan...</p><form id="subscriptionControlForm"><div class="subscription-control"><label><input type="checkbox" id="subscriptionDriverSwitch" disabled> Wajib Langganan Driver</label><small>Detail transaksi dan laporan premium.</small></div><div class="subscription-control"><label><input type="checkbox" id="subscriptionMitraSwitch" disabled> Wajib Langganan Mitra</label><small>Tarif dan aturan akses Mitra belum ditetapkan.</small></div><div class="subscription-control"><label><input type="checkbox" id="subscriptionPaymentSwitch" disabled> Pembayaran Midtrans Produksi</label><small>Hanya dapat dibuka setelah integrasi produksi diuji.</small></div><div class="actions"><button type="submit" class="primary" id="subscriptionControlSave" disabled>Simpan Pengaturan</button><button type="button" class="secondary" id="subscriptionControlReload">Muat Ulang</button></div></form><p id="subscriptionOwnerNotice" role="status"></p><div class="actions"><button type="button" class="secondary" id="subscriptionDiagnosticButton">Uji Koneksi Midtrans (Tanpa Pembayaran)</button></div><p id="subscriptionDiagnosticResult" role="status" aria-live="polite"></p></div><div class="card"><h3>Pengaturan Harga Langganan Driver</h3><p class="small">Aktifkan atau sembunyikan paket dan ubah harga tagihan baru. Tidak mengaktifkan penagihan.</p><form id="driverPlanPriceForm"><div id="subscriptionOwnerPlans"></div><div class="actions"><button type="submit" id="driverPlanPriceSave" class="primary" disabled>Simpan Harga Paket</button></div></form><p id="driverPlanPriceNotice" role="status" aria-live="polite"></p><p>Tarif Mitra belum ditentukan. Pembayaran produksi belum tersedia.</p></div></section>
     <section id="page-settings" class="page-section hidden">
       <div class="page-heading"><h2>Akun</h2></div>
       <div class="card">
@@ -4343,6 +4344,45 @@ async function loadBonusReport(role){
 elBDG("driverBonusDetails").addEventListener("toggle",()=>{if(elBDG("driverBonusDetails").open&&window.currentRole==="driver")loadBonusReport("driver");});
 
 
+
+let driverPlanPriceEpoch=0;
+function parseDriverPlanPrice(value){const s=String(value).trim();if(!/^\d+(?:\.\d{3})*$/.test(s))return null;const n=Number(s.replace(/\./g,""));return Number.isSafeInteger(n)&&n>=1000&&n<=100000000?n:null;}
+async function loadDriverPlanPrices(){
+ const epoch=++driverPlanPriceEpoch,active=()=>epoch===driverPlanPriceEpoch&&window.currentRole==="owner",root=elBDG("subscriptionOwnerPlans"),save=elBDG("driverPlanPriceSave"),note=elBDG("driverPlanPriceNotice");
+ save.disabled=true;root.textContent="Memuat paket...";note.textContent="";
+ try{
+ const {data,error}=await db.from("subscription_plans").select("name,months,sale_price,active").in("months",[1,6,12]).order("months");
+ if(error)throw error;if(!active())return;
+ if(data.length!==3||data.map(p=>p.months).join(",")!=="1,6,12")throw Error("Konfigurasi paket tidak unik");
+ root.replaceChildren();
+ for(const p of data){
+ const row=operationNode("div");row.className="subscription-price-row";
+ const label=operationNode("label",p.name);label.htmlFor="driverPlanPrice"+p.months;
+ const input=operationNode("input");input.id="driverPlanPrice"+p.months;input.type="text";input.inputMode="numeric";input.required=true;input.value=Number(p.sale_price).toLocaleString("id-ID");
+ input.oninput=()=>{const digits=input.value.replace(/[^0-9]/g,"").slice(0,9);input.value=digits?Number(digits).toLocaleString("id-ID"):"";refreshDriverPlanPricePreview();};
+ const toggle=operationNode("input");toggle.type="checkbox";toggle.id="driverPlanActive"+p.months;toggle.checked=p.active;
+ const enabled=operationNode("label","Aktif");enabled.htmlFor=toggle.id;enabled.prepend(toggle);enabled.className="subscription-price-active";
+ const preview=operationNode("small");preview.id="driverPlanPreview"+p.months;
+ const field=operationNode("div");field.append(label,input,preview);row.append(field,enabled);root.append(row);
+ }
+ refreshDriverPlanPricePreview();save.disabled=false;
+ }catch(e){if(active()){root.textContent="Harga paket belum dapat dimuat.";note.textContent=e.message;}}
+}
+function refreshDriverPlanPricePreview(){
+ const monthly=elBDG("driverPlanPrice1");if(!monthly)return;
+ const base=parseDriverPlanPrice(monthly.value);
+ for(const m of [1,6,12]){const input=elBDG("driverPlanPrice"+m),out=elBDG("driverPlanPreview"+m);if(!input||!out)continue;const price=parseDriverPlanPrice(input.value);out.textContent=price===null?"Masukkan harga Rp1.000–Rp100.000.000.":m===1?"Harga per bulan":formatRupiah(Math.round(price/m))+"/bulan"+(base!==null&&base*m>price?" · Hemat "+formatRupiah(base*m-price):"");}
+}
+elBDG("driverPlanPriceForm").onsubmit=async e=>{
+ e.preventDefault();const save=elBDG("driverPlanPriceSave"),note=elBDG("driverPlanPriceNotice");if(window.currentRole!=="owner"||save.disabled)return;
+ const prices=[1,6,12].map(m=>parseDriverPlanPrice(elBDG("driverPlanPrice"+m).value));if(prices.some(p=>p===null)){note.textContent="Periksa harga paket.";return;}
+ const active=[1,6,12].map(m=>elBDG("driverPlanActive"+m).checked);
+ if(!confirm("Simpan harga dan status paket? Transaksi lama tidak berubah dan penagihan tetap mengikuti kontrol pengaktifan."))return;
+ const epoch=driverPlanPriceEpoch;save.disabled=true;
+ try{const {error}=await db.rpc("bdg_set_driver_plan_prices",{p_monthly:prices[0],p_semester:prices[1],p_yearly:prices[2],p_monthly_active:active[0],p_semester_active:active[1],p_yearly_active:active[2]});if(error)throw error;if(window.currentRole==="owner"&&epoch===driverPlanPriceEpoch){await loadDriverPlanPrices();if(window.currentRole==="owner")note.textContent="Harga dan status paket berhasil disimpan. Pengaturan penagihan tidak diubah.";}}
+ catch(e){if(window.currentRole==="owner"&&epoch===driverPlanPriceEpoch){note.textContent=e.message;save.disabled=false;}}
+};
+
 let subscriptionControlEpoch=0;
 function renderSubscriptionPlans(id,plans){
  const root=elBDG(id);root.replaceChildren();
@@ -4350,7 +4390,7 @@ function renderSubscriptionPlans(id,plans){
 }
 async function loadSubscriptionControls(role){
  const epoch=++subscriptionControlEpoch,active=()=>epoch===subscriptionControlEpoch&&window.currentRole===role;
- if(role==="owner"){for(const id of ["subscriptionDriverSwitch","subscriptionMitraSwitch","subscriptionPaymentSwitch","subscriptionControlSave"])elBDG(id).disabled=true;elBDG("subscriptionOwnerState").textContent="Memuat pengaturan...";elBDG("subscriptionOwnerNotice").textContent="";}
+ if(role==="owner"){driverPlanPriceEpoch++;elBDG("driverPlanPriceSave").disabled=true;elBDG("subscriptionOwnerPlans").textContent="Memuat paket...";for(const id of ["subscriptionDriverSwitch","subscriptionMitraSwitch","subscriptionPaymentSwitch","subscriptionControlSave"])elBDG(id).disabled=true;elBDG("subscriptionOwnerState").textContent="Memuat pengaturan...";elBDG("subscriptionOwnerNotice").textContent="";}
  const prefix=role==="driver"?"driver":"mitra";
  if(role!=="owner"){elBDG(prefix+"SubscriptionStatus").textContent="Memuat status...";elBDG(prefix+"SubscriptionText").textContent="Memeriksa pengaturan langganan.";elBDG(prefix+"SubscriptionPlans").replaceChildren();}
  try{
@@ -4362,7 +4402,7 @@ async function loadSubscriptionControls(role){
  elBDG("subscriptionControlSave").disabled=d.disabled&&m.disabled&&p.disabled;
  elBDG("subscriptionOwnerState").textContent=data.payment_enabled?"Pembayaran produksi aktif":"Pembayaran produksi nonaktif";
  elBDG("subscriptionOwnerNotice").textContent=!data.driver_ready&&!data.mitra_ready?"Mode gratis. Aktivasi dikunci sampai integrasi produksi siap dan teruji.":"Periksa status integrasi sebelum mengaktifkan penagihan.";
- renderSubscriptionPlans("subscriptionOwnerPlans",data.driver_plans);
+ await loadDriverPlanPrices();
  }else{
  const enabled=role==="driver"?data.driver_enabled:data.mitra_enabled;
  let label=enabled?"Langganan diberlakukan":"Gratis";
