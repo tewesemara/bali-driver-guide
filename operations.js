@@ -402,11 +402,12 @@ function registrationCompare(a,b,direction) {
 }
 function registrationTableSort(table,visits,stats,commissions,state,onChange) {
   const native=table.querySelector("table"),headers=Array.from(native.tHead.rows[0].cells),body=native.tBodies[0];
+  native.classList.add("registration-compact-table");headers[1].title="Jam kedatangan (WITA)";headers[5].title="Nomor Referensi";
   const pairs=Array.from(body.rows,(row,i)=>({row,keys:registrationSortKeys(visits[i],stats.get(visits[i].id),commissions.get(visits[i].id)),i}));
   const buttons=headers.map((th,column)=>{
     const label=th.textContent;
     const b=operationButton("▾",()=>{state={column,direction:state.column===column&&state.direction==="asc"?"desc":"asc"};onChange(state);apply();});
-    b.style.cssText="display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;width:14px;min-width:0;height:18px;padding:0;margin:0 0 0 4px;line-height:1;font-size:10px;border:0;border-radius:2px;background:transparent;box-shadow:none";
+    b.style.cssText="display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;width:17px;min-width:0;min-height:0;height:19px;padding:0;margin:0 0 0 3px;line-height:1;font-size:14px;border:0;border-radius:2px;background:transparent;box-shadow:none";
     b.setAttribute("aria-label","Urutkan "+label);th.style.whiteSpace="nowrap";th.append(b);
     return {th,b,label};
   });
@@ -416,7 +417,7 @@ function registrationTableSort(table,visits,stats,commissions,state,onChange) {
     buttons.forEach(({th,b,label},i)=>{
       const active=i===state.column,asc=state.direction==="asc";
       b.textContent=active&&asc?"▴":"▾";
-      b.style.color=active?"#168343":"inherit";b.style.opacity=active?"1":"0.55";
+      b.style.color=active?"#168343":"inherit";b.style.opacity=active?"1":"0.8";
       b.title="Urutkan "+label+(active&&asc?" menurun":" menaik");
       b.setAttribute("aria-label",b.title);
       th.setAttribute("aria-sort",active?(asc?"ascending":"descending"):"none");
@@ -461,7 +462,7 @@ function createVisitPanel(id, partner, today = false, undetermined = false, allR
     const summary=operationNode("div");
     if(partner&&!undetermined){summary.className="visit-summary";for(const [label,value,unit] of [["TOTAL TAMU",visits.reduce((n,v)=>n+Number(v.guest_count||0),0),"Orang"],["TOTAL KEDATANGAN DRIVER",visits.length,"Kunjungan"]]){const card=operationNode("div");card.append(operationNode("strong",label),operationNode("h2",value.toLocaleString("id-ID")),operationNode("span",unit));summary.append(card);}}
     if (!visits.length){const empty=operationNode("div");empty.append(summary,operationNode("p","Belum ada kunjungan yang cocok."));return empty;}
-    const columns = [...(partner && !undetermined ? ["No."] : []), "Tanggal", "Jam (WITA)", "Driver", ...(allRegistrations ? ["Kunjungan / Pencapaian"] : []), ...(partner ? ["No. WA","Kode Referensi"] : []), "Tamu", "Asal", "Menginap", ...(partner ? [undetermined ? "Komisi" : "Catatan"] : ["Catatan", "Mitra"])];
+    const columns = [...(partner && !undetermined ? ["No."] : []), "Tanggal", allRegistrations ? "Jam" : "Jam (WITA)", "Driver", ...(allRegistrations ? ["Kunjungan / Pencapaian"] : []), ...(partner ? ["No. WA",allRegistrations ? "No. Ref." : "Kode Referensi"] : []), "Tamu", "Asal", "Menginap", ...(partner ? [undetermined ? "Komisi" : "Catatan"] : ["Catatan", "Mitra"])];
     const time = new Intl.DateTimeFormat("id-ID", {timeZone:"Asia/Makassar", timeStyle:"short"});
     const table=operationTable(columns, visits.map((v,i) => {
       let commission = commissionLabels[v.commission_status];
