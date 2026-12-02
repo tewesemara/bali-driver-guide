@@ -776,6 +776,16 @@ body > header .bdg-brand img {width:72px;height:72px;object-fit:contain;aspect-r
 <style>.subscription-control{padding:12px 0;border-bottom:1px solid #e1e7e2}.subscription-control label{display:flex;align-items:center;gap:10px;margin:0;font-weight:600}.subscription-control input[type=checkbox]{width:18px;height:18px;flex:none}.subscription-control small{display:block;margin:4px 0 0 28px;color:#53655b}.subscription-plan{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid #e1e7e2}.subscription-info h3{margin:0}.subscription-info .topbar{align-items:center}</style>
 <style>.subscription-price-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid #e1e7e2}.subscription-price-row input[type=text]{max-width:280px;text-align:right;font-variant-numeric:tabular-nums}.subscription-price-row small{display:block;color:#52635a}.subscription-price-active{display:flex;align-items:center;gap:6px;margin:0}.subscription-price-active input{width:18px;height:18px;flex:none}</style>
 <style>.subscription-price-tabs{display:flex;gap:8px;margin:12px 0;flex-wrap:wrap}.subscription-price-tabs button{min-width:100px;flex:0 1 140px}.subscription-price-tabs button[aria-pressed=true]{font-weight:700}</style>
+<style>
+/* Administrative navigation: consistent text-only labels. */
+#dashboard .sidebar-title{padding:6px 12px 14px;line-height:1.4;}
+#dashboard .nav-menu{display:flex;flex-direction:column;align-items:stretch;gap:4px;}
+#dashboard .nav-menu .nav-button{display:block;width:100%;box-sizing:border-box;min-height:40px;margin:0;padding:10px 12px;text-align:left;font-size:13px;font-weight:550;line-height:1.4;white-space:normal;}
+@media(max-width:650px){
+ #dashboard .nav-menu{flex-direction:row;gap:6px;overflow-x:auto;align-items:center;}
+ #dashboard .nav-menu .nav-button{width:auto;flex:0 0 auto;min-height:44px;white-space:nowrap;}
+}
+</style>
 </head>
 
 <body>
@@ -900,38 +910,34 @@ body > header .bdg-brand img {width:72px;height:72px;object-fit:contain;aspect-r
 
   <aside class="sidebar">
 
-    <div class="sidebar-title">
-
-      
-    MENU ADMINISTRASI
-    </div>
+    <div class="sidebar-title">MENU ADMINISTRASI</div>
 
     <nav class="nav-menu">
 
       <button class="nav-button active" data-page="page-dashboard">
-        ▦ Dashboard
+        Dashboard
       </button>
 
       <button class="nav-button" data-page="page-drivers">
-        🚗 Database Driver
+        Database Driver
       </button>
 
       <button class="nav-button" data-page="page-partners">
-        🏢 Data Mitra
+        Data Mitra
       </button>
 
-      <button id="adminOwnerNav" class="nav-button hidden" data-page="page-admin-owners">🛡 Data Admin Owner</button>
+      <button id="adminOwnerNav" class="nav-button hidden" data-page="page-admin-owners">Data Admin Owner</button>
       <button class="nav-button" data-page="page-claims">Klaim Driver</button>
       <button class="nav-button" data-page="page-visits">
-        📋 Kunjungan
+        Kunjungan
       </button>
 
       <button class="nav-button" data-page="page-commissions">
-        💰 Komisi
+        Komisi
       </button>
 
       <button class="nav-button" data-page="page-reports">
-        📊 Laporan
+        Laporan
       </button>
 
       <button id="bonusOwnerNav" class="nav-button hidden" data-page="page-bonus-report">Laporan Bonus</button>
