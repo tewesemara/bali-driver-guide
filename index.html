@@ -1185,7 +1185,7 @@ body > header .bdg-brand img {width:72px;height:72px;object-fit:contain;aspect-r
 
     <section id="page-bonus-report" class="page-section hidden"><div class="page-heading"><h2>Laporan Bonus Driver</h2></div><div class="card"><button type="button" class="secondary" onclick="loadBonusReport('owner')">Muat ulang</button><div id="ownerBonusReport"></div></div></section>
     <section id="page-qr" class="page-section hidden"><div class="page-heading"><h2>Pengelolaan QR Code</h2></div><div class="card"><p>Ubah tujuan tanpa mencetak ulang QR. Statistik adalah jumlah akses, bukan jumlah pengguna unik.</p><div id="qrOwnerList"></div></div></section>
-    <section id="page-subscriptions" class="page-section hidden"><div class="page-heading"><h2>Manajemen Langganan</h2></div><div class="card"><h3>Kontrol Pengaktifan</h3><p id="subscriptionOwnerState" role="status">Memuat pengaturan...</p><form id="subscriptionControlForm"><div class="subscription-control"><label><input type="checkbox" id="subscriptionDriverSwitch" disabled> Wajib Langganan Driver</label><small>Detail transaksi dan laporan premium.</small></div><div class="subscription-control"><label><input type="checkbox" id="subscriptionMitraSwitch" disabled> Wajib Langganan Mitra</label><small>Tarif dan aturan akses Mitra belum ditetapkan.</small></div><div class="subscription-control"><label><input type="checkbox" id="subscriptionPaymentSwitch" disabled> Pembayaran Midtrans Produksi</label><small>Hanya dapat dibuka setelah integrasi produksi diuji.</small></div><div class="actions"><button type="submit" class="primary" id="subscriptionControlSave" disabled>Simpan Pengaturan</button><button type="button" class="secondary" id="subscriptionControlReload">Muat Ulang</button></div></form><p id="subscriptionOwnerNotice" role="status"></p></div><div class="card"><h3>Paket Driver</h3><div id="subscriptionOwnerPlans"></div><p>Tarif Mitra belum ditentukan. Pembayaran produksi belum tersedia.</p></div></section>
+    <section id="page-subscriptions" class="page-section hidden"><div class="page-heading"><h2>Manajemen Langganan</h2></div><div class="card"><h3>Kontrol Pengaktifan</h3><p id="subscriptionOwnerState" role="status">Memuat pengaturan...</p><form id="subscriptionControlForm"><div class="subscription-control"><label><input type="checkbox" id="subscriptionDriverSwitch" disabled> Wajib Langganan Driver</label><small>Detail transaksi dan laporan premium.</small></div><div class="subscription-control"><label><input type="checkbox" id="subscriptionMitraSwitch" disabled> Wajib Langganan Mitra</label><small>Tarif dan aturan akses Mitra belum ditetapkan.</small></div><div class="subscription-control"><label><input type="checkbox" id="subscriptionPaymentSwitch" disabled> Pembayaran Midtrans Produksi</label><small>Hanya dapat dibuka setelah integrasi produksi diuji.</small></div><div class="actions"><button type="submit" class="primary" id="subscriptionControlSave" disabled>Simpan Pengaturan</button><button type="button" class="secondary" id="subscriptionControlReload">Muat Ulang</button></div></form><p id="subscriptionOwnerNotice" role="status"></p><div class="actions"><button type="button" class="secondary" id="subscriptionDiagnosticButton">Uji Koneksi Midtrans (Tanpa Pembayaran)</button></div><p id="subscriptionDiagnosticResult" role="status" aria-live="polite"></p></div><div class="card"><h3>Paket Driver</h3><div id="subscriptionOwnerPlans"></div><p>Tarif Mitra belum ditentukan. Pembayaran produksi belum tersedia.</p></div></section>
     <section id="page-settings" class="page-section hidden">
       <div class="page-heading"><h2>Akun</h2></div>
       <div class="card">
@@ -4374,6 +4374,25 @@ async function loadSubscriptionControls(role){
  }catch(e){if(active()){if(role==="owner")elBDG("subscriptionOwnerState").textContent="Gagal memuat pengaturan. Muat ulang.";else{elBDG(prefix+"SubscriptionStatus").textContent="Status belum tersedia";elBDG(prefix+"SubscriptionText").textContent="Silakan muat ulang dashboard.";}}}
 }
 elBDG("subscriptionControlReload").onclick=()=>loadSubscriptionControls("owner");
+elBDG("subscriptionDiagnosticButton").onclick=async()=>{
+ const btn=elBDG("subscriptionDiagnosticButton"),out=elBDG("subscriptionDiagnosticResult");
+ if(window.currentRole!=="owner"||btn.disabled)return;
+ btn.disabled=true;out.textContent="Memeriksa koneksi tanpa membuat transaksi...";
+ try{
+ const {data,error}=await db.functions.invoke("subscription-production-diagnostic",{body:{}});
+ if(window.currentRole!=="owner")return;
+ if(error||!data)throw Error("Uji koneksi gagal dijalankan.");
+ const api={authenticated_not_found:"Server Key diterima pada pemeriksaan GET status. Tidak ada transaksi dibuat.",authorization_denied:"Server Key ditolak. Periksa izin Core API dan kunci.",config_error:"Konfigurasi Secret belum lengkap atau salah lingkungan.",inconclusive:"Respons Midtrans belum membuktikan autentikasi.",unreachable_or_error:"Koneksi belum dapat diverifikasi."}[data.api_status]||"Hasil belum diketahui.";
+ const checks=[api];
+ if(typeof data.midtrans_http==="number")checks.push("HTTP "+data.midtrans_http+" / kode "+(data.midtrans_code||"-"));
+ if(typeof data.invalid_webhook_rejected==="boolean")checks.push("Webhook palsu: "+(data.invalid_webhook_rejected?"ditolak":"perlu pemeriksaan"));
+ if(typeof data.unauthenticated_checkout_rejected==="boolean")checks.push("Checkout tanpa login: "+(data.unauthenticated_checkout_rejected?"ditolak":"perlu pemeriksaan"));
+ checks.push("Tidak ada perubahan status penagihan.");
+ out.textContent=checks.join(" | ");
+ }catch(e){if(window.currentRole==="owner")out.textContent="Uji koneksi belum berhasil. Coba muat ulang.";}
+ finally{btn.disabled=false;}
+};
+
 elBDG("subscriptionControlForm").onsubmit=async e=>{
  e.preventDefault();if(window.currentRole!=="owner"||elBDG("subscriptionControlSave").disabled)return;
  const p_driver=elBDG("subscriptionDriverSwitch").checked,p_mitra=elBDG("subscriptionMitraSwitch").checked,p_payment=elBDG("subscriptionPaymentSwitch").checked;
