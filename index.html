@@ -4405,10 +4405,15 @@ async function renderSubscriptionCustomer(role,settings){
  const root=elBDG((isDriver?"driver":"mitra")+"SubscriptionPlans");root.replaceChildren();
  const available=isDriver?settings.driver_enabled&&settings.driver_ready&&settings.payment_enabled:settings.mitra_enabled&&settings.mitra_ready&&settings.payment_enabled&&mitraApproved;
  const table=isDriver?"subscription_plans":"mitra_subscription_plans",payments=isDriver?"subscription_payments":"mitra_subscription_payments";
- try{let query=db.from(payments).select("order_id,plan_name,amount,status,created_at,checkout_url").order("created_at",{ascending:false}).limit(20);
- if(isDriver)query=query.eq("environment","production");else if(partner)query=query.eq("partner_id",partner);else return;
- const [plans,history]=await Promise.all([db.from(table).select(isDriver?"id,name,months,sale_price,active":"id,name,months,price,active").eq("active",true).gt("months",0).order("months"),query]);
- if(!current())return;if(plans.error||history.error)throw plans.error||history.error;
+ try{if(!isDriver&&!partner){root.append(operationNode("small","Lengkapi profil Mitra untuk melihat langganan."));return;}
+ const query=isDriver?db.rpc("bdg_driver_production_payment_history"):db.from(payments).select("order_id,plan_name,amount,status,created_at,checkout_url").eq("partner_id",partner).order("created_at",{ascending:false}).limit(20);
+ let periods=db.from(isDriver?"driver_subscriptions":"mitra_subscriptions").select("starts_at,ends_at").is("revoked_at",null).gt("ends_at",new Date().toISOString()).order("starts_at",{ascending:true}).limit(100);
+ periods=isDriver?periods.eq("environment","production"):periods.eq("partner_id",partner);
+ const [plans,history,periodResult]=await Promise.all([db.from(table).select(isDriver?"id,name,months,sale_price,active":"id,name,months,price,active").eq("active",true).gt("months",0).order("months"),query,periods]);
+ if(!current())return;if(plans.error||history.error||periodResult.error)throw plans.error||history.error||periodResult.error;
+ const now=Date.now();let until=now;for(const r of periodResult.data){const start=Date.parse(r.starts_at),end=Date.parse(r.ends_at);if(start<=until&&end>until)until=end;}
+ if(until>now){root.append(operationNode("p","Masa langganan dibayar hingga "+new Date(until).toLocaleDateString("id-ID",{timeZone:"Asia/Makassar"})));if(isDriver?settings.driver_enabled:settings.mitra_enabled)elBDG((isDriver?"driver":"mitra")+"SubscriptionStatus").textContent="Aktif hingga "+new Date(until).toLocaleDateString("id-ID",{timeZone:"Asia/Makassar"});}
+
  const notice=operationNode("p");notice.setAttribute("role","status");const requestIds=new Map();
  if(plans.data.length)root.append(operationNode("h4","Paket Langganan"));
  for(const p of plans.data){const row=operationNode("div");row.className="subscription-plan";const amount=isDriver?p.sale_price:p.price;row.append(operationNode("span",p.name),operationNode("strong",formatRupiah(amount)));
