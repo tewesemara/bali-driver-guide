@@ -371,22 +371,62 @@ function registrationBonusCell(items) {
   }
   return root;
 }
-function registrationSortName(a,b,direction) {
-  const an=bdgFormat.field("name",a.driver_name)||"",bn=bdgFormat.field("name",b.driver_name)||"";
-  return (direction==="desc"?-1:1)*an.localeCompare(bn,"id",{sensitivity:"base",numeric:true});
+function registrationAchievementCell(stats) {
+  if(!stats)return "—";
+  const root=operationNode("div");root.style.cssText="display:flex;align-items:center;gap:10px;min-width:140px";
+  const total=operationNode("strong",Number(stats.total_visits).toLocaleString("id-ID"));
+  total.style.cssText="font-size:17px;min-width:20px;text-align:center;flex:none";
+  total.title=Number(stats.total_visits).toLocaleString("id-ID")+" kunjungan";
+  total.setAttribute("aria-label",total.title);
+  root.append(total);
+  const progress=registrationBonusCell(stats.bonus_progress);
+  if(typeof progress==="string"){const label=operationNode("small","Tidak ada bonus aktif");label.style.color="#64748b";root.append(label);}
+  else root.append(progress);
+  return root;
 }
-function registrationNameSort(table,visits,direction,onChange) {
-  const native=table.querySelector("table"),th=native.tHead.rows[0].cells[2],body=native.tBodies[0];
-  const pairs=Array.from(body.rows,(row,i)=>({row,visit:visits[i],i}));
-  const group=operationNode("span");group.style.cssText="display:inline-flex;gap:3px;margin-left:5px;vertical-align:middle";
-  const make=(symbol,label,dir)=>{const b=operationButton(symbol,()=>{direction=dir;onChange(dir);apply();});b.title=label;b.setAttribute("aria-label",label);b.style.cssText="min-width:23px;width:23px;height:24px;padding:0;font-size:12px;line-height:1;margin:0;border-radius:4px";return b;};
-  const asc=make("▲","Urutkan nama Driver A–Z","asc"),desc=make("▼","Urutkan nama Driver Z–A","desc");group.append(asc,desc);th.append(group);
-  function apply(){const sorted=[...pairs];if(direction)sorted.sort((a,b)=>registrationSortName(a.visit,b.visit,direction)||a.i-b.i);for(const x of sorted)body.append(x.row);th.setAttribute("aria-sort",direction==="asc"?"ascending":direction==="desc"?"descending":"none");for(const [b,d] of [[asc,"asc"],[desc,"desc"]]){const selected=direction===d;b.setAttribute("aria-pressed",String(selected));b.style.background=selected?"#168343":"#f1f5f2";b.style.color=selected?"#fff":"#263832";}}
+function registrationSortKeys(v,stats,commission) {
+  const clock=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Makassar",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"});
+  const date= v.created_at?new Date(v.created_at):null;
+  return [
+    v.visit_date, date&&!isNaN(date.getTime())?clock.format(date):null,
+    bdgFormat.field("name",v.driver_name), stats?Number(stats.total_visits):null,
+    v.driver_phone,v.reference_code, v.guest_count==null?null:Number(v.guest_count),
+    v.guest_origin,v.accommodation, commission?.amount==null?null:Number(commission.amount)
+  ];
+}
+function registrationCompare(a,b,direction) {
+  const missing=v=>v==null||v===""||(typeof v==="number"&&!Number.isFinite(v));
+  if(missing(a)||missing(b))return missing(a)===missing(b)?0:missing(a)?1:-1;
+  const order=typeof a==="number"&&typeof b==="number"?a-b:String(a).localeCompare(String(b),"id",{sensitivity:"base",numeric:true});
+  return direction==="desc"?-order:order;
+}
+function registrationTableSort(table,visits,stats,commissions,state,onChange) {
+  const native=table.querySelector("table"),headers=Array.from(native.tHead.rows[0].cells),body=native.tBodies[0];
+  const pairs=Array.from(body.rows,(row,i)=>({row,keys:registrationSortKeys(visits[i],stats.get(visits[i].id),commissions.get(visits[i].id)),i}));
+  const buttons=headers.map((th,column)=>{
+    const label=th.textContent;
+    const b=operationButton("▾",()=>{state={column,direction:state.column===column&&state.direction==="asc"?"desc":"asc"};onChange(state);apply();});
+    b.style.cssText="display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;width:14px;min-width:0;height:18px;padding:0;margin:0 0 0 4px;line-height:1;font-size:10px;border:0;border-radius:2px;background:transparent;box-shadow:none";
+    b.setAttribute("aria-label","Urutkan "+label);th.style.whiteSpace="nowrap";th.append(b);
+    return {th,b,label};
+  });
+  function apply(){
+    const sorted=[...pairs].sort((a,b)=>registrationCompare(a.keys[state.column],b.keys[state.column],state.direction)||a.i-b.i);
+    for(const x of sorted)body.append(x.row);
+    buttons.forEach(({th,b,label},i)=>{
+      const active=i===state.column,asc=state.direction==="asc";
+      b.textContent=active&&asc?"▴":"▾";
+      b.style.color=active?"#168343":"inherit";b.style.opacity=active?"1":"0.55";
+      b.title="Urutkan "+label+(active&&asc?" menurun":" menaik");
+      b.setAttribute("aria-label",b.title);
+      th.setAttribute("aria-sort",active?(asc?"ascending":"descending"):"none");
+    });
+  }
   apply();
 }
 
 function createVisitPanel(id, partner, today = false, undetermined = false, allRegistrations = false) {
-  let registrationSortDirection=null;
+  let registrationSortState={column:0,direction:"desc"};
   const title = allRegistrations ? "Seluruh Registrasi Driver" : undetermined ? "Input Komisi Kunjungan" : today ? "Kunjungan hari ini" : "Riwayat kunjungan";
   const date=operationNode("input");date.type="date";date.value=baliDate();
   const visitPeriod=operationNode("select");
@@ -421,7 +461,7 @@ function createVisitPanel(id, partner, today = false, undetermined = false, allR
     const summary=operationNode("div");
     if(partner&&!undetermined){summary.className="visit-summary";for(const [label,value,unit] of [["TOTAL TAMU",visits.reduce((n,v)=>n+Number(v.guest_count||0),0),"Orang"],["TOTAL KEDATANGAN DRIVER",visits.length,"Kunjungan"]]){const card=operationNode("div");card.append(operationNode("strong",label),operationNode("h2",value.toLocaleString("id-ID")),operationNode("span",unit));summary.append(card);}}
     if (!visits.length){const empty=operationNode("div");empty.append(summary,operationNode("p","Belum ada kunjungan yang cocok."));return empty;}
-    const columns = [...(partner && !undetermined ? ["No."] : []), "Tanggal", "Jam (WITA)", "Driver", ...(allRegistrations ? ["Jumlah Kunjungan","Pencapaian Bonus"] : []), ...(partner ? ["No. WA","Kode Referensi"] : []), "Tamu", "Asal", "Menginap", ...(partner ? [undetermined ? "Komisi" : "Catatan"] : ["Catatan", "Mitra"])];
+    const columns = [...(partner && !undetermined ? ["No."] : []), "Tanggal", "Jam (WITA)", "Driver", ...(allRegistrations ? ["Kunjungan / Pencapaian"] : []), ...(partner ? ["No. WA","Kode Referensi"] : []), "Tamu", "Asal", "Menginap", ...(partner ? [undetermined ? "Komisi" : "Catatan"] : ["Catatan", "Mitra"])];
     const time = new Intl.DateTimeFormat("id-ID", {timeZone:"Asia/Makassar", timeStyle:"short"});
     const table=operationTable(columns, visits.map((v,i) => {
       let commission = commissionLabels[v.commission_status];
@@ -466,10 +506,10 @@ function createVisitPanel(id, partner, today = false, undetermined = false, allR
       }
       if(partner&&undetermined&&v.commission_status!=="undetermined"){commission=operationNode("div");const c=commissionRows.get(v.id);commission.append(operationNode("p",c?formatRupiah(c.amount)+" · "+(c.status==="paid"?"Paid": ["pending","approved"].includes(c.status)?"Unpaid":commissionLabels[c.status]||c.status):commissionLabels[v.commission_status]||v.commission_status));const controls=operationNode("div");controls.className="actions";const action=(label,fn)=>{const b=operationButton(label,async()=>{if(!current()||b.disabled)return;b.disabled=true;try{await fn();if(current()){await reload();if(undetermined)refreshOtherCommissionTable(allRegistrations);}}catch(e){if(current())status.textContent=e.message;}finally{b.disabled=false;}});controls.append(b);};const rpc=async(name,args)=>{const {error}=await db.rpc(name,args);if(error)throw error;};if(c&&mitraOperational){const corrections=c.corrections||[];const settled=corrections.filter(r=>r.status==="approved"&&r.decided_at&&Date.parse(r.requested_at)>=Date.parse(c.paid_at)).sort((a,b)=>Date.parse(b.decided_at)-Date.parse(a.decided_at)||b.id.localeCompare(a.id));if(c.status!=="cancelled"&&!corrections.some(r=>r.status==="pending"))action(c.status==="paid"?"Ajukan Koreksi":"Edit Komisi",async()=>{const x=await editCommissionAmount(c.status==="paid"?(settled[0]?.new_amount??c.amount):c.amount,c.status==="paid");if(x&&current())await rpc("request_commission_correction",{p_id:c.id,p_amount:x.amount,p_reason:x.reason});});if(c.status==="pending"||c.status==="approved")action("Catat Pembayaran",async()=>{if(!confirm("Catat komisi sebagai sudah dibayar?"))return;if(c.status==="pending")await rpc("approve_commission",{p_commission_id:c.id});await rpc("pay_commission",{p_commission_id:c.id,p_payment_proof_url:null});});if(corrections.some(r=>r.status==="pending")){commission.append(operationNode("p","Menunggu persetujuan koreksi Driver"));if(!c.linked)commission.append(operationNode("p","Driver belum memiliki akun terhubung. Informasikan agar mendaftar dan login."));}}controls.append(operationButton("Riwayat / Koreksi",()=>openCommissionDriverHistory(v.id,bdgFormat.field("name", v.driver_name))));commission.classList.add("commission-cell");commission.prepend(actionMenu("Aksi komisi",Array.from(controls.children)));}
       return [...(partner && !undetermined ? [i+1] : []), v.visit_date, v.created_at ? time.format(new Date(v.created_at)) : null,
-        bdgFormat.field("name", partner ? v.driver_name : v.drivers?.name), ...(allRegistrations ? [registrationStats.has(v.id)?Number(registrationStats.get(v.id).total_visits).toLocaleString("id-ID"):"—",registrationBonusCell(registrationStats.get(v.id)?.bonus_progress)] : []), ...(partner ? [v.driver_phone,v.reference_code] : []), v.guest_count, v.guest_origin,
+        bdgFormat.field("name", partner ? v.driver_name : v.drivers?.name), ...(allRegistrations ? [registrationAchievementCell(registrationStats.get(v.id))] : []), ...(partner ? [v.driver_phone,v.reference_code] : []), v.guest_count, v.guest_origin,
         v.accommodation, ...(partner ? [undetermined ? commission : v.notes] : [v.notes, v.partners?.name])];
     }));
-    if(allRegistrations){registrationNameSort(table,visits,registrationSortDirection,dir=>registrationSortDirection=dir);const section=operationNode("div");section.append(operationNode("p",`Menampilkan ${visits.length} dari ${total} kunjungan`),operationNode("p","Jumlah kunjungan dihitung per Driver di Mitra ini. Lingkaran menunjukkan pencapaian setiap program bonus aktif."));if(registrationStatsError)section.append(operationNode("p","Data pencapaian bonus dan jumlah kunjungan belum dapat dimuat. Silakan muat ulang."));section.append(table);return section;}if(partner&&undetermined){const section=operationNode("div");section.append(operationNode("p",`Menampilkan ${visits.length} dari ${total} kunjungan`),table);return section;}if(partner&&!undetermined){const section=operationNode("div");section.append(summary,table);return section;}return table;
+    if(allRegistrations){registrationTableSort(table,visits,registrationStats,commissionRows,registrationSortState,state=>registrationSortState=state);const section=operationNode("div");section.append(operationNode("p",`Menampilkan ${visits.length} dari ${total} kunjungan`),operationNode("p","Angka di samping lingkaran adalah total kunjungan Driver di Mitra ini. Lingkaran menunjukkan pencapaian setiap program bonus aktif. Urutkan setiap kolom dengan menekan panah pada judulnya."));if(registrationStatsError)section.append(operationNode("p","Data pencapaian bonus dan jumlah kunjungan belum dapat dimuat. Silakan muat ulang."));section.append(table);return section;}if(partner&&undetermined){const section=operationNode("div");section.append(operationNode("p",`Menampilkan ${visits.length} dari ${total} kunjungan`),table);return section;}if(partner&&!undetermined){const section=operationNode("div");section.append(summary,table);return section;}return table;
   });
   if(partner&&!undetermined){
     const label=operationNode("label","Rentang waktu kunjungan");label.append(visitPeriod);
