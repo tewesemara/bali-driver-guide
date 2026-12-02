@@ -789,11 +789,20 @@ body > header .bdg-brand img {width:72px;height:72px;object-fit:contain;aspect-r
 <style>
 .bdg-help-dialog{width:min(800px,94vw);max-width:94vw;max-height:90dvh;overflow:auto;border:0;border-radius:14px;padding:20px;background:#fff;color:#222;box-shadow:0 18px 70px #0006}.bdg-help-dialog::backdrop{background:#0008}.bdg-help-header{display:flex;align-items:center;justify-content:space-between;gap:12px}.bdg-help-header h2{margin:0}.bdg-help-badge{display:inline-block;border-radius:20px;padding:1px 7px;background:#b50929;color:white;font-size:11px;margin-left:4px}.bdg-help-row{display:block;width:100%;text-align:left;border:1px solid #ddd;border-radius:9px;background:#fff;color:#222;padding:12px;margin:8px 0}.bdg-help-row:hover{background:#f6f6f6}.bdg-help-row strong,.bdg-help-row small{display:block;overflow-wrap:anywhere}.bdg-help-messages{max-height:min(48vh,440px);min-height:150px;overflow-y:auto;background:#f4f4f4;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:9px}.bdg-help-bubble{max-width:88%;align-self:flex-start;background:white;border:1px solid #ddd;border-radius:12px;padding:10px;white-space:pre-wrap;overflow-wrap:anywhere}.bdg-help-bubble.mine{align-self:flex-end;background:#f9e2e6;border-color:#f1cbd3}.bdg-help-bubble.system{align-self:center;background:transparent;border:0;font-size:12px}.bdg-help-bubble small{display:block;font-size:11px;color:#666;margin-top:5px}.bdg-help-dialog textarea{width:100%;box-sizing:border-box;font:inherit;border:1px solid #bbb;border-radius:7px;padding:9px;resize:vertical}.bdg-help-dialog label{display:block;margin:10px 0 4px}.bdg-help-dialog input[type=checkbox]{width:auto}.bdg-help-dialog details{border-bottom:1px solid #ddd;padding:10px 0}.bdg-help-dialog details p{white-space:pre-wrap;overflow-wrap:anywhere}.bdg-help-dialog form{margin-top:12px}.bdg-help-dialog #helpdeskNotice{color:#7f2031;overflow-wrap:anywhere}#mitraMenu:not(.hidden)~#mitraHome .bdg-help-fallback{display:none}.bdg-help-fallback{margin-bottom:10px}@media(max-width:650px){.bdg-help-dialog{padding:12px;max-height:92dvh}.bdg-help-header h2{font-size:18px}.bdg-help-messages{max-height:43vh}}
 </style><style id="bdg-excel-export-theme">
-/* Shared Excel export action for every BDG dashboard and dialog. */
-button.excel-export { background: #168343; color: #fff; border-color: #168343; }
-button.excel-export:hover:not(:disabled) { background: #116b36; color: #fff; border-color: #116b36; }
-button.excel-export:active:not(:disabled) { background: #0e572d; border-color: #0e572d; }
-button.excel-export:focus-visible { outline: 3px solid #168343; outline-offset: 3px; }
+/* Shared Excel action theme across BDG dashboards and import preview. */
+button.excel-export, button.excel-import { background: #168343; color: #fff; border-color: #168343; }
+button.excel-export:hover:not(:disabled), button.excel-import:hover:not(:disabled) { background: #116b36; color: #fff; border-color: #116b36; }
+button.excel-export:active:not(:disabled), button.excel-import:active:not(:disabled) { background: #0e572d; border-color: #0e572d; }
+button.excel-export:focus-visible, button.excel-import:focus-visible { outline: 3px solid #168343; outline-offset: 3px; }
+button.excel-import::before {
+  content: "";
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  margin-right: 8px;
+  vertical-align: -4px;
+  background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='white' d='M5 2h9l5 5v15H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z'/%3E%3Cpath fill='none' stroke='%23168343' stroke-width='1.4' stroke-linejoin='round' d='M14 2v5h5M6 10h10v9H6zM6 13h10M6 16h10M11 10v9'/%3E%3C/svg%3E");
+}
 </style>
 </head>
 
@@ -1048,7 +1057,7 @@ button.excel-export:focus-visible { outline: 3px solid #168343; outline-offset: 
 
           <div class="actions" style="margin-top:0">
             <button type="button" id="addDriverButton" class="primary">+ Tambah Driver</button>
-            <button type="button" id="importButton" class="secondary">
+            <button type="button" id="importButton" class="secondary excel-import">
               IMPORT EXCEL
             </button>
 
@@ -2548,7 +2557,7 @@ async function handleExcelFile(event){
  window.excelImportInvalid=invalid;
  preview.replaceChildren();const p=document.createElement("p");p.textContent=result.length+" data siap diimpor; "+invalid+" baris tidak valid dilewati.";preview.append(p);
  const label=document.createElement("label");label.textContent="Jika nomor WhatsApp sudah ada: ";const select=document.createElement("select");select.id="excelDuplicateMode";for(const [v,t] of [["skip","Lewati data duplikat"],["update","Perbarui data duplikat"]]){const opt=document.createElement("option");opt.value=v;opt.textContent=t;select.append(opt);}label.append(select);preview.append(label);
- const btn=document.createElement("button");btn.type="button";btn.className="primary";btn.textContent="MULAI IMPORT KE DATABASE";btn.onclick=confirmExcelImport;preview.append(btn);
+ const btn=document.createElement("button");btn.type="button";btn.className="primary excel-import";btn.textContent="MULAI IMPORT KE DATABASE";btn.onclick=confirmExcelImport;preview.append(btn);
  }catch(e){preview.textContent="Gagal membaca Excel: "+e.message;}finally{excelBusy=false;document.getElementById("importButton").disabled=false;}
 }
 async function confirmExcelImport(){
