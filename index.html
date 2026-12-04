@@ -979,6 +979,7 @@ dialog.bdg-driver-duplicate::backdrop { background:rgba(0,0,0,.08); backdrop-fil
         Data Mitra
       </button>
 
+      <button id="ownerPreviewNav" class="nav-button hidden" type="button">Lihat sebagai Mitra / Driver</button>
       <button id="adminOwnerNav" class="nav-button hidden" data-page="page-admin-owners">Data Admin Owner</button>
       <button class="nav-button" data-page="page-claims">Klaim Driver</button>
       <button class="nav-button" data-page="page-visits">
@@ -2109,6 +2110,7 @@ async function checkAdmin(user) {
     (user.email || "") + " (" + roleLabel + ")";
   elBDG("staffAccount").textContent = elBDG("adminEmail").textContent;
 
+  elBDG("ownerPreviewNav").classList.toggle("hidden",data.role!=="owner");
   document.getElementById("adminOwnerNav").classList.toggle("hidden", data.role !== "owner");
   document.getElementById("bonusOwnerNav").classList.toggle("hidden",data.role!=="owner");
   document.getElementById("qrOwnerNav").classList.toggle("hidden",data.role!=="owner");
@@ -2228,6 +2230,7 @@ async function logout() {
   elBDG("adminOwnerCounts").replaceChildren();
   elBDG("partnerRows").replaceChildren();
   elBDG("adminRows").replaceChildren();
+  document.getElementById("ownerPreviewPicker")?.close();
   document.getElementById("ownerPreviewDialog")?.close();
   document.getElementById("driverActivityDialog")?.close();
   closeStaffEditors(true);
@@ -4543,15 +4546,79 @@ function openDriverActivity(id){
  reload();
 }
 
-async function openOwnerPreview(kind,id) {
+elBDG("ownerPreviewNav").onclick = () => {
+  if (window.currentRole !== "owner" || elBDG("ownerPreviewPicker")) return;
+  const dialog = operationNode("dialog");
+  dialog.id = "ownerPreviewPicker";
+  dialog.className = "driver-detail-modal";
+  const title = operationNode("h2","Lihat sebagai Mitra / Driver");
+  title.id = "ownerPreviewPickerTitle";
+  dialog.setAttribute("aria-labelledby",title.id);
+  const kind = operationNode("select");
+  kind.append(new Option("Mitra","partner"),new Option("Driver","driver"));
+  const kindLabel = operationNode("label","Peran");
+  kindLabel.append(kind);
+  const entity = operationNode("select");
+  const entityLabel = operationNode("label","Akun atau profil");
+  entityLabel.append(entity);
+  const status = operationNode("p");
+  status.setAttribute("role","status");
+  let records = [], generation = 0;
+  const preview = operationButton("Buka Pratinjau",() => {
+    const selected = records.find(row => row.id === entity.value);
+    if (dialog.open && selected && window.currentRole === "owner") {
+      dialog.close();
+      openOwnerPreview(kind.value,selected.id,selected);
+    }
+  });
+  preview.className = "primary";
+  const actions = operationNode("div");
+  actions.className = "actions";
+  actions.append(preview,operationButton("Kembali ke Dashboard Owner",() => {
+    dialog.close();
+    showPage("page-dashboard");
+  }));
+  async function reload() {
+    const request = ++generation, partner = kind.value === "partner";
+    preview.disabled = true;
+    records = [];
+    entity.disabled = true;
+    entity.replaceChildren();
+    status.textContent = "Memuat daftar…";
+    const active = () => dialog.open && window.currentRole === "owner" && request === generation;
+    try {
+      const rows = await operationPages(partner ? partnerDirectoryQuery : driverDirectoryQuery);
+      if (!active()) return;
+      records = partner ? rows : rows.map(formatDriverDirectoryRecord);
+      entity.replaceChildren(new Option("Pilih " + (partner ? "Mitra" : "Driver"),""));
+      for (const row of records) {
+        const label = [row.name,row.kabupaten,row.plate_no].filter(Boolean).join(" · ");
+        entity.add(new Option(label,row.id));
+      }
+      entity.disabled = records.length === 0;
+      status.textContent = records.length ? "" : "Belum ada profil " + (partner ? "Mitra" : "Driver") + ".";
+    } catch (error) {
+      if (active()) status.textContent = "Gagal memuat daftar: " + error.message;
+    }
+  }
+  entity.onchange = () => { preview.disabled = !entity.value; };
+  kind.onchange = reload;
+  dialog.append(title,kindLabel,entityLabel,status,actions);
+  dialog.addEventListener("close",() => dialog.remove(),{once:true});
+  document.body.append(dialog);
+  dialog.showModal();
+  reload();
+};
+
+async function openOwnerPreview(kind,id,selectedEntity) {
   if(window.currentRole!=="owner" || !["partner","driver"].includes(kind)) return;
-  const partner=kind==="partner", entity=(partner?partnerData:drivers).find(x=>x.id===id);
+  const partner=kind==="partner", entity=selectedEntity ?? (partner?partnerData:drivers).find(x=>x.id===id);
   if(!entity)return;
   document.getElementById("ownerPreviewDialog")?.close();
   const dialog=operationNode("dialog");dialog.id="ownerPreviewDialog";dialog.className="driver-detail-modal";
   dialog.style.width="min(1100px, 95vw)";dialog.style.maxWidth="95vw";
   const body=operationNode("div"),nav=operationNode("div");nav.className="actions";
-  const close=operationButton("Exit",()=>dialog.close());close.classList.add("bdg-exit");
+  const close=operationButton("Kembali ke Dashboard Owner",()=>{dialog.close();showPage("page-dashboard");});close.classList.add("bdg-exit");
   const heading=operationNode("div");heading.className="preview-heading";
   const identity=partner ? mitraIdentity(entity) : null;
   if (identity) {
@@ -4561,16 +4628,7 @@ async function openOwnerPreview(kind,id) {
     status.setAttribute("role","status");
     const statusRow=operationNode("div");
     statusRow.className="mitra-status-row";
-    statusRow.append(status,mitraStatusRefresh(async () => {
-      if (!active()) return;
-      try {
-        const {data,error}=await db.from("partners").select("status").eq("id",id).single();
-        if (error) throw error;
-        if (active()) status.textContent=mitraStatusNotice(data.status);
-      } catch (error) {
-        if (active()) status.textContent="Gagal menyegarkan status.";
-      }
-    }));
+    statusRow.append(status);
     text.append(operationNode("h2",identity.name),operationNode("p",identity.address),operationNode("p",identity.phone));
     const identityActions=operationNode("div");
     identityActions.className="mitra-identity-actions";
@@ -4582,8 +4640,9 @@ async function openOwnerPreview(kind,id) {
   }
   const header=operationNode("div");header.className="preview-header";
   if (partner) header.classList.add("mitra-identity-surface");
-  header.append(heading,operationNode("p",partner?"PRATINJAU OWNER · Hanya baca":"PRATINJAU OWNER · Profil dapat diedit · "+entity.name));
-  if(!partner)header.append(operationButton("Edit Data Driver",()=>{if(window.currentRole!=="owner")return;dialog.close();editDriver(id);}));
+  const banner = operationNode("p","Anda sedang melihat sebagai " + (partner ? "Mitra" : "Driver") + " — " + entity.name + " · Hanya lihat");
+  banner.setAttribute("role","status");
+  header.append(heading,banner);
   dialog.append(header,nav,body);
   dialog.addEventListener("close",()=>{body.replaceChildren();dialog.remove();},{once:true});
   document.body.append(dialog);dialog.showModal();
@@ -4598,10 +4657,42 @@ async function openOwnerPreview(kind,id) {
       if(!active())return;
       const out=operationNode("div");out.append(operationNode("h3",page));
       if(page==="Pengaturan Profil"||page==="Profil Driver"){
-        out.append(table(["Data","Keterangan"],Object.entries({Nama:entity.name,WhatsApp:entity.phone,Email:entity.email,Kabupaten:entity.kabupaten,Alamat:entity.address,Status:entity.status}).filter(x=>x[1]!=null)));
+        out.append(table(["Data","Keterangan"],Object.entries({Nama:entity.name,WhatsApp:entity.phone,Email:entity.email,Kabupaten:entity.kabupaten,Alamat:entity.address,Status:entity.status,...(!partner?{Kendaraan:entity.vehicle_type,"Plat Nomor":entity.plate_no}:{})}).filter(x=>x[1]!=null)));
       }else if(page==="Registrasi Driver"){
-        const input=operationNode("input");input.placeholder="Nama atau nomor WhatsApp (minimal 3 karakter)";
-        const results=operationNode("div");const search=()=>{if(!active())return;const key=input.value.trim();results.replaceChildren();if(key.length<3)return;const phone=driverSearchPhone(key);const found=drivers.filter(d=>["Aktif","Tidak Aktif"].includes(d.status)&&(normalizeDriverSearch(d.name).includes(normalizeDriverSearch(key))||(phone.length>=3&&driverSearchPhone(d.phone).includes(phone)))).slice(0,20);results.append(table(["Nama","WhatsApp","Kabupaten","Kendaraan","Plat","Status"],found.map(d=>[d.name,d.phone,d.kabupaten,d.vehicle_type,d.plate_no,d.status])));};input.oninput=search;out.append(input,results);
+        const renderStep = second => {
+          const form = elBDG(second ? "visitStepTwo" : "visitStepOne").cloneNode(true);
+          for (const node of [form,...form.querySelectorAll("[id]")]) node.id = "preview-" + node.id;
+          for (const label of form.querySelectorAll("label[for]")) label.htmlFor = "preview-" + label.htmlFor;
+          form.hidden = false;
+          form.disabled = true;
+          const next = operationButton(second ? "Lihat Tahap 1" : "Lihat Tahap 2",() => renderStep(!second));
+          out.replaceChildren(operationNode("h3",page),operationNode("h4",second
+            ? "Tahap 2/2 — Identifikasi Driver" : "Tahap 1/2 — Informasi Kedatangan"),form,next);
+        };
+        renderStep(false);
+      }else if(page==="Kedatangan Tertunda"){
+        const {data,error} = await db.rpc("owner_preview_arrivals",{p_partner_id:id});
+        if (error) throw error;
+        out.append(table(["Plat Nomor","No. Referensi","Jumlah Tamu","Jam Tiba"],data.map(row => [
+          row.plate_no,row.reference_code || "—",row.guest_count,arrivalClock.format(new Date(row.arrived_at)) + " WITA"
+        ])));
+      }else if(page==="Bonus Driver"){
+        const [report,payments] = await Promise.all([
+          db.rpc("bdg_bonus_report"),
+          operationPages(() => db.from("bdg_bonus_payments")
+            .select("id,cycle,amount,paid_at,reward_kind,reward_name,reward_quantity")
+            .eq("driver_id",id).order("paid_at",{ascending:false}).order("id"))
+        ]);
+        if (report.error) throw report.error;
+        const progress = report.data.filter(row => row.driver_id === id);
+        out.append(operationNode("h4","Pencapaian Target"),
+          table(["Mitra","Program","Pencapaian","Bonus Dicatat"],progress.map(row => [
+            row.partner_name,row.program_name,row.remaining_visits + "/" + row.target_visits + " kunjungan",row.paid_cycles
+          ])),
+          operationNode("h4","Riwayat Pemberian Bonus"),
+          table(["Waktu (WITA)","Siklus","Hadiah"],payments.map(row => [
+            arrivalClock.format(new Date(row.paid_at)),row.cycle,bonusReward(row)
+          ])));
       }else{
         const visits=await operationPages(()=>db.from("visits").select("id,visit_date,created_at,driver_id,partner_id,guest_count,guest_origin,accommodation,notes,reference_code,no_commission_at,drivers(name,phone),partners(name)").eq(scope,id).order("visit_date",{ascending:false}).order("id"));
         const commissions=await operationPages(()=>db.from("commission_records").select("id,visit_id,amount,status,paid_at").eq(scope,id).order("id"));
@@ -4625,7 +4716,10 @@ async function openOwnerPreview(kind,id) {
       if(active()&&request===generation)body.replaceChildren(out);
     }catch(e){if(active()&&request===generation)body.replaceChildren(operationNode("p","Gagal memuat: "+e.message));}
   }
-  const pages=partner?["Dashboard","Registrasi Driver","Kunjungan Hari Ini","Pengelolaan Komisi","Riwayat Kunjungan","Laporan","Pengaturan Profil"]:["Profil Driver","Riwayat Kunjungan","Komisi dan Permintaan Koreksi"];
+  const operationalPages = ["Registrasi Driver","Kedatangan Tertunda","Pengelolaan Komisi"];
+  const pages = !partner ? ["Profil Driver","Riwayat Kunjungan","Komisi dan Permintaan Koreksi","Bonus Driver"]
+    : entity.status === "approved" ? ["Dashboard",...operationalPages,"Kunjungan Hari Ini","Riwayat Kunjungan","Laporan","Pengaturan Profil"]
+    : entity.status === "pending" ? operationalPages : ["Pengaturan Profil"];
   for(const page of pages)nav.append(operationButton(page,()=>show(page)));
   show(pages[0]);
 }

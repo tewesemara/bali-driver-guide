@@ -37,6 +37,7 @@ with sync_playwright() as playwright:
             page.on('dialog', answer)
             calls = []
             waiting_arrivals = {}
+            owner_preview_status = 'approved'
             driver_state = {"status":"Menunggu"}
             status_history = []
             own_driver = {"id":uid,"name":"Driver Fixture","kabupaten":"Denpasar","address":"Jalan Bali","vehicle_type":None,"plate_no":None}
@@ -148,7 +149,7 @@ with sync_playwright() as playwright:
                 elif path == 'partners' and 'select=status&' in request.url:
                     result = {'status':partner_profile['status'] if role=='partner_admin' else added_partners[0]['status']}
                 elif path == 'partners':
-                    result = {'id':partner,'name':'Mitra Fixture','status':partner_profile['status'] if role == 'partner_admin' else 'approved','kabupaten':'Kota Denpasar'}
+                    result = {'id':partner,'name':'Mitra Fixture','status':partner_profile['status'] if role == 'partner_admin' else owner_preview_status,'kabupaten':'Kota Denpasar'}
                     if role in ['owner','admin_owner']:
                         result = [result,*added_partners]
                     else:
@@ -209,6 +210,15 @@ with sync_playwright() as playwright:
                     result = uid
                 elif path == 'search_drivers':
                     result = [{'driver_id':uid,'name':'Driver Fixture','phone':'628123456789','status':'Aktif'}]
+                elif path == 'owner_preview_arrivals':
+                    assert role == 'owner' and request.post_data_json['p_partner_id'] == partner
+                    result = [{'plate_no':'DK 1234 AB','reference_code':'001','guest_count':3,
+                               'arrived_at':'2026-11-28T05:00:00Z'}]
+                elif path == 'bdg_bonus_report' and role == 'owner':
+                    result = [{'driver_id':uid,'partner_name':'Mitra Fixture','program_name':'Bonus Driver Uji',
+                               'remaining_visits':1,'target_visits':2,'paid_cycles':0},
+                              {'driver_id':partner,'partner_name':'Mitra Lain','program_name':'Program Driver Lain',
+                               'remaining_visits':0,'target_visits':2,'paid_cycles':0}]
                 elif path == 'manage_partner_arrival':
                     payload = request.post_data_json
                     assert payload['p_partner_id'] == partner
@@ -241,7 +251,7 @@ with sync_playwright() as playwright:
                 elif path == 'set_visit_commission_payment':
                     result = None
                 elif path == 'visits':
-                    result = [{'id':visit,'visit_date':'2026-11-28','partners':{'name':'Mitra Fixture'},'drivers':{'name':'Driver Fixture'},'guest_count':3}]
+                    result = [{'id':visit,'visit_date':'2026-11-28','created_at':'2026-11-28T05:00:00Z','partners':{'name':'Mitra Fixture'},'drivers':{'name':'Driver Fixture'},'guest_count':3}]
                 elif path == 'driver_visit_rows':
                     bounds = parse_qs(urlsplit(request.url).query).get('visit_date', [])
                     dates = ['2024-02-29', '2024-02-01', '2024-01-31', '2023-12-31']
@@ -297,6 +307,46 @@ with sync_playwright() as playwright:
             page.locator('#email').fill('fixture@example.test')
             page.locator('#password').fill('example-password')
             page.locator('#loginButton').click()
+            if role == 'owner':
+                nav = page.get_by_role('button', name='Lihat sebagai Mitra / Driver')
+                nav.click()
+                picker = page.locator('#ownerPreviewPicker')
+                expect(picker.get_by_role('button',name='Buka Pratinjau')).to_be_disabled()
+                picker.get_by_label('Akun atau profil').select_option(partner)
+                picker.get_by_role('button',name='Buka Pratinjau').click()
+                preview = page.locator('#ownerPreviewDialog')
+                expect(preview).to_contain_text('Anda sedang melihat sebagai Mitra')
+                preview.get_by_role('button',name='Registrasi Driver',exact=True).click()
+                expect(preview.locator('#preview-visitHold')).to_be_disabled()
+                preview.get_by_role('button',name='Lihat Tahap 2').click()
+                expect(preview.locator('#preview-visitSave')).to_be_disabled()
+                preview.get_by_role('button',name='Kedatangan Tertunda').click()
+                expect(preview).to_contain_text('DK 1234 AB')
+                preview.get_by_role('button',name='Pengelolaan Komisi').click()
+                expect(preview).to_contain_text('Input Komisi Kunjungan')
+                preview.get_by_role('button',name='Kembali ke Dashboard Owner').click()
+                expect(page.locator('#page-dashboard')).to_be_visible()
+                for partner_status in ['pending','suspended']:
+                    owner_preview_status = partner_status
+                    nav.click()
+                    picker.get_by_label('Akun atau profil').select_option(partner)
+                    picker.get_by_role('button',name='Buka Pratinjau').click()
+                    expect(preview.get_by_role('button',name='Dashboard',exact=True)).to_have_count(0)
+                    expect(preview.get_by_role('button',name='Kedatangan Tertunda')).to_have_count(int(partner_status == 'pending'))
+                    preview.get_by_role('button',name='Kembali ke Dashboard Owner').click()
+                owner_preview_status = 'approved'
+                nav.click()
+                picker.get_by_label('Peran').select_option('driver')
+                picker.get_by_label('Akun atau profil').select_option(uid)
+                picker.get_by_role('button',name='Buka Pratinjau').click()
+                expect(preview).to_contain_text('Anda sedang melihat sebagai Driver')
+                preview.get_by_role('button',name='Bonus Driver',exact=True).click()
+                expect(preview).to_contain_text('Bonus Driver Uji')
+                expect(preview).not_to_contain_text('Program Driver Lain')
+                preview.get_by_role('button',name='Kembali ke Dashboard Owner').click()
+                assert sum(name == 'token' for name, _ in calls) == 1
+            elif role == 'admin_owner':
+                expect(page.locator('#ownerPreviewNav')).to_be_hidden()
             if role == 'driver':
                 dashboard = page.locator('#driverDashboard')
                 expect(dashboard).to_be_hidden()
@@ -403,10 +453,10 @@ with sync_playwright() as playwright:
                     expect(preview.get_by_role('heading',name='Mitra Modal',exact=True)).to_have_count(1)
                     expect(preview).to_contain_text('Kunjungan hari ini')
                     expect(preview.locator('.mitra-identity-card [role=status]')).to_have_text('Status: Aktif')
-                    added_partners[0]['status']='suspended'
-                    preview.get_by_role('button',name='Segarkan status Mitra').click()
-                    expect(preview.locator('.mitra-identity-card [role=status]')).to_have_text('Status: Nonaktif')
-                    preview.get_by_role('button',name='Exit').click()
+                    expect(preview).to_contain_text('Anda sedang melihat sebagai Mitra')
+                    preview.get_by_role('button',name='Kembali ke Dashboard Owner').click()
+                    page.locator('[data-page="page-partners"]').click()
+                    expect(recent_partner).to_be_visible()
                     recent_partner.locator('.bdg-action-toggle').click()
                     recent_partner.get_by_role('button',name='Hapus Permanen',exact=True).click()
                     deletion = page.locator('#permanentDeletionDialog')
