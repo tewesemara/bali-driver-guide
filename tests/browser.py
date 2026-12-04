@@ -634,6 +634,9 @@ with sync_playwright() as playwright:
                 page.locator('[data-mitra-page="mitraCommissionPanel"]').click()
                 expect(page.locator('#mitraUndetermined')).to_contain_text('Ketik nama, WhatsApp atau kode referensi')
                 page.locator('[data-mitra-page="mitraSearchPanel"]').click()
+                expect(page.locator('#visitDialog')).to_be_visible()
+                expect(page.locator('#visitHold')).to_have_text('Menunggu Driver/Guide')
+                page.locator('#visitCancel').click()
                 expect(page.locator('#waitingArrivalStatus')).to_have_text('Belum ada kedatangan tertunda.')
                 for plate, reference in [('dk1234cd', '010'), ('dk5678ef', '020')]:
                     page.locator('#visitOpen').click()
@@ -646,10 +649,10 @@ with sync_playwright() as playwright:
                     expect(page.locator('#waitingArrivalList')).to_contain_text(reference)
                 listing = page.locator('#waitingArrivalList')
                 page.locator('#waitingArrivalSearch').fill('dk1234cd')
-                expect(listing.locator('article')).to_have_count(1)
+                expect(listing.get_by_role('row')).to_have_count(1)
                 expect(listing).to_contain_text('DK 1234 CD')
                 listing.get_by_role('button', name='Batal Masuk').click()
-                expect(listing.locator('article')).to_have_count(0)
+                expect(listing.get_by_role('row')).to_have_count(0)
                 assert not any(name == 'record_partner_visit_with_reference' for name, _ in calls)
                 page.locator('#waitingArrivalSearch').fill('020')
                 listing.get_by_role('button', name='Lanjut ke Tahap 2').click()
@@ -665,7 +668,7 @@ with sync_playwright() as playwright:
                 page.locator('#visitSave').click()
                 bonus = page.get_by_role('dialog',name='Pencapaian bonus setelah registrasi')
                 bonus.get_by_role('button',name='Lanjutkan Registrasi / Berikan Nanti').click()
-                expect(listing.locator('article')).to_have_count(0)
+                expect(listing.get_by_role('row')).to_have_count(0)
                 saved = next(payload for name, payload in calls if name == 'manage_partner_arrival'
                              and payload['p_action'] == 'complete')
                 assert saved['p_fields']['guest_count'] == 2 and saved['p_fields']['driver_id'] == uid
