@@ -730,7 +730,7 @@ body > header .bdg-brand img {width:72px;height:72px;object-fit:contain;aspect-r
 @media(max-width:650px){body > header{height:auto;min-height:76px;padding:10px 12px;}body > header::after{width:48%;opacity:.55;}body > header .bdg-brand img{width:52px;height:52px;}}
 /* Green login actions */
 #loginPage #loginButton {background:#168343;color:#fff;}
-#loginPage #forgotPasswordButton {color:#168343;}
+#loginPage #forgotPasswordButton,#loginPage #resendVerificationButton {color:#168343;}
 /* Authentication navigation: red active text, muted green inactive text */
 #loginPage #showLoginButton,#loginPage #showSignupButton {background:transparent;color:#426057;border:0;box-shadow:none;}
 #loginPage:not(:has(#signupChoices:not(.hidden), #signupFields:not(.hidden))) #showLoginButton,
@@ -931,6 +931,9 @@ dialog.bdg-driver-duplicate::backdrop { background:rgba(0,0,0,.08); backdrop-fil
       style="margin-top:12px">
       Lupa Password?
     </button>
+    <button type="button" id="resendVerificationButton" class="secondary">
+      Kirim ulang email verifikasi
+    </button>
 
     
 <div id="passwordRecoveryFields" class="hidden">
@@ -950,7 +953,7 @@ dialog.bdg-driver-duplicate::backdrop { background:rgba(0,0,0,.08); backdrop-fil
   </button>
 </div>
 
-    <div id="loginMessage" class="message"></div>
+    <div id="loginMessage" class="message" role="status"></div>
 <p style="text-align:center;font-size:12px;margin-top:18px"><a href="./privacy.html">Kebijakan Privasi</a> · <a href="./terms.html">Ketentuan Layanan</a></p>
   </div>
 </div>
@@ -1786,7 +1789,9 @@ async function login() {
 
     window.currentRole = null;
 
-    message("loginMessage", "Login gagal: " + error.message, "error");
+    message("loginMessage", error.code === "email_not_confirmed"
+      ? "Email belum diverifikasi. Buka tautan di email Anda atau pilih Kirim ulang email verifikasi."
+      : "Login gagal: " + error.message, "error");
 
   } finally {
     button.disabled = false;
@@ -1811,6 +1816,7 @@ function showLoginForm() {
   document.getElementById("loginButton").classList.remove("hidden");
   document.getElementById("signupButton").classList.add("hidden");
   document.getElementById("forgotPasswordButton").classList.remove("hidden");
+  document.getElementById("resendVerificationButton").classList.remove("hidden");
   document.getElementById("passwordRecoveryFields").classList.add("hidden");
 
   document.getElementById("togglePassword").setAttribute("aria-controls", "password");
@@ -1833,6 +1839,7 @@ function showSignupForm() {
   document.getElementById("loginButton").classList.add("hidden");
   document.getElementById("signupButton").classList.add("hidden");
   document.getElementById("forgotPasswordButton").classList.add("hidden");
+  document.getElementById("resendVerificationButton").classList.add("hidden");
   document.getElementById("passwordRecoveryFields").classList.add("hidden");
 
   document.getElementById("togglePassword").setAttribute("aria-controls", "password confirmPassword");
@@ -1932,7 +1939,7 @@ async function signup() {
     });
     for (const id of ["password","confirmPassword","signupName","signupWhatsApp","signupBusinessName","signupBusinessType","signupKabupaten","signupAddress"]) elBDG(id).value = "";
     showLoginForm();
-    message("loginMessage",result.sent === true ? "Pendaftaran berhasil! Silakan buka email Anda untuk konfirmasi akun. Periksa juga folder Spam jika email belum terlihat."+(partner?" Setelah konfirmasi email, akun Mitra menunggu persetujuan Owner.":"") : result.message,result.sent === false ? "error" : "success");
+    message("loginMessage",result.sent === true ? "Pendaftaran berhasil! Silakan buka email Anda untuk konfirmasi akun. Periksa juga folder Spam jika email belum terlihat."+(partner?" Setelah konfirmasi email, akun Mitra menunggu persetujuan Owner.":"") : "Akun tersimpan. Pilih Kirim ulang email verifikasi untuk meminta tautan baru.",result.sent === false ? "error" : "success");
   } catch (error) {
     message("loginMessage","Pendaftaran gagal: " + error.message,"error");
   } finally {
@@ -1940,6 +1947,35 @@ async function signup() {
   }
 }
 
+
+async function resendVerification() {
+  const input = document.getElementById("email");
+  const email = input.value.trim().toLowerCase();
+  if (!email || !input.validity.valid) {
+    message("loginMessage", "Masukkan alamat email yang valid.", "error");
+    input.focus();
+    return;
+  }
+
+  const button = document.getElementById("resendVerificationButton");
+  button.disabled = true;
+  message("loginMessage", "Meminta tautan verifikasi baru...");
+  try {
+    const { error } = await db.auth.resend({
+      type: "signup",
+      email,
+      options: { emailRedirectTo: new URL("./", location.href).href }
+    });
+    if (error) throw error;
+    message("loginMessage", "Jika akun ini masih menunggu verifikasi, periksa kotak masuk dan folder Spam untuk tautan terbaru.", "success");
+  } catch (error) {
+    message("loginMessage", error.status === 429
+      ? "Terlalu banyak permintaan. Tunggu beberapa saat sebelum mencoba lagi."
+      : "Permintaan verifikasi gagal. Coba lagi nanti.", "error");
+  } finally {
+    button.disabled = false;
+  }
+}
 
 /* LUPA PASSWORD */
 
@@ -1960,12 +1996,12 @@ async function forgotPassword() {
 
     message(
       "loginMessage",
-      "Email pemulihan password telah dikirim. Silakan periksa email.",
+      "Jika akun ini dapat dipulihkan melalui email, periksa kotak masuk dan folder Spam untuk tautan pemulihan.",
       "success"
     );
 
   } catch (error) {
-    message("loginMessage","Email pemulihan gagal dikirim. Jika email akun belum diverifikasi, hubungi pengelola untuk pemeriksaan identitas.","error");
+    message("loginMessage","Email pemulihan gagal dikirim. Jika email akun belum diverifikasi, pilih Kirim ulang email verifikasi.","error");
   }
 }
 
@@ -1984,6 +2020,7 @@ function showRecoveryForm() {
   document.getElementById("loginButton").classList.add("hidden");
   document.getElementById("signupButton").classList.add("hidden");
   document.getElementById("forgotPasswordButton").classList.add("hidden");
+  document.getElementById("resendVerificationButton").classList.add("hidden");
   document.getElementById("passwordRecoveryFields").classList.remove("hidden");
 
   message("loginMessage", "");
@@ -2716,6 +2753,9 @@ for (const toggleId of ["togglePassword", "toggleNewAdminPassword"]) {
 
 document.getElementById("forgotPasswordButton")
   .addEventListener("click", forgotPassword);
+
+document.getElementById("resendVerificationButton")
+  .addEventListener("click", resendVerification);
 
 document.getElementById("saveNewPasswordButton")
   .addEventListener("click", saveNewPassword);
