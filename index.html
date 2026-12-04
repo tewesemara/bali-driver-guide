@@ -827,6 +827,18 @@ dialog.bdg-driver-duplicate::backdrop { background:rgba(0,0,0,.08); backdrop-fil
 .bdg-driver-duplicate .duplicate-consent { display:flex; gap:7px; align-items:flex-start; margin-top:8px; }
 .bdg-driver-duplicate .duplicate-consent input { width:auto; flex:none; }
 </style>
+
+<style>
+#visitDialog { width:min(32rem, calc(100% - 2rem)); max-height:85dvh; overflow:auto; }
+#visitDialog fieldset { border:0; padding:0; margin:0; min-width:0; }
+#visitDialog [hidden] { display:none; }
+#visitDialog .visit-phone-row { display:grid; grid-template-columns:minmax(0, 1fr) auto; align-items:center; gap:.5rem; }
+#visitDialog .actions { flex-wrap:wrap; }
+#visitDialog .grid { grid-template-columns:repeat(auto-fit,minmax(min(100%, 12rem),1fr)); }
+#visitDialog .primary, #visitOpen { background:#15803d; color:white; }
+#visitDriverName { margin-block:.75rem; overflow-wrap:anywhere; }
+#visitDriverName p { margin:.25rem 0; }
+</style>
 </head>
 
 <body>
@@ -1297,7 +1309,8 @@ dialog.bdg-driver-duplicate::backdrop { background:rgba(0,0,0,.08); backdrop-fil
 
             <div>
               <label for="sim">Nomor SIM / KTP</label>
-              <input id="sim">
+              <input id="sim" maxlength="50" placeholder="Masukkan nomor SIM atau KTP" aria-describedby="simHint">
+              <small id="simHint">Cukup masukkan salah satu nomor identitas.</small>
             </div>
 
 
@@ -1546,9 +1559,48 @@ dialog.bdg-driver-duplicate::backdrop { background:rgba(0,0,0,.08); backdrop-fil
   <button id="mitraCreateProfile" class="primary hidden" type="button">+ Tambah Objek Wisata</button>
   <section class="card subscription-info" id="mitraSubscriptionCard"><div class="topbar"><h3>Langganan Mitra</h3><strong id="mitraSubscriptionStatus" role="status">Memuat status...</strong></div><p id="mitraSubscriptionText">Memeriksa pengaturan langganan.</p><div id="mitraSubscriptionPlans"></div></section>
   <div id="mitraSummary"></div>
-</div><div class="card" id="mitraProfilePanel"><h2>Pengaturan Profil</h2><button id="mitraEditProfile" class="primary hidden" type="button">Edit Profil Objek Wisata</button><form id="mitraForm" class="hidden"><div class="grid"><div><label for="mitra_name">Nama objek wisata</label><input id="mitra_name" data-bdg-format="title" required ></div><div><label for="mitra_kabupaten">Kabupaten/Kota</label><select id="mitra_kabupaten"></select></div><div><label for="mitra_address">Alamat</label><input id="mitra_address" data-bdg-format="title"  ></div><div><label for="mitra_contact_name">Nama penanggung jawab</label><input id="mitra_contact_name" data-bdg-format="title"  ></div><div><label for="mitra_phone">WhatsApp</label><input id="mitra_phone" data-bdg-format="phone"  ></div><div><label for="mitra_email">Email</label><input id="mitra_email" data-bdg-format="lower"  type="email"></div></div><div class="actions"><button id="mitraSave" class="primary" type="submit" disabled>Simpan</button><button id="mitraCancelProfile" class="secondary" type="button">Batal</button></div></form></div><div class="card" id="mitraSearchPanel"><h3>Registrasi Driver</h3><p id="mitraServices">Pencarian driver tersedia setelah mitra disetujui.</p><form id="mitraSearchForm" class="hidden"><label for="mitraKeyword">Nama atau nomor WhatsApp driver</label><input id="mitraKeyword" required minlength="3" maxlength="100" placeholder="Minimal 3 karakter"><div class="actions"><button id="mitraSearchButton" class="primary" type="submit">Cari Driver</button></div></form><p id="mitraSearchMessage" role="status"></p><button id="mitraAddDriver" type="button" class="primary hidden">+ Tambah Driver Baru</button><div id="mitraDriverIntake"></div><div class="table-wrap"><table id="mitraSearchTable" class="hidden"><thead><tr><th>No.</th><th>Nama</th><th>WhatsApp</th><th>Kabupaten</th><th>Kendaraan</th><th>Plat</th><th>Registrasi</th></tr></thead><tbody id="mitraSearchRows"></tbody></table></div><form id="mitraVisitForm" class="hidden"><h3>Registrasi Kedatangan Driver</h3><p>Driver: <strong id="visitDriverName"></strong></p><p>Kedatangan <time id="visitArrival"></time></p><div class="grid"><div><label for="visitGuestCount">Jumlah tamu</label><input id="visitGuestCount" type="number" min="1" max="2147483647" step="1" required></div><div><label for="visitOrigin">Asal tamu</label><input id="visitOrigin" data-bdg-format="title" required maxlength="200"></div><div><label for="visitAccommodation">Tempat menginap</label><input id="visitAccommodation" data-bdg-format="title" required maxlength="200"></div><div><label for="visitReference">Kode Referensi (opsional)</label><input id="visitReference" maxlength="100" placeholder="Kode internal objek wisata"><label for="visitNotes">Catatan (opsional)</label><input id="visitNotes" maxlength="500"></div></div><div class="actions"><button id="visitSave" type="submit" class="primary">Simpan Registrasi</button><button id="visitCancel" type="button" class="secondary">Batal</button></div></form><p id="visitMessage" role="status"></p></div><div class="card" id="mitraCommissionPanel"><h3>Pengelolaan Komisi</h3><label for="mitraCommissionKeyword">Cari Driver yang sudah registrasi</label><input id="mitraCommissionKeyword" placeholder="Nama, WhatsApp atau Kode Referensi"><label for="mitraCommissionDate">Tanggal kunjungan</label><input type="date" id="mitraCommissionDate"><section id="mitraCommissionResults"><h3 id="mitraCommissionResultsTitle">Daftar komisi kunjungan</h3><div id="mitraCommissionExisting" class="hidden"><p id="mitraCommissionMsg" role="status"></p><div id="mitraCommissionList"></div></div><div id="mitraUndetermined"></div></section><button type="button" id="mitraAllToggle" class="primary" aria-expanded="false" aria-controls="mitraAllBody">Lihat Seluruh Registrasi ▾</button><div id="mitraAllBody" class="hidden"><button type="button" id="mitraCommissionReload" class="secondary">Muat ulang</button><div id="mitraAllRegistrations"></div></div></div><div class="card" id="mitraToday"></div><div class="card" id="mitraVisits"></div><div class="card" id="mitraReport"></div><div class="card hidden" id="mitraBonusPanel"><h3>Program Bonus Driver</h3><p>Kelola program aktif, pencapaian Driver dan riwayat. Ketentuan hanya dapat diedit sebelum ada pemberian bonus.</p><div class="actions"><button type="button" class="primary" id="bonusAddBtn">+ Tambah Program Bonus</button><button type="button" id="bonusRefresh" class="secondary">Muat ulang</button></div><form id="bonusCreateForm" class="hidden"><h3 id="bonusFormTitle">Buat Program Bonus</h3><div class="grid"><div><label for="bonusName">Nama program</label><input id="bonusName" required maxlength="120"></div><div><label for="bonusTarget">Target kunjungan</label><input id="bonusTarget" type="number" min="1" max="10000" step="1" required value="5"></div><div><label for="bonusKind">Jenis hadiah</label><select id="bonusKind"><option value="cash">Uang tunai</option><option value="goods">Barang / Cenderamata</option><option value="voucher">Voucher / Fasilitas</option><option value="mixed">Uang dan barang</option></select></div><div id="bonusAmountWrap"><label for="bonusAmount">Bonus (Rp)</label><input id="bonusAmount" type="text" inputmode="numeric" autocomplete="off" placeholder="100.000" pattern="[0-9.]*" required></div><div id="bonusGiftWrap" class="hidden"><label for="bonusGift">Nama hadiah / fasilitas</label><input id="bonusGift" maxlength="160" disabled><label for="bonusQty">Jumlah hadiah</label><input id="bonusQty" type="number" min="1" max="10000" step="1" value="1" disabled></div><div><label for="bonusDescription">Deskripsi hadiah (opsional)</label><textarea id="bonusDescription" maxlength="500"></textarea></div><div><label for="bonusPhoto">Foto hadiah (opsional)</label><input id="bonusPhoto" type="file" accept="image/jpeg,image/png,image/webp"></div><div><label for="bonusStartMode">Mulai perhitungan bonus</label><select id="bonusStartMode" required><option value="now">Mulai sekarang (kunjungan baru)</option><option value="date">Pilih tanggal mulai bonus</option></select><div id="bonusStartWrap" class="hidden"><label for="bonusStart">Tanggal mulai bonus</label><input id="bonusStart" type="date" disabled><small>Kunjungan sejak pukul 00.00 WITA pada tanggal ini akan dihitung, termasuk kunjungan sebelumnya jika memilih tanggal lampau.</small></div></div><div><label for="bonusPeriod">Masa berlaku</label><select id="bonusPeriod" required><option value="unlimited">Tanpa batas waktu</option><option value="limited">Dengan batas waktu</option></select></div><div id="bonusEndWrap" class="hidden"><label for="bonusEnd">Tanggal akhir</label><input id="bonusEnd" type="date" disabled></div><div><label for="bonusRepeat">Jenis program</label><select id="bonusRepeat"><option value="true">Berulang</option><option value="false">Satu kali</option></select></div></div><div class="actions"><button type="submit" class="primary" id="bonusCreateBtn">Buat Program Bonus</button><button type="button" class="secondary" id="bonusCancelBtn">Batal</button></div></form><p id="bonusMessage" role="status"></p><div id="bonusProgramList"></div><h3>Riwayat Pembayaran Bonus</h3><button type="button" class="secondary" onclick="loadBonusReport('partner_admin')">Muat ulang riwayat</button><div id="mitraBonusReport"></div></div></div>
+</div><div class="card" id="mitraProfilePanel"><h2>Pengaturan Profil</h2><button id="mitraEditProfile" class="primary hidden" type="button">Edit Profil Objek Wisata</button><form id="mitraForm" class="hidden"><div class="grid"><div><label for="mitra_name">Nama objek wisata</label><input id="mitra_name" data-bdg-format="title" required ></div><div><label for="mitra_kabupaten">Kabupaten/Kota</label><select id="mitra_kabupaten"></select></div><div><label for="mitra_address">Alamat</label><input id="mitra_address" data-bdg-format="title"  ></div><div><label for="mitra_contact_name">Nama penanggung jawab</label><input id="mitra_contact_name" data-bdg-format="title"  ></div><div><label for="mitra_phone">WhatsApp</label><input id="mitra_phone" data-bdg-format="phone"  ></div><div><label for="mitra_email">Email</label><input id="mitra_email" data-bdg-format="lower"  type="email"></div></div><div class="actions"><button id="mitraSave" class="primary" type="submit" disabled>Simpan</button><button id="mitraCancelProfile" class="secondary" type="button">Batal</button></div></form></div><div class="card" id="mitraSearchPanel"><h3>Registrasi Driver</h3><p id="mitraServices">Pencarian driver tersedia setelah mitra disetujui.</p><form id="mitraSearchForm" class="hidden"><label for="mitraKeyword">Nama atau nomor WhatsApp driver</label><input id="mitraKeyword" required minlength="3" maxlength="100" placeholder="Minimal 3 karakter"><div class="actions"><button id="mitraSearchButton" class="primary" type="submit">Cari Driver</button></div></form><p id="mitraSearchMessage" role="status"></p><button id="mitraAddDriver" type="button" class="primary hidden">+ Tambah Driver Baru</button><div id="mitraDriverIntake"></div><div class="table-wrap"><table id="mitraSearchTable" class="hidden"><thead><tr><th>No.</th><th>Nama</th><th>WhatsApp</th><th>Kabupaten</th><th>Kendaraan</th><th>Plat</th><th>Registrasi</th></tr></thead><tbody id="mitraSearchRows"></tbody></table></div><button id="visitOpen" class="primary" type="button">Registrasi Kedatangan</button>
+<dialog id="visitDialog" class="driver-detail-modal" aria-labelledby="visitTitle">
+  <h3 id="visitTitle">Tahap 1/2 — Informasi Kedatangan</h3>
+  <form id="mitraVisitForm">
+    <fieldset id="visitStepOne">
+      <label for="visitPlate">Plat Nomor</label>
+      <input id="visitPlate" required maxlength="30" data-bdg-format="plate" placeholder="DK 1234 AB">
+      <label for="visitReference">No. Referensi (opsional)</label>
+      <input id="visitReference" type="text" maxlength="100">
+      <label for="visitGuestCount">Jumlah Tamu</label>
+      <input id="visitGuestCount" type="number" min="1" max="2147483647" step="1" required>
+      <label for="visitOrigin">Asal Tamu</label>
+      <input id="visitOrigin" data-bdg-format="title" required maxlength="200">
+      <div class="actions">
+        <button id="visitNext" type="button" class="primary">Lanjutkan</button>
+        <button id="visitCancel" type="button" class="secondary">Batal</button>
+      </div>
+    </fieldset>
+    <fieldset id="visitStepTwo" hidden disabled>
+      <label for="visitPhone">No. WhatsApp Driver</label>
+      <div class="visit-phone-row">
+        <input id="visitPhone" type="tel" required maxlength="25" placeholder="08…">
+        <button id="visitLookup" type="button" class="primary">Cari</button>
+      </div>
+      <label for="visitAccommodation">Tempat Menginap</label>
+      <input id="visitAccommodation" data-bdg-format="title" maxlength="200" required>
+      <div id="visitDriverName" aria-live="polite"></div>
+      <button id="visitAddDriver" class="primary hidden" type="button">+ Daftarkan Driver Baru</button>
+      <p id="visitArrival"></p>
+      <div class="actions">
+        <button id="visitSave" type="submit" class="primary" disabled>Simpan Registrasi</button>
+        <button id="visitOther" type="button" class="secondary">Cari Driver Lain</button>
+        <button id="visitBack" type="button" class="secondary">Kembali</button>
+        <button id="visitClose" type="button" class="secondary">Batal</button>
+      </div>
+    </fieldset>
+    <p id="visitMessage" role="status"></p>
+  </form>
+  <div id="visitIntake"></div>
+</dialog></div><div class="card" id="mitraCommissionPanel"><h3>Pengelolaan Komisi</h3><label for="mitraCommissionKeyword">Cari Driver yang sudah registrasi</label><input id="mitraCommissionKeyword" placeholder="Nama, WhatsApp atau Kode Referensi"><label for="mitraCommissionDate">Tanggal kunjungan</label><input type="date" id="mitraCommissionDate"><section id="mitraCommissionResults"><h3 id="mitraCommissionResultsTitle">Daftar komisi kunjungan</h3><div id="mitraCommissionExisting" class="hidden"><p id="mitraCommissionMsg" role="status"></p><div id="mitraCommissionList"></div></div><div id="mitraUndetermined"></div></section><button type="button" id="mitraAllToggle" class="primary" aria-expanded="false" aria-controls="mitraAllBody">Lihat Seluruh Registrasi ▾</button><div id="mitraAllBody" class="hidden"><button type="button" id="mitraCommissionReload" class="secondary">Muat ulang</button><div id="mitraAllRegistrations"></div></div></div><div class="card" id="mitraToday"></div><div class="card" id="mitraVisits"></div><div class="card" id="mitraReport"></div><div class="card hidden" id="mitraBonusPanel"><h3>Program Bonus Driver</h3><p>Kelola program aktif, pencapaian Driver dan riwayat. Ketentuan hanya dapat diedit sebelum ada pemberian bonus.</p><div class="actions"><button type="button" class="primary" id="bonusAddBtn">+ Tambah Program Bonus</button><button type="button" id="bonusRefresh" class="secondary">Muat ulang</button></div><form id="bonusCreateForm" class="hidden"><h3 id="bonusFormTitle">Buat Program Bonus</h3><div class="grid"><div><label for="bonusName">Nama program</label><input id="bonusName" required maxlength="120"></div><div><label for="bonusTarget">Target kunjungan</label><input id="bonusTarget" type="number" min="1" max="10000" step="1" required value="5"></div><div><label for="bonusKind">Jenis hadiah</label><select id="bonusKind"><option value="cash">Uang tunai</option><option value="goods">Barang / Cenderamata</option><option value="voucher">Voucher / Fasilitas</option><option value="mixed">Uang dan barang</option></select></div><div id="bonusAmountWrap"><label for="bonusAmount">Bonus (Rp)</label><input id="bonusAmount" type="text" inputmode="numeric" autocomplete="off" placeholder="100.000" pattern="[0-9.]*" required></div><div id="bonusGiftWrap" class="hidden"><label for="bonusGift">Nama hadiah / fasilitas</label><input id="bonusGift" maxlength="160" disabled><label for="bonusQty">Jumlah hadiah</label><input id="bonusQty" type="number" min="1" max="10000" step="1" value="1" disabled></div><div><label for="bonusDescription">Deskripsi hadiah (opsional)</label><textarea id="bonusDescription" maxlength="500"></textarea></div><div><label for="bonusPhoto">Foto hadiah (opsional)</label><input id="bonusPhoto" type="file" accept="image/jpeg,image/png,image/webp"></div><div><label for="bonusStartMode">Mulai perhitungan bonus</label><select id="bonusStartMode" required><option value="now">Mulai sekarang (kunjungan baru)</option><option value="date">Pilih tanggal mulai bonus</option></select><div id="bonusStartWrap" class="hidden"><label for="bonusStart">Tanggal mulai bonus</label><input id="bonusStart" type="date" disabled><small>Kunjungan sejak pukul 00.00 WITA pada tanggal ini akan dihitung, termasuk kunjungan sebelumnya jika memilih tanggal lampau.</small></div></div><div><label for="bonusPeriod">Masa berlaku</label><select id="bonusPeriod" required><option value="unlimited">Tanpa batas waktu</option><option value="limited">Dengan batas waktu</option></select></div><div id="bonusEndWrap" class="hidden"><label for="bonusEnd">Tanggal akhir</label><input id="bonusEnd" type="date" disabled></div><div><label for="bonusRepeat">Jenis program</label><select id="bonusRepeat"><option value="true">Berulang</option><option value="false">Satu kali</option></select></div></div><div class="actions"><button type="submit" class="primary" id="bonusCreateBtn">Buat Program Bonus</button><button type="button" class="secondary" id="bonusCancelBtn">Batal</button></div></form><p id="bonusMessage" role="status"></p><div id="bonusProgramList"></div><h3>Riwayat Pembayaran Bonus</h3><button type="button" class="secondary" onclick="loadBonusReport('partner_admin')">Muat ulang riwayat</button><div id="mitraBonusReport"></div></div></div>
 <script src="data-format.js?v=3"></script>
-<script src="operations.js?v=43"></script>
+<script src="operations.js?v=44"></script>
 <dialog id="bdgHelpdesk" class="bdg-help-dialog" aria-labelledby="bdgHelpdeskTitle">
 <div class="bdg-help-header"><div><h2 id="bdgHelpdeskTitle">Pusat Bantuan BDG</h2><p class="small">Layanan internal · Gratis</p></div><button type="button" id="helpdeskClose" class="secondary">Tutup</button></div>
 <div class="actions"><button type="button" id="helpdeskListTab" class="primary">Tiket Saya</button><button type="button" id="helpdeskNewTab" class="secondary">Buat Tiket</button><button type="button" id="helpdeskFaqTab" class="secondary">Panduan & FAQ</button></div>
@@ -2818,7 +2870,7 @@ elBDG("driverSourcePartner").addEventListener("change",renderDrivers);
 bindDirectoryExport("exportDrivers", "listMessage", "Driver", driverDirectoryQuery, [
   ["name", "Nama Driver"], ["phone", "WhatsApp"], ["kabupaten", "Kabupaten/Kota"],
   ["address", "Alamat"], ["vehicle_type", "Jenis Kendaraan"], ["plate_no", "Nomor Polisi"],
-  ["license_no", "Nomor SIM"], ["status", "Status"], ["registration_label", "Asal Pendaftaran"]
+  ["license_no", "Nomor SIM / KTP"], ["status", "Status"], ["registration_label", "Asal Pendaftaran"]
 ]);
 
 bindDirectoryExport("exportPartners", "partnerListMessage", "Mitra", partnerDirectoryQuery, [
@@ -3341,6 +3393,7 @@ for (const button of mitraPages) {
     if (!mitraPageAllowed(button.dataset.mitraPage)) return;
     closeMitraProfile();
     showMitraPage(button.dataset.mitraPage);
+    if (button.dataset.mitraPage === "mitraSearchPanel") openVisit();
   };
 }
 function closeMitraProfile() {
@@ -3366,7 +3419,20 @@ let searchEpoch=0;
 let selectedVisitDriver=null;
 let visitSaving=false;
 let visitRequestId=null;
-function clearVisit(){selectedVisitDriver=null;visitRequestId=null;elBDG("mitraVisitForm").reset();elBDG("mitraVisitForm").classList.add("hidden");elBDG("visitDriverName").textContent="";}
+function clearVisit(){
+  selectedVisitDriver = null;
+  visitRequestId = null;
+  visitLookupVersion++;
+  if (elBDG("visitDialog").open) elBDG("visitDialog").close();
+  elBDG("mitraVisitForm").reset();
+  elBDG("visitPlate").setCustomValidity("");
+  elBDG("visitDriverName").replaceChildren();
+  elBDG("visitArrival").textContent = "";
+  message("visitMessage","");
+  elBDG("visitAddDriver").classList.add("hidden");
+  elBDG("visitLookup").disabled = false;
+  if (driverIntake.form.parentElement === elBDG("visitIntake")) restoreVisitIntake();
+}
 function resetMitraSearch(){clearVisit();resetDriverIntake();elBDG("visitMessage").textContent="";searchEpoch++;mitraApproved=false;mitraOperational=false;elBDG("mitraSearchForm").classList.add("hidden");elBDG("mitraSearchTable").classList.add("hidden");elBDG("mitraSearchRows").replaceChildren();elBDG("mitraSearchForm").reset();elBDG("mitraSearchMessage").textContent="";elBDG("mitraSearchButton").disabled=false;}
 function mitraIdentity(profile) {
   return {
@@ -3880,18 +3946,135 @@ async function openDriverPaymentHistory(driver) {
   }
   await reload();
 }
+let visitLookupVersion = 0;
+let visitDriver = null;
+function showVisitStep(second) {
+  for (const [id, visible] of [["visitStepOne", !second], ["visitStepTwo",second]]) {
+    elBDG(id).hidden = elBDG(id).disabled = !visible;
+  }
+  elBDG("visitTitle").textContent = second
+    ? "Tahap 2/2 — Identifikasi Driver" : "Tahap 1/2 — Informasi Kedatangan";
+}
+function openVisit() {
+  if (!mitraOperational || visitSaving || elBDG("visitDialog").open) return;
+  clearVisit();
+  visitDriver = null;
+  visitRequestId = crypto.randomUUID();
+  showVisitStep(false);
+  elBDG("visitDialog").showModal();
+  elBDG("visitPlate").focus();
+}
+function renderVisitDriver(driver) {
+  visitDriver = driver;
+  selectedVisitDriver = driver?.driver_id ?? null;
+  const target = elBDG("visitDriverName");
+  target.replaceChildren();
+  elBDG("visitSave").disabled = !driver || visitSaving;
+  elBDG("visitAddDriver").classList.add("hidden");
+  if (!driver) return;
+  target.append(operationNode("strong", "Data Driver ditemukan"));
+  for (const [label,value] of [
+    ["Nama Driver",driver.name], ["Status Driver",driver.status],
+    ["Kabupaten",driver.kabupaten], ["Jenis Kendaraan",driver.vehicle_type],
+    ["Plat Kendaraan Terdaftar",driver.plate_no]
+  ]) target.append(operationNode("p", label + ": " + (value || "—")));
+  if (mitraApproved) target.append(operationButton("Usulkan Koreksi Profil", () => suggestDriverCorrection(driver)));
+}
 function selectVisitDriver(driver) {
   if (visitSaving || !mitraOperational) return;
-  clearVisit();
-  selectedVisitDriver = driver.driver_id;
-  visitRequestId = crypto.randomUUID();
-  elBDG("visitArrival").textContent = new Intl.DateTimeFormat("id-ID", {
-    timeZone:"Asia/Makassar", dateStyle:"long", timeStyle:"short"
-  }).format(new Date()) + " WITA";
-  elBDG("visitDriverName").textContent = driver.name + " (" + (driver.phone || "—") + ")";
-  elBDG("mitraVisitForm").classList.remove("hidden");
-  elBDG("mitraVisitForm").scrollIntoView();
+  openVisit();
+  elBDG("visitPhone").value = driver.phone || "";
+  renderVisitDriver(driver);
 }
+function restoreVisitIntake() {
+  resetDriverIntake();
+  driverIntake.fields.phone.readOnly = driverIntake.fields.plate_no.readOnly = false;
+  driverIntake.save.textContent = "Simpan Driver";
+  elBDG("mitraDriverIntake").append(driverIntake.form);
+}
+function resetVisitLookup() {
+  visitLookupVersion++;
+  renderVisitDriver(null);
+  elBDG("visitLookup").disabled = false;
+  if (driverIntake.form.parentElement === elBDG("visitIntake")) restoreVisitIntake();
+  message("visitMessage","");
+}
+elBDG("visitOpen").onclick = openVisit;
+elBDG("visitNext").onclick = () => {
+  const plate = elBDG("visitPlate");
+  plate.value = bdgFormat.field("plate_no",plate.value);
+  const origin = elBDG("visitOrigin");
+  origin.value = bdgFormat.field("guest_origin",origin.value);
+  plate.setCustomValidity(/^[A-Z]{1,3} [0-9]{1,5}( [A-Z]{1,3})?$/.test(plate.value) ? "" : "Masukkan plat seperti DK 1234 AB.");
+  if (!elBDG("mitraVisitForm").reportValidity()) return;
+  showVisitStep(true);
+  renderVisitDriver(visitDriver);
+  elBDG("visitArrival").textContent = [
+    "Plat kendaraan saat datang: " + plate.value,
+    "No. Referensi: " + (elBDG("visitReference").value.trim() || "—"),
+    "Jumlah Tamu: " + elBDG("visitGuestCount").value,
+    "Asal Tamu: " + origin.value
+  ].join(" · ");
+  elBDG("visitPhone").focus();
+};
+elBDG("visitPlate").oninput = e => e.target.setCustomValidity("");
+elBDG("visitBack").onclick = () => {
+  if (visitSaving || driverIntakeSaving) return;
+  const driver = visitDriver;
+  resetVisitLookup();
+  visitDriver = driver;
+  showVisitStep(false);
+  elBDG("visitPlate").focus();
+};
+elBDG("visitPhone").oninput = resetVisitLookup;
+elBDG("visitOther").onclick = () => {
+  if (visitSaving || driverIntakeSaving) return;
+  elBDG("visitPhone").value = "";
+  resetVisitLookup();
+  elBDG("visitPhone").focus();
+};
+elBDG("visitLookup").onclick = async () => {
+  if (visitSaving || driverIntakeSaving || !mitraOperational) return;
+  resetVisitLookup();
+  const phone = normalizeWhatsApp(elBDG("visitPhone").value);
+  if (!phone) { message("visitMessage","Masukkan nomor WhatsApp Indonesia yang valid.","error"); return; }
+  elBDG("visitPhone").value = phone;
+  const version = ++visitLookupVersion;
+  const partner = mitraId;
+  elBDG("visitLookup").disabled = true;
+  message("visitMessage","Mencari Driver…");
+  try {
+    const driver = await findIntakeDuplicate(partner,phone);
+    if (version !== visitLookupVersion || partner !== mitraId) return;
+    renderVisitDriver(driver);
+    message("visitMessage","");
+    if (!driver) {
+      elBDG("visitDriverName").textContent = "Data Driver tidak ditemukan. Nomor WhatsApp ini belum terdaftar dalam database BDG.";
+      elBDG("visitAddDriver").classList.remove("hidden");
+    }
+  } catch {
+    if (version === visitLookupVersion) message("visitMessage","Pencarian gagal. Periksa koneksi dan coba lagi.","error");
+  } finally {
+    if (version === visitLookupVersion) elBDG("visitLookup").disabled = false;
+  }
+};
+elBDG("visitAddDriver").onclick = () => {
+  if (visitSaving || driverIntakeSaving) return;
+  resetDriverIntake();
+  elBDG("visitIntake").append(driverIntake.form);
+  driverIntake.fields.phone.value = elBDG("visitPhone").value;
+  driverIntake.fields.plate_no.value = elBDG("visitPlate").value;
+  driverIntake.fields.phone.readOnly = driverIntake.fields.plate_no.readOnly = true;
+  driverIntake.save.textContent = "Simpan & Lanjutkan Registrasi";
+  driverIntake.form.classList.remove("hidden");
+  elBDG("visitAddDriver").classList.add("hidden");
+  updateDriverIntakeSave();
+  driverIntake.fields.name.focus();
+};
+elBDG("visitDialog").addEventListener("cancel",e => {
+  e.preventDefault();
+  if (!visitSaving && !driverIntakeSaving) clearVisit();
+});
 const driverIntake = createDriverIntake();
 for (const [key, input] of Object.entries(driverIntake.fields)) bdgFormat.mark(input, key);
 let driverIntakeSaving = false;
@@ -3899,7 +4082,7 @@ let driverIntakeKeyword = "";
 let duplicateLookupVersion=0,duplicateDialog=null;
 function closeDuplicateDriver(){duplicateLookupVersion++;if(duplicateDialog?.open)duplicateDialog.close();}
 async function findIntakeDuplicate(partner,phone){
- const found=await db.rpc("search_drivers",{p_partner_id:partner,p_keyword:phone});
+ const found=await db.rpc("find_driver_by_whatsapp",{p_partner_id:partner,p_phone:phone});
  if(found.error)throw found.error;
  const row=found.data?.find(d=>normalizeWhatsApp(d.phone)===phone);
  return row?{...formatDriverDirectoryRecord(row),identity_original_name:row.name}:null;
@@ -3917,7 +4100,7 @@ function showIntakeDuplicate(driver,phone,partner,epoch){
  const actions=operationNode("div");actions.className="duplicate-actions";
  let saving=false;
  const use=operationButton("Gunakan Driver Ini",()=>{if(saving||!active())return;if(!confirm("Pastikan Driver yang hadir adalah orang yang sama dengan data terdaftar."))return;dialog.close();resetDriverIntake();message("mitraSearchMessage","Driver terdaftar dipilih.","success");selectVisitDriver(driver);});use.className="duplicate-use";
- const other=operationButton("Nomor WA Lain",()=>{if(saving||!active())return;dialog.close();driverIntake.fields.phone.value="";driverIntake.status.textContent="Masukkan nomor WhatsApp lain milik Driver.";driverIntake.fields.phone.focus();});
+ const other=operationButton("Nomor WA Lain",()=>{if(saving||!active())return;dialog.close();if (driverIntake.form.parentElement === elBDG("visitIntake")) { elBDG("visitOther").click(); return; }driverIntake.fields.phone.value="";driverIntake.status.textContent="Masukkan nomor WhatsApp lain milik Driver.";driverIntake.fields.phone.focus();});
  const edit=operationButton("Edit Nama / WhatsApp",()=>{if(saving||!active())return;actions.hidden=true;editor.hidden=false;name.focus();});
  const close=operationButton("Tutup",()=>{if(!saving)dialog.close();});
  actions.append(use,edit,other,close);
@@ -3941,9 +4124,13 @@ function showIntakeDuplicate(driver,phone,partner,epoch){
 driverIntake.fields.phone.addEventListener("input",()=>{duplicateLookupVersion++;});
 driverIntake.fields.phone.addEventListener("blur",async()=>{const phone=normalizeWhatsApp(driverIntake.fields.phone.value),partner=mitraId,epoch=searchEpoch,version=++duplicateLookupVersion;if(!phone||!partner||!mitraOperational||driverIntakeSaving||duplicateDialog?.open||driverIntake.form.classList.contains("hidden"))return;try{const row=await findIntakeDuplicate(partner,phone);if(version===duplicateLookupVersion&&!driverIntakeSaving&&row)showIntakeDuplicate(row,phone,partner,epoch);}catch{/* Submit repeats the check and displays any error. */}});
 function updateDriverIntakeSave() {
-  driverIntake.save.disabled = driverIntakeSaving || !driverIntake.consent.checked;
+  driverIntake.save.disabled = driverIntakeSaving || !driverIntake.consent.checked
+    || (driverIntake.form.parentElement === elBDG("visitIntake") &&
+        (!driverIntake.form.checkValidity() || !driverIntake.fields.name.value.trim()
+         || !normalizeWhatsApp(driverIntake.fields.phone.value)));
 }
-driverIntake.consent.addEventListener("change", updateDriverIntakeSave);
+driverIntake.form.addEventListener("input", updateDriverIntakeSave);
+driverIntake.form.addEventListener("change", updateDriverIntakeSave);
 updateDriverIntakeSave();
 function resetDriverIntake() {
   closeDuplicateDriver();
@@ -3971,6 +4158,11 @@ elBDG("mitraAddDriver").onclick = () => {
 };
 driverIntake.cancel.onclick = () => {
   if (driverIntakeSaving) return;
+  if (driverIntake.form.parentElement === elBDG("visitIntake")) {
+    restoreVisitIntake();
+    elBDG("visitAddDriver").classList.remove("hidden");
+    return;
+  }
   const keyword = driverIntakeKeyword;
   resetDriverIntake();
   driverIntakeKeyword = keyword;
@@ -3990,6 +4182,7 @@ driverIntake.form.onsubmit = async event => {
   const duplicatePhone = "Nomor WhatsApp sudah terdaftar.";
   const duplicateGuidance = duplicatePhone + " Data tidak dapat ditampilkan untuk hak akses ini. Hubungi Admin BDG atau gunakan nomor lain milik Driver.";
   driverIntakeSaving = true;
+  elBDG("visitPhone").readOnly = true;
   driverIntake.save.disabled = driverIntake.cancel.disabled = elBDG("mitraKeyword").disabled = true;
   const active = () => epoch === searchEpoch && mitraOperational && partner === mitraId;
   driverIntake.status.textContent = "Memeriksa nomor WhatsApp…";
@@ -4006,7 +4199,8 @@ driverIntake.form.onsubmit = async event => {
     if (error) throw error;
     resetDriverIntake();
     message("mitraSearchMessage","Driver berhasil ditambahkan ke database utama.","success");
-    selectVisitDriver({driver_id:data,name:fields.name,phone});
+    selectVisitDriver({...fields,driver_id:data,phone,status:"Aktif"});
+    if (driverIntake.form.parentElement === elBDG("visitIntake")) restoreVisitIntake();
     mitraSummary.reload();
   } catch (error) {
     if(active()&&error.message?.startsWith(duplicatePhone)){
@@ -4015,23 +4209,24 @@ driverIntake.form.onsubmit = async event => {
     }else if(active())driverIntake.status.textContent=error.message;
   } finally {
     driverIntakeSaving = false;
+    elBDG("visitPhone").readOnly = false;
     driverIntake.cancel.disabled = elBDG("mitraKeyword").disabled = false;
     updateDriverIntakeSave();
   }
 };
-elBDG("visitCancel").onclick=()=>{if(!visitSaving)clearVisit();};
+elBDG("visitClose").onclick=elBDG("visitCancel").onclick=()=>{if(!visitSaving&&!driverIntakeSaving)clearVisit();};
 elBDG("mitraVisitForm").onsubmit=async e=>{
- e.preventDefault();if(visitSaving||window.currentRole!=="partner_admin"||!mitraOperational||!mitraId||!selectedVisitDriver)return;
+ e.preventDefault();if(visitSaving||window.currentRole!=="partner_admin"||!mitraOperational||!mitraId||!selectedVisitDriver||elBDG("visitStepTwo").hidden)return;
  const count=Number(elBDG("visitGuestCount").value);
 
- const origin=elBDG("visitOrigin").value.trim(),accommodation=elBDG("visitAccommodation").value.trim();
+ const origin=bdgFormat.field("guest_origin",elBDG("visitOrigin").value),accommodation=elBDG("visitAccommodation").value.trim();
  if(!Number.isInteger(count)||count<1||!origin||!accommodation){message("visitMessage","Lengkapi data kunjungan dengan benar.","error");return;}
  if(!confirm("Simpan registrasi kedatangan Driver?"))return;
- visitSaving=true;elBDG("visitSave").disabled=true;const epoch=searchEpoch, savedDriver=selectedVisitDriver, savedPartner=mitraId;
- try{const {error}=await db.rpc("record_partner_visit_with_reference",{p_reference_code:elBDG("visitReference").value.trim()||null,p_partner_id:mitraId,p_driver_id:selectedVisitDriver,p_request_id:visitRequestId,p_guest_count:count,p_guest_origin:origin,p_accommodation:accommodation,p_amount:null,p_notes:elBDG("visitNotes").value.trim()||null});
+ visitSaving=true;elBDG("visitStepTwo").disabled=true;elBDG("visitSave").disabled=true;const epoch=searchEpoch, savedDriver=selectedVisitDriver, savedPartner=mitraId;
+ try{const {error}=await db.rpc("record_partner_visit_with_reference",{p_reference_code:elBDG("visitReference").value.trim()||null,p_partner_id:mitraId,p_driver_id:selectedVisitDriver,p_request_id:visitRequestId,p_guest_count:count,p_guest_origin:origin,p_accommodation:accommodation,p_amount:null,p_notes:null,p_arrival_plate_no:elBDG("visitPlate").value});
  if(error)throw error;
  if(epoch===searchEpoch&&window.currentRole==="partner_admin"){clearVisit();showMitraPage(mitraApproved?"mitraToday":"mitraCommissionPanel");message("mitraMessage","Registrasi berhasil disimpan.","success");if(mitraApproved)await showVisitBonusProgress(savedPartner,savedDriver,epoch);}
- }catch(e){if(epoch===searchEpoch)message("visitMessage","Gagal menyimpan: "+e.message+". Periksa riwayat sebelum mencoba ulang.","error");}finally{visitSaving=false;elBDG("visitSave").disabled=false;}
+ }catch(e){if(epoch===searchEpoch)message("visitMessage","Gagal menyimpan: "+e.message+". Periksa riwayat sebelum mencoba ulang.","error");}finally{visitSaving=false;elBDG("visitStepTwo").disabled=elBDG("visitStepTwo").hidden;elBDG("visitSave").disabled=!selectedVisitDriver;}
 };
 const commissionPanels=["driverCommission","mitraCommission","ownerCommission"];
 let commissionEpoch=0;
