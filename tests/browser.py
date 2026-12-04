@@ -36,6 +36,7 @@ with sync_playwright() as playwright:
                     dialog.accept()
             page.on('dialog', answer)
             calls = []
+            waiting_arrivals = {}
             driver_state = {"status":"Menunggu"}
             status_history = []
             own_driver = {"id":uid,"name":"Driver Fixture","kabupaten":"Denpasar","address":"Jalan Bali","vehicle_type":None,"plate_no":None}
@@ -208,6 +209,20 @@ with sync_playwright() as playwright:
                     result = uid
                 elif path == 'search_drivers':
                     result = [{'driver_id':uid,'name':'Driver Fixture','phone':'628123456789','status':'Aktif'}]
+                elif path == 'manage_partner_arrival':
+                    payload = request.post_data_json
+                    assert payload['p_partner_id'] == partner
+                    action, key = payload['p_action'], payload['p_id']
+                    if action == 'list':
+                        result = list(waiting_arrivals.values())
+                    elif action == 'save':
+                        result = waiting_arrivals.setdefault(key, {
+                            'id':key,'arrived_at':'2026-12-04T03:00:00Z',**payload['p_fields']
+                        })
+                    else:
+                        assert key in waiting_arrivals
+                        del waiting_arrivals[key]
+                        result = {'status':'cancelled' if action == 'cancel' else 'completed'}
                 elif path == 'record_partner_visit_with_reference':
                     attempts = [payload for name, payload in calls if name == path and payload]
                     if len(attempts) == 1:
@@ -619,6 +634,43 @@ with sync_playwright() as playwright:
                 page.locator('[data-mitra-page="mitraCommissionPanel"]').click()
                 expect(page.locator('#mitraUndetermined')).to_contain_text('Ketik nama, WhatsApp atau kode referensi')
                 page.locator('[data-mitra-page="mitraSearchPanel"]').click()
+                expect(page.locator('#waitingArrivalStatus')).to_have_text('Belum ada kedatangan tertunda.')
+                for plate, reference in [('dk1234cd', '010'), ('dk5678ef', '020')]:
+                    page.locator('#visitOpen').click()
+                    page.locator('#visitPlate').fill(plate)
+                    page.locator('#visitGuestCount').fill('3')
+                    page.locator('#visitOrigin').fill('Australia')
+                    page.locator('#visitReference').fill(reference)
+                    page.locator('#visitHold').click()
+                    expect(page.locator('#visitDialog')).to_be_hidden()
+                    expect(page.locator('#waitingArrivalList')).to_contain_text(reference)
+                listing = page.locator('#waitingArrivalList')
+                page.locator('#waitingArrivalSearch').fill('dk1234cd')
+                expect(listing.locator('article')).to_have_count(1)
+                expect(listing).to_contain_text('DK 1234 CD')
+                listing.get_by_role('button', name='Batal Masuk').click()
+                expect(listing.locator('article')).to_have_count(0)
+                assert not any(name == 'record_partner_visit_with_reference' for name, _ in calls)
+                page.locator('#waitingArrivalSearch').fill('020')
+                listing.get_by_role('button', name='Lanjut ke Tahap 2').click()
+                expect(page.locator('#visitFinalCount')).to_have_value('3')
+                page.locator('#visitClose').click()
+                page.locator('#waitingArrivalReload').click()
+                listing.get_by_role('button', name='Lanjut ke Tahap 2').click()
+                page.locator('#visitFinalCount').fill('2')
+                page.locator('#visitAccommodation').fill('Hotel')
+                page.locator('#visitPhone').fill('08123456789')
+                page.locator('#visitLookup').click()
+                expect(page.locator('#visitDriverName')).to_contain_text('Driver Fixture')
+                page.locator('#visitSave').click()
+                bonus = page.get_by_role('dialog',name='Pencapaian bonus setelah registrasi')
+                bonus.get_by_role('button',name='Lanjutkan Registrasi / Berikan Nanti').click()
+                expect(listing.locator('article')).to_have_count(0)
+                saved = next(payload for name, payload in calls if name == 'manage_partner_arrival'
+                             and payload['p_action'] == 'complete')
+                assert saved['p_fields']['guest_count'] == 2 and saved['p_fields']['driver_id'] == uid
+                page.locator('#waitingArrivalSearch').fill('')
+                page.locator('#visitOpen').click()
                 expect(page.locator('#visitDialog')).to_be_visible()
                 assert page.locator('#visitDialog').evaluate('(element) => element.scrollWidth <= element.clientWidth')
                 if evidence_dir and viewport['width'] == 390:
