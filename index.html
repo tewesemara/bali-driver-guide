@@ -847,7 +847,7 @@ dialog.bdg-driver-duplicate::backdrop { background:rgba(0,0,0,.08); backdrop-fil
   <div class="card">
     <h3 id="authTitle">Login</h3>
 
-    <div class="actions" style="margin-bottom:15px">
+    <div id="authModeButtons" class="actions" style="margin-bottom:15px">
       <button type="button" id="showLoginButton" class="primary">
         LOGIN
       </button>
@@ -925,15 +925,19 @@ dialog.bdg-driver-duplicate::backdrop { background:rgba(0,0,0,.08); backdrop-fil
 
     
 <div id="passwordRecoveryFields" class="hidden">
-  <h3>Buat Password Baru</h3>
+  <label for="recoveryPassword">Password Baru</label>
+  <div style="display:flex;gap:8px">
+    <input id="recoveryPassword" type="password" autocomplete="new-password"
+      placeholder="Masukkan password baru" style="flex:1;min-width:0">
+    <button type="button" id="toggleRecoveryPassword" class="secondary" aria-label="Tampilkan password baru" aria-controls="recoveryPassword" aria-pressed="false">👁</button>
+  </div>
 
-  <label>Password Baru</label>
-  <input id="recoveryPassword" type="password"
-    placeholder="Masukkan password baru">
-
-  <label>Ulangi Password Baru</label>
-  <input id="recoveryPasswordConfirm" type="password"
-    placeholder="Ulangi password baru">
+  <label for="recoveryPasswordConfirm">Ulangi Password Baru</label>
+  <div style="display:flex;gap:8px">
+    <input id="recoveryPasswordConfirm" type="password" autocomplete="new-password"
+      placeholder="Ulangi password baru" style="flex:1;min-width:0">
+    <button type="button" id="toggleRecoveryPasswordConfirm" class="secondary" aria-label="Tampilkan konfirmasi password baru" aria-controls="recoveryPasswordConfirm" aria-pressed="false">👁</button>
+  </div>
 
   <button type="button" id="saveNewPasswordButton"
     class="primary" style="width:100%;margin-top:12px">
@@ -1568,8 +1572,10 @@ dialog.bdg-driver-duplicate::backdrop { background:rgba(0,0,0,.08); backdrop-fil
 const SUPABASE_URL = "https://wssbbcygkikepyhzudvf.supabase.co";
 const SUPABASE_KEY = "sb_publishable_22gvj7q_JkIRTvCiUAUooQ_XSHdKUeq";
 
+const authCallback = new URLSearchParams(location.hash.slice(1));
+const fromRecoveryLink = authCallback.get("type") === "recovery";
 const adminInvitationPage = new URLSearchParams(location.search).has("admin-invite")
-  || new URLSearchParams(location.hash.slice(1)).get("type") === "invite";
+  || authCallback.get("type") === "invite";
 
 const db = window.supabase.createClient(
   SUPABASE_URL,
@@ -1734,6 +1740,7 @@ async function login() {
 
 let temporaryPasswordPartnerId = null;
 function showLoginForm() {
+  document.getElementById("authModeButtons").classList.remove("hidden");
   document.getElementById("signupBackRow").classList.add("hidden");
   temporaryPasswordPartnerId = null;
   document.getElementById("authTitle").textContent = "Login";
@@ -1785,7 +1792,7 @@ function setPasswordVisibility(toggleId, visible) {
     document.getElementById(id).type = visible ? "text" : "password";
   }
   toggle.setAttribute("aria-pressed", String(visible));
-  if (toggleId !== "togglePassword") {
+  if (toggleId === "toggleNewAdminPassword") {
     toggle.textContent = visible ? "Sembunyikan password" : "Tampilkan password";
   }
 }
@@ -1942,6 +1949,10 @@ function showAdminPasswordSetup(user, profile) {
 }
 
 function showRecoveryForm() {
+  document.getElementById("loginPage").classList.remove("hidden");
+  for (const id of ["authModeButtons", "authCredentials", "signupChoices", "signupBackRow"]) {
+    document.getElementById(id).classList.add("hidden");
+  }
   document.getElementById("authTitle").textContent = "Buat Password Baru";
   document.getElementById("signupFields").classList.add("hidden");
   document.getElementById("loginButton").classList.add("hidden");
@@ -1989,6 +2000,8 @@ async function saveNewPassword() {
 
     document.getElementById("recoveryPassword").value = "";
     document.getElementById("recoveryPasswordConfirm").value = "";
+    setPasswordVisibility("toggleRecoveryPassword", false);
+    setPasswordVisibility("toggleRecoveryPasswordConfirm", false);
 
     await db.auth.signOut();
     window.passwordRecoveryMode = false;
@@ -2019,7 +2032,7 @@ async function saveNewPassword() {
 window.passwordRecoveryMode = false;
 
 db.auth.onAuthStateChange((event, session) => {
-  if (event === "PASSWORD_RECOVERY") {
+  if (event === "PASSWORD_RECOVERY" && session) {
     window.passwordRecoveryMode = true;
     showRecoveryForm();
   }
@@ -2672,7 +2685,7 @@ document.getElementById("showSignupButton")
 document.getElementById("signupButton")
   .addEventListener("click", signup);
 
-for (const toggleId of ["togglePassword", "toggleNewAdminPassword"]) {
+for (const toggleId of ["togglePassword", "toggleNewAdminPassword", "toggleRecoveryPassword", "toggleRecoveryPasswordConfirm"]) {
   bindPasswordVisibility(toggleId);
 }
 
@@ -2732,8 +2745,17 @@ async function startApp() {
 
     if (error) throw error;
 
-    if (window.passwordRecoveryMode) {
+    // Supabase can emit PASSWORD_RECOVERY after getSession() returns.
+    const recoveryToken = authCallback.get("access_token");
+    if (window.passwordRecoveryMode || (fromRecoveryLink && recoveryToken && data.session?.access_token === recoveryToken)) {
+      window.passwordRecoveryMode = true;
       showRecoveryForm();
+      return;
+    }
+
+    if (fromRecoveryLink || authCallback.get("error_code") === "otp_expired") {
+      showLoginForm();
+      message("loginMessage", "Tautan email tidak berlaku atau sudah kedaluwarsa. Untuk reset password, masukkan email Anda dan pilih Lupa Password.", "error");
       return;
     }
 
