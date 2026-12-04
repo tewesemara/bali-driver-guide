@@ -1568,7 +1568,12 @@ dialog.bdg-driver-duplicate::backdrop { background:rgba(0,0,0,.08); backdrop-fil
     <button id="waitingArrivalReload" type="button" class="secondary">Muat Ulang</button>
   </div>
   <p id="waitingArrivalStatus" role="status"></p>
-  <div id="waitingArrivalList"></div>
+  <div class="table-wrap">
+    <table aria-labelledby="waitingArrivalTitle">
+      <thead><tr><th scope="col">Plat Nomor</th><th scope="col">No. Referensi</th><th scope="col">Jumlah Tamu</th><th scope="col">Jam Tiba</th><th scope="col">Aksi</th></tr></thead>
+      <tbody id="waitingArrivalList"></tbody>
+    </table>
+  </div>
 </section>
 <dialog id="visitDialog" class="driver-detail-modal" aria-labelledby="visitTitle">
   <h3 id="visitTitle">Tahap 1/2 — Informasi Kedatangan</h3>
@@ -1583,8 +1588,8 @@ dialog.bdg-driver-duplicate::backdrop { background:rgba(0,0,0,.08); backdrop-fil
       <label for="visitOrigin">Asal Tamu</label>
       <input id="visitOrigin" data-bdg-format="title" required maxlength="200">
       <div class="actions">
-        <button id="visitNext" type="button" class="primary">Lanjut ke Tahap 2</button>
-        <button id="visitHold" type="button" class="secondary">Simpan &amp; Tunggu Driver</button>
+        <button id="visitNext" type="button" class="primary">Lanjutkan</button>
+        <button id="visitHold" type="button" class="secondary">Menunggu Driver/Guide</button>
         <button id="visitCancel" type="button" class="secondary">Batal</button>
       </div>
     </fieldset>
@@ -3409,7 +3414,7 @@ for (const button of mitraPages) {
     if (!mitraPageAllowed(button.dataset.mitraPage)) return;
     closeMitraProfile();
     showMitraPage(button.dataset.mitraPage);
-
+    if (button.dataset.mitraPage === "mitraSearchPanel") openVisit();
   };
 }
 function closeMitraProfile() {
@@ -3989,14 +3994,11 @@ function renderWaitingArrivals() {
   const list = elBDG("waitingArrivalList");
   list.replaceChildren();
   for (const row of rows) {
-    const card = operationNode("article");
-    card.className = "card";
-    card.append(operationNode("strong",row.plate_no));
-    card.append(operationNode("p",[
-      row.reference_code ? "No. Referensi " + row.reference_code : "",
-      row.guest_count + " tamu",
-      arrivalClock.format(new Date(row.arrived_at)) + " WITA"
-    ].filter(Boolean).join(" · ")));
+    const entry = operationNode("tr");
+    for (const value of [row.plate_no,row.reference_code || "—",
+      String(row.guest_count),arrivalClock.format(new Date(row.arrived_at)) + " WITA"]) {
+      entry.append(operationNode("td",value));
+    }
     const actions = operationNode("div");
     actions.className = "actions";
     const resume = operationButton("Lanjut ke Tahap 2",() => resumeWaitingArrival(row));
@@ -4018,11 +4020,13 @@ function renderWaitingArrivals() {
       }
     });
     actions.append(resume,cancel);
-    card.append(actions);
-    list.append(card);
+    const actionCell = operationNode("td");
+    actionCell.append(actions);
+    entry.append(actionCell);
+    list.append(entry);
   }
   elBDG("waitingArrivalStatus").textContent = rows.length
-    ? rows.length + " kedatangan menunggu Driver"
+    ? rows.length + " kedatangan menunggu Driver/Guide"
     : keyword ? "Tidak ada kedatangan yang cocok." : "Belum ada kedatangan tertunda.";
 }
 
