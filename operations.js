@@ -879,12 +879,14 @@ function createDriverIntake() {
   fields.vehicle_type.maxLength = 100;
   fields.plate_no.maxLength = 30;
   fields.license_no.maxLength = 50;
+  fields.license_no.nextElementSibling.id = "mitraDriverLicenseHint";
+  fields.license_no.setAttribute("aria-describedby", "mitraDriverLicenseHint");
   const consent = operationNode("input");
   consent.type = "checkbox";
   consent.required = true;
   const consentLabel = operationNode("label");
   consentLabel.className = "driver-consent";
-  consentLabel.append(consent, operationNode("span", "Saya sudah memberi tahu Driver bahwa datanya akan dicatat di Bali Driver & Guide, dan Driver telah menyetujuinya."));
+  consentLabel.append(consent, operationNode("span", "Driver sudah diberitahu dan menyetujui pendaftaran data."));
   const save = operationNode("button", "Simpan Driver");
   save.type = "submit";
   save.className = "primary";

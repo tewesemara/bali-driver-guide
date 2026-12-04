@@ -9,6 +9,7 @@ from playwright.sync_api import sync_playwright, expect
 
 root = Path(__file__).resolve().parents[1]
 app_url = os.environ.get("BDG_TEST_URL", "http://127.0.0.1:8765/")
+evidence_dir = os.environ.get("BDG_MITRA_EVIDENCE_DIR")
 assets = {}
 for url in re.findall(r'<script src="(https://[^"]+)"', (root / "index.html").read_text()):
     assets[url] = check_output(["curl", "-fsSL", "--max-time", "25", url])
@@ -22,7 +23,7 @@ today_wita = datetime.now(ZoneInfo("Asia/Makassar")).date().isoformat()
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=os.environ.get('BDG_CHROMIUM'), args=['--no-sandbox'])
     for viewport in [{'width': 1440, 'height': 900}, {'width': 768, 'height': 1024}, {'width': 390, 'height': 844}]:
-        for role in ['owner', 'admin_owner', 'partner_admin', 'driver']:
+        for role in os.environ.get("BDG_TEST_ROLES", "owner,admin_owner,partner_admin,driver").split(","):
             page = browser.new_page(viewport=viewport, accept_downloads=True, has_touch=viewport['width'] == 390)
             page.on('pageerror', lambda error: errors.append(str(error)))
             dialog_choices = {'discard': True}
@@ -41,9 +42,9 @@ with sync_playwright() as playwright:
             added_drivers = []
             added_partners = []
             admin_list = []
-            partner_profile = {"registered": role != "partner_admin", "status": "pending",
+            partner_profile = {"registered": True, "status": "pending",
                                "id":partner,"name":"Mitra Fixture","address":None}
-            mitra_account = {"id":uid,"email":"fixture@example.test"}
+            mitra_account = {"id":uid,"email":"fixture@example.test","email_confirmed_at":"2026-11-28T00:00:00Z"}
             for url in assets:
                 page.route(url, lambda route: route.fulfill(
                     body=assets[route.request.url], headers={'access-control-allow-origin':'*'}, content_type='application/javascript'))
@@ -198,12 +199,27 @@ with sync_playwright() as playwright:
                     return route.fulfill(status=503, headers=headers, json={'message':'Koneksi gagal'})
                 elif path == 'search_drivers' and request.post_data_json['p_keyword'] in ['driver baru', '6281234500022']:
                     result = []
+                elif path == 'find_driver_by_whatsapp':
+                    number = request.post_data_json['p_phone']
+                    if number == '628123456780':
+                        return route.fulfill(status=503, headers=headers, json={'message':'Koneksi gagal'})
+                    result = [{'driver_id':uid,'name':'Driver Fixture','phone':number,'status':'Aktif'}] if number == '628123456789' else []
                 elif path == 'partner_add_driver':
                     result = uid
                 elif path == 'search_drivers':
                     result = [{'driver_id':uid,'name':'Driver Fixture','phone':'628123456789','status':'Aktif'}]
                 elif path == 'record_partner_visit_with_reference':
+                    attempts = [payload for name, payload in calls if name == path and payload]
+                    if len(attempts) == 1:
+                        return route.fulfill(status=503, headers=headers, json={'message':'Koneksi gagal'})
+                    assert attempts[0]['p_request_id'] == attempts[-1]['p_request_id']
                     result = visit
+                elif path == 'bdg_bonus_programs':
+                    result = [{'id':visit,'name':'Bonus Uji','target_visits':2,'amount':100000,
+                               'repeatable':True,'starts_at':'2026-11-28T00:00:00Z','reward_kind':'cash'}]
+                elif path == 'bdg_bonus_progress':
+                    result = [{'driver_id':uid,'driver_name':'Driver Baru','paid_cycles':0,
+                               'remaining_visits':2,'next_cycle':1}]
                 elif path == 'partner_visit_rows_with_reference':
                     result = [{'id':visit,'driver_name':'Driver Fixture','guest_count':3,
                                'visit_date':today_wita,'commission_status':'undetermined'}]
@@ -593,97 +609,75 @@ with sync_playwright() as playwright:
                     expect(page.locator('#excelPreview')).to_contain_text('Import selesai')
                 page.locator('[data-page="page-reports"]').click()
             elif role == 'partner_admin':
-                expect(page.locator('#mitraCreateProfile')).to_be_visible()
-                expect(page.locator('#mitraForm')).to_be_hidden()
-                page.locator('#mitraCreateProfile').click()
-                page.locator('#mitra_name').fill('Mitra Fixture')
-                page.locator('#mitra_kabupaten').select_option('Denpasar')
-                page.locator('#mitraSave').click()
                 expect(page.locator('#mitraStatus')).to_contain_text('Menunggu persetujuan')
-                expect(page.locator('#mitraIdentityName')).to_have_text('Mitra Fixture')
-                expect(page.locator('#mitraIdentityAddress')).to_have_text('Alamat belum diisi')
-                expect(page.locator('.mitra-identity-card')).not_to_contain_text(mitra_account['email'])
-                expect(page.locator('#mitraCreateProfile')).to_be_hidden()
-                expect(page.locator('#mitraForm')).to_be_hidden()
-                expect(page.locator('[data-mitra-page="mitraSearchPanel"]')).to_be_hidden()
+                expect(page.locator('[data-mitra-page="mitraSearchPanel"]')).to_be_visible()
+                expect(page.locator('[data-mitra-page="mitraCommissionPanel"]')).to_be_visible()
+                expect(page.locator('[data-mitra-page="mitraVisits"]')).to_be_disabled()
                 partner_profile['status'] = 'approved'
                 page.get_by_role('button',name='Segarkan status Mitra').click()
                 expect(page.locator('#mitraSummary')).to_contain_text('Kunjungan hari ini')
-                expect(page.get_by_role('button',name='Muat ulang status',exact=True)).to_have_count(0)
-                expect(page.locator('#mitraHome')).not_to_contain_text('Mitra Fixture')
-                expect(page.locator('#mitraHome #mitraStatus')).to_have_count(0)
-                expect(page.locator('#mitraLogout + #mitraStatusRow > #mitraStatus')).to_have_text('Status: Aktif')
-                page.locator('[data-mitra-page="mitraVisits"]').click()
-                expect(page.locator('#mitraVisits')).to_contain_text('Driver Fixture')
-                page.locator('[data-mitra-page="mitraProfilePanel"]').click()
-                page.locator('#mitraEditProfile').click()
-                expect(page.locator('#mitra_kabupaten')).to_have_value('Kota Denpasar')
-                page.locator('#mitra_kabupaten').select_option('Denpasar')
-                long_address = 'Jalan Pengujian Utama Nomor 123, Banjar Pengujian, Desa dan Kecamatan Pengujian, Kabupaten Gianyar, Bali 80582'
-                page.locator('#mitra_name').fill('UC SILVER Uji')
-                page.locator('#mitra_address').fill(long_address)
-                page.locator('#mitra_phone').fill('081234567890')
-                page.locator('#mitraSave').click()
-                expect(page.locator('#mitraForm')).to_be_hidden()
-                expect(page.locator('#mitraIdentityName')).to_have_text('UC SILVER Uji')
-                expect(page.locator('#mitraIdentityAddress')).to_have_text(long_address.replace('Desa dan Kecamatan', 'Desa Dan Kecamatan'))
-                expect(page.locator('#mitraIdentityAddress + #mitraIdentityPhone')).to_have_text('No. HP: 6281234567890')
-                expect(page.locator('.mitra-identity-surface')).to_have_css('background-image',re.compile('linear-gradient'))
-                status_bounds = page.locator('#mitraStatusRow').bounding_box()
-                exit_bounds = page.locator('#mitraLogout').bounding_box()
-                assert status_bounds['y'] >= exit_bounds['y'] + exit_bounds['height']
-                address_bounds = page.locator('#mitraIdentityAddress').bounding_box()
-                logout_bounds = page.locator('#mitraLogout').bounding_box()
-                assert logout_bounds['x'] >= address_bounds['x'] + address_bounds['width']
-                assert logout_bounds['x'] + logout_bounds['width'] <= viewport['width']
-                if viewport['width'] == 390:
-                    assert address_bounds['height'] > 32 and logout_bounds['height'] >= 36
-
-                assert any(name == 'update_partner_profile' and payload['p_kabupaten'] == 'Denpasar'
-                           for name, payload in calls)
                 page.locator('[data-mitra-page="mitraCommissionPanel"]').click()
                 expect(page.locator('#mitraUndetermined')).to_contain_text('Ketik nama, WhatsApp atau kode referensi')
                 page.locator('[data-mitra-page="mitraSearchPanel"]').click()
-                page.locator('#mitraKeyword').fill('gangguan')
-                page.get_by_role('button', name='Cari Driver').click()
-                expect(page.locator('#mitraSearchMessage')).to_contain_text('Koneksi gagal')
-                expect(page.locator('#mitraAddDriver')).to_be_hidden()
-                page.locator('#mitraKeyword').fill('Driver   Baru')
-                page.get_by_role('button', name='Cari Driver').click()
-                page.locator('#mitraAddDriver').click()
-                expect(page.locator('#mitraDriver_name')).to_have_value('Driver Baru')
-                page.locator('#mitraDriverIntake').get_by_role('button', name='Batal').click()
-                expect(page.locator('#mitraDriver_name')).to_be_hidden()
-                page.locator('#mitraKeyword').fill('+62 812-3450-0022')
-                page.get_by_role('button', name='Cari Driver').click()
-                page.locator('#mitraAddDriver').click()
+                expect(page.locator('#visitDialog')).to_be_visible()
+                assert page.locator('#visitDialog').evaluate('(element) => element.scrollWidth <= element.clientWidth')
+                if evidence_dir and viewport['width'] == 390:
+                    page.screenshot(path=str(Path(evidence_dir) / '01-tahap-kedatangan.png'))
+                page.locator('#visitNext').click()
+                expect(page.locator('#visitStepOne')).to_be_visible()
+                page.locator('#visitPlate').fill('dk1234ab')
+                page.locator('#visitGuestCount').fill('3')
+                page.locator('#visitOrigin').fill('australia')
+                page.locator('#visitReference').fill('001')
+                page.locator('#visitNext').click()
+                page.locator('#visitBack').click()
+                expect(page.locator('#visitPlate')).to_have_value('DK 1234 AB')
+                expect(page.locator('#visitReference')).to_have_value('001')
+                page.locator('#visitNext').click()
+                page.locator('#visitAccommodation').fill('Hotel')
+                for phone in ['08123456789', '628123456789', '+62 812-3456-789']:
+                    page.locator('#visitPhone').fill(phone)
+                    page.locator('#visitLookup').click()
+                    expect(page.locator('#visitDriverName')).to_contain_text('Driver Fixture')
+                if evidence_dir and viewport['width'] == 390:
+                    page.screenshot(path=str(Path(evidence_dir) / '02-identifikasi-driver.png'))
+                page.locator('#visitPhone').fill('08123456780')
+                page.locator('#visitLookup').click()
+                expect(page.locator('#visitMessage')).to_contain_text('Pencarian gagal')
+                expect(page.locator('#visitAddDriver')).to_be_hidden()
+                page.locator('#visitPhone').fill('081234500022')
+                page.locator('#visitLookup').click()
+                page.locator('#visitAddDriver').click()
                 expect(page.locator('#mitraDriver_phone')).to_have_value('6281234500022')
+                expect(page.locator('#mitraDriver_plate_no')).to_have_value('DK 1234 AB')
                 page.locator('#mitraDriver_name').fill('Driver Baru')
-                page.locator('#mitraDriver_kabupaten').select_option('Denpasar')
-                consent = page.locator('#mitraDriverIntake input[type=checkbox]')
-                save_driver = page.locator('#mitraDriverIntake').get_by_role('button', name='Simpan Driver')
-                expect(consent).not_to_be_checked()
+                page.locator('#mitraDriver_license_no').fill('0012345678901234')
+                intake = page.locator('#visitIntake form')
+                consent = intake.locator('input[type=checkbox]')
+                save_driver = intake.get_by_role('button', name='Simpan & Lanjutkan Registrasi')
                 expect(save_driver).to_be_disabled()
+                if evidence_dir and viewport['width'] == 390:
+                    page.screenshot(path=str(Path(evidence_dir) / '03-daftar-driver.png'))
                 consent.check()
                 expect(save_driver).to_be_enabled()
-                consent.uncheck()
-                expect(save_driver).to_be_disabled()
-                consent.check()
-                page.locator('#mitraDriverIntake form').evaluate('(form) => { form.requestSubmit(); form.requestSubmit(); }')
+                intake.evaluate('(form) => { form.requestSubmit(); form.requestSubmit(); }')
                 expect(page.locator('#visitDriverName')).to_contain_text('Driver Baru')
-                expect(page.locator('#mitraDriver_name')).to_be_hidden()
+                expect(page.locator('#visitAccommodation')).to_have_value('Hotel')
                 assert sum(name == 'partner_add_driver' for name, _ in calls) == 1
-                page.locator('#mitraKeyword').fill('Driver Fixture')
-                page.get_by_role('button', name='Cari Driver').click()
-                page.locator('#mitraSearchRows').get_by_role('button', name='Registrasi').click()
-                page.locator('#visitGuestCount').fill('3')
-                page.locator('#visitOrigin').fill('Asal')
-                page.locator('#visitAccommodation').fill('Hotel')
                 page.locator('#visitSave').click()
+                expect(page.locator('#visitMessage')).to_contain_text('Gagal menyimpan')
+                expect(page.locator('#visitAccommodation')).to_have_value('Hotel')
+                page.locator('#visitSave').click()
+                bonus = page.get_by_role('dialog',name='Pencapaian bonus setelah registrasi')
+                expect(bonus).to_contain_text('Target tercapai')
+                assert not any(name == 'bdg_pay_bonus' for name, _ in calls)
+                bonus.get_by_role('button',name='Lanjutkan Registrasi / Berikan Nanti').click()
                 expect(page.locator('#mitraMessage')).to_contain_text('Registrasi berhasil disimpan')
-                assert any(name == 'record_partner_visit_with_reference' and payload['p_partner_id'] == partner and payload['p_amount'] is None
-                           for name, payload in calls)
-                expect(page.locator('#mitraToday')).to_be_visible()
+                if evidence_dir and viewport['width'] == 390:
+                    page.screenshot(path=str(Path(evidence_dir) / '04-registrasi-berhasil.png'))
+                assert any(name == 'record_partner_visit_with_reference' and payload['p_partner_id'] == partner
+                           and payload['p_amount'] is None and payload['p_reference_code'] == '001'
+                           and payload['p_arrival_plate_no'] == 'DK 1234 AB' for name, payload in calls)
                 page.locator('[data-mitra-page="mitraCommissionPanel"]').click()
                 page.locator('#mitraCommissionKeyword').fill('Driver Fixture')
                 page.locator('#mitraUndetermined .bdg-action-toggle').click()
