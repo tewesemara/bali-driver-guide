@@ -925,6 +925,9 @@ dialog.bdg-driver-duplicate::backdrop { background:rgba(0,0,0,.08); backdrop-fil
 
     
 <div id="passwordRecoveryFields" class="hidden">
+  <label for="recoveryEmail">Alamat Email</label>
+  <input id="recoveryEmail" type="email" autocomplete="username" readonly>
+
   <label for="recoveryPassword">Password Baru</label>
   <div style="display:flex;gap:8px">
     <input id="recoveryPassword" type="password" autocomplete="new-password"
@@ -1740,6 +1743,7 @@ async function login() {
 
 let temporaryPasswordPartnerId = null;
 function showLoginForm() {
+  document.getElementById("recoveryEmail").value = "";
   document.getElementById("authModeButtons").classList.remove("hidden");
   document.getElementById("signupBackRow").classList.add("hidden");
   temporaryPasswordPartnerId = null;
@@ -1943,12 +1947,13 @@ async function forgotPassword() {
 
 function showAdminPasswordSetup(user, profile) {
   if (profile.role !== "user" || user.app_metadata?.bdg_setup !== "admin_owner_password") return false;
-  showRecoveryForm();
+  showRecoveryForm(user.email);
   message("loginMessage", "Ganti password sementara sebelum membuka Dashboard Admin Owner.");
   return true;
 }
 
-function showRecoveryForm() {
+function showRecoveryForm(email) {
+  document.getElementById("recoveryEmail").value = email ?? "";
   document.getElementById("loginPage").classList.remove("hidden");
   for (const id of ["authModeButtons", "authCredentials", "signupChoices", "signupBackRow"]) {
     document.getElementById(id).classList.add("hidden");
@@ -2034,7 +2039,7 @@ window.passwordRecoveryMode = false;
 db.auth.onAuthStateChange((event, session) => {
   if (event === "PASSWORD_RECOVERY" && session) {
     window.passwordRecoveryMode = true;
-    showRecoveryForm();
+    showRecoveryForm(session.user.email);
   }
 });
 
@@ -2749,7 +2754,7 @@ async function startApp() {
     const recoveryToken = authCallback.get("access_token");
     if (window.passwordRecoveryMode || (fromRecoveryLink && recoveryToken && data.session?.access_token === recoveryToken)) {
       window.passwordRecoveryMode = true;
-      showRecoveryForm();
+      showRecoveryForm(data.session?.user.email);
       return;
     }
 
@@ -2775,7 +2780,7 @@ async function startApp() {
     if (profile && showAdminPasswordSetup(user, profile)) return;
 
       if (adminInvitationPage && profile?.role === "user") {
-        showRecoveryForm();
+        showRecoveryForm(user.email);
         return;
       }
 
@@ -3495,7 +3500,7 @@ async function loadMitraProfile(){
    window.currentRole=null;
    elBDG("partnerDashboard").classList.add("hidden");
    elBDG("loginPage").classList.remove("hidden");
-   showRecoveryForm();
+   showRecoveryForm(auth.user.email);
    if(temporaryPasswordPartnerId) message("loginMessage","Ganti password sementara sebelum membuka Dashboard Mitra.");
    return;
  }
