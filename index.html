@@ -730,7 +730,7 @@ body > header .bdg-brand img {width:72px;height:72px;object-fit:contain;aspect-r
 @media(max-width:650px){body > header{height:auto;min-height:76px;padding:10px 12px;}body > header::after{width:48%;opacity:.55;}body > header .bdg-brand img{width:52px;height:52px;}}
 /* Green login actions */
 #loginPage #loginButton {background:#168343;color:#fff;}
-#loginPage #forgotPasswordButton {color:#168343;}
+#loginPage #forgotPasswordButton,#loginPage #resendVerificationButton {color:#168343;}
 /* Authentication navigation: red active text, muted green inactive text */
 #loginPage #showLoginButton,#loginPage #showSignupButton {background:transparent;color:#426057;border:0;box-shadow:none;}
 #loginPage:not(:has(#signupChoices:not(.hidden), #signupFields:not(.hidden))) #showLoginButton,
@@ -847,7 +847,7 @@ dialog.bdg-driver-duplicate::backdrop { background:rgba(0,0,0,.08); backdrop-fil
   <div class="card">
     <h3 id="authTitle">Login</h3>
 
-    <div class="actions" style="margin-bottom:15px">
+    <div id="authModeButtons" class="actions" style="margin-bottom:15px">
       <button type="button" id="showLoginButton" class="primary">
         LOGIN
       </button>
@@ -919,18 +919,28 @@ dialog.bdg-driver-duplicate::backdrop { background:rgba(0,0,0,.08); backdrop-fil
       style="margin-top:12px">
       Lupa Password?
     </button>
+    <button type="button" id="resendVerificationButton" class="secondary">
+      Kirim ulang email verifikasi
+    </button>
 
     
 <div id="passwordRecoveryFields" class="hidden">
-  <h3>Buat Password Baru</h3>
+  <label for="recoveryEmail">Alamat Email</label>
+  <input id="recoveryEmail" type="email" autocomplete="username" readonly>
 
-  <label>Password Baru</label>
-  <input id="recoveryPassword" type="password"
-    placeholder="Masukkan password baru">
+  <label for="recoveryPassword">Password Baru</label>
+  <div style="display:flex;gap:8px">
+    <input id="recoveryPassword" type="password" autocomplete="new-password"
+      placeholder="Masukkan password baru" style="flex:1;min-width:0">
+    <button type="button" id="toggleRecoveryPassword" class="secondary" aria-label="Tampilkan password baru" aria-controls="recoveryPassword" aria-pressed="false">👁</button>
+  </div>
 
-  <label>Ulangi Password Baru</label>
-  <input id="recoveryPasswordConfirm" type="password"
-    placeholder="Ulangi password baru">
+  <label for="recoveryPasswordConfirm">Ulangi Password Baru</label>
+  <div style="display:flex;gap:8px">
+    <input id="recoveryPasswordConfirm" type="password" autocomplete="new-password"
+      placeholder="Ulangi password baru" style="flex:1;min-width:0">
+    <button type="button" id="toggleRecoveryPasswordConfirm" class="secondary" aria-label="Tampilkan konfirmasi password baru" aria-controls="recoveryPasswordConfirm" aria-pressed="false">👁</button>
+  </div>
 
   <button type="button" id="saveNewPasswordButton"
     class="primary" style="width:100%;margin-top:12px">
@@ -938,7 +948,7 @@ dialog.bdg-driver-duplicate::backdrop { background:rgba(0,0,0,.08); backdrop-fil
   </button>
 </div>
 
-    <div id="loginMessage" class="message"></div>
+    <div id="loginMessage" class="message" role="status"></div>
 <p style="text-align:center;font-size:12px;margin-top:18px"><a href="./privacy.html">Kebijakan Privasi</a> · <a href="./terms.html">Ketentuan Layanan</a></p>
   </div>
 </div>
@@ -1565,8 +1575,10 @@ dialog.bdg-driver-duplicate::backdrop { background:rgba(0,0,0,.08); backdrop-fil
 const SUPABASE_URL = "https://wssbbcygkikepyhzudvf.supabase.co";
 const SUPABASE_KEY = "sb_publishable_22gvj7q_JkIRTvCiUAUooQ_XSHdKUeq";
 
+const authCallback = new URLSearchParams(location.hash.slice(1));
+const fromRecoveryLink = authCallback.get("type") === "recovery";
 const adminInvitationPage = new URLSearchParams(location.search).has("admin-invite")
-  || new URLSearchParams(location.hash.slice(1)).get("type") === "invite";
+  || authCallback.get("type") === "invite";
 
 const db = window.supabase.createClient(
   SUPABASE_URL,
@@ -1713,7 +1725,9 @@ async function login() {
 
     window.currentRole = null;
 
-    message("loginMessage", "Login gagal: " + error.message, "error");
+    message("loginMessage", error.code === "email_not_confirmed"
+      ? "Email belum diverifikasi. Buka tautan di email Anda atau pilih Kirim ulang email verifikasi."
+      : "Login gagal: " + error.message, "error");
 
   } finally {
     button.disabled = false;
@@ -1729,6 +1743,8 @@ async function login() {
 
 let temporaryPasswordPartnerId = null;
 function showLoginForm() {
+  document.getElementById("recoveryEmail").value = "";
+  document.getElementById("authModeButtons").classList.remove("hidden");
   document.getElementById("signupBackRow").classList.add("hidden");
   temporaryPasswordPartnerId = null;
   document.getElementById("authTitle").textContent = "Login";
@@ -1738,6 +1754,7 @@ function showLoginForm() {
   document.getElementById("loginButton").classList.remove("hidden");
   document.getElementById("signupButton").classList.add("hidden");
   document.getElementById("forgotPasswordButton").classList.remove("hidden");
+  document.getElementById("resendVerificationButton").classList.remove("hidden");
   document.getElementById("passwordRecoveryFields").classList.add("hidden");
 
   document.getElementById("togglePassword").setAttribute("aria-controls", "password");
@@ -1760,6 +1777,7 @@ function showSignupForm() {
   document.getElementById("loginButton").classList.add("hidden");
   document.getElementById("signupButton").classList.add("hidden");
   document.getElementById("forgotPasswordButton").classList.add("hidden");
+  document.getElementById("resendVerificationButton").classList.add("hidden");
   document.getElementById("passwordRecoveryFields").classList.add("hidden");
 
   document.getElementById("togglePassword").setAttribute("aria-controls", "password confirmPassword");
@@ -1778,7 +1796,7 @@ function setPasswordVisibility(toggleId, visible) {
     document.getElementById(id).type = visible ? "text" : "password";
   }
   toggle.setAttribute("aria-pressed", String(visible));
-  if (toggleId !== "togglePassword") {
+  if (toggleId === "toggleNewAdminPassword") {
     toggle.textContent = visible ? "Sembunyikan password" : "Tampilkan password";
   }
 }
@@ -1859,7 +1877,7 @@ async function signup() {
     });
     for (const id of ["password","confirmPassword","signupName","signupWhatsApp","signupBusinessName","signupBusinessType","signupKabupaten","signupAddress"]) elBDG(id).value = "";
     showLoginForm();
-    message("loginMessage",result.sent === true ? "Pendaftaran berhasil! Silakan buka email Anda untuk konfirmasi akun. Periksa juga folder Spam jika email belum terlihat."+(partner?" Setelah konfirmasi email, akun Mitra menunggu persetujuan Owner.":"") : result.message,result.sent === false ? "error" : "success");
+    message("loginMessage",result.sent === true ? "Pendaftaran berhasil! Silakan buka email Anda untuk konfirmasi akun. Periksa juga folder Spam jika email belum terlihat."+(partner?" Setelah konfirmasi email, akun Mitra menunggu persetujuan Owner.":"") : "Akun tersimpan. Pilih Kirim ulang email verifikasi untuk meminta tautan baru.",result.sent === false ? "error" : "success");
   } catch (error) {
     message("loginMessage","Pendaftaran gagal: " + error.message,"error");
   } finally {
@@ -1867,6 +1885,35 @@ async function signup() {
   }
 }
 
+
+async function resendVerification() {
+  const input = document.getElementById("email");
+  const email = input.value.trim().toLowerCase();
+  if (!email || !input.validity.valid) {
+    message("loginMessage", "Masukkan alamat email yang valid.", "error");
+    input.focus();
+    return;
+  }
+
+  const button = document.getElementById("resendVerificationButton");
+  button.disabled = true;
+  message("loginMessage", "Meminta tautan verifikasi baru...");
+  try {
+    const { error } = await db.auth.resend({
+      type: "signup",
+      email,
+      options: { emailRedirectTo: new URL("./", location.href).href }
+    });
+    if (error) throw error;
+    message("loginMessage", "Jika akun ini masih menunggu verifikasi, periksa kotak masuk dan folder Spam untuk tautan terbaru.", "success");
+  } catch (error) {
+    message("loginMessage", error.status === 429
+      ? "Terlalu banyak permintaan. Tunggu beberapa saat sebelum mencoba lagi."
+      : "Permintaan verifikasi gagal. Coba lagi nanti.", "error");
+  } finally {
+    button.disabled = false;
+  }
+}
 
 /* LUPA PASSWORD */
 
@@ -1887,12 +1934,12 @@ async function forgotPassword() {
 
     message(
       "loginMessage",
-      "Email pemulihan password telah dikirim. Silakan periksa email.",
+      "Jika akun ini dapat dipulihkan melalui email, periksa kotak masuk dan folder Spam untuk tautan pemulihan.",
       "success"
     );
 
   } catch (error) {
-    message("loginMessage","Email pemulihan gagal dikirim. Jika email akun belum diverifikasi, hubungi pengelola untuk pemeriksaan identitas.","error");
+    message("loginMessage","Email pemulihan gagal dikirim. Jika email akun belum diverifikasi, pilih Kirim ulang email verifikasi.","error");
   }
 }
 
@@ -1900,17 +1947,23 @@ async function forgotPassword() {
 
 function showAdminPasswordSetup(user, profile) {
   if (profile.role !== "user" || user.app_metadata?.bdg_setup !== "admin_owner_password") return false;
-  showRecoveryForm();
+  showRecoveryForm(user.email);
   message("loginMessage", "Ganti password sementara sebelum membuka Dashboard Admin Owner.");
   return true;
 }
 
-function showRecoveryForm() {
+function showRecoveryForm(email) {
+  document.getElementById("recoveryEmail").value = email ?? "";
+  document.getElementById("loginPage").classList.remove("hidden");
+  for (const id of ["authModeButtons", "authCredentials", "signupChoices", "signupBackRow"]) {
+    document.getElementById(id).classList.add("hidden");
+  }
   document.getElementById("authTitle").textContent = "Buat Password Baru";
   document.getElementById("signupFields").classList.add("hidden");
   document.getElementById("loginButton").classList.add("hidden");
   document.getElementById("signupButton").classList.add("hidden");
   document.getElementById("forgotPasswordButton").classList.add("hidden");
+  document.getElementById("resendVerificationButton").classList.add("hidden");
   document.getElementById("passwordRecoveryFields").classList.remove("hidden");
 
   message("loginMessage", "");
@@ -1952,6 +2005,8 @@ async function saveNewPassword() {
 
     document.getElementById("recoveryPassword").value = "";
     document.getElementById("recoveryPasswordConfirm").value = "";
+    setPasswordVisibility("toggleRecoveryPassword", false);
+    setPasswordVisibility("toggleRecoveryPasswordConfirm", false);
 
     await db.auth.signOut();
     window.passwordRecoveryMode = false;
@@ -1982,9 +2037,9 @@ async function saveNewPassword() {
 window.passwordRecoveryMode = false;
 
 db.auth.onAuthStateChange((event, session) => {
-  if (event === "PASSWORD_RECOVERY") {
+  if (event === "PASSWORD_RECOVERY" && session) {
     window.passwordRecoveryMode = true;
-    showRecoveryForm();
+    showRecoveryForm(session.user.email);
   }
 });
 
@@ -2635,12 +2690,15 @@ document.getElementById("showSignupButton")
 document.getElementById("signupButton")
   .addEventListener("click", signup);
 
-for (const toggleId of ["togglePassword", "toggleNewAdminPassword"]) {
+for (const toggleId of ["togglePassword", "toggleNewAdminPassword", "toggleRecoveryPassword", "toggleRecoveryPasswordConfirm"]) {
   bindPasswordVisibility(toggleId);
 }
 
 document.getElementById("forgotPasswordButton")
   .addEventListener("click", forgotPassword);
+
+document.getElementById("resendVerificationButton")
+  .addEventListener("click", resendVerification);
 
 document.getElementById("saveNewPasswordButton")
   .addEventListener("click", saveNewPassword);
@@ -2692,8 +2750,17 @@ async function startApp() {
 
     if (error) throw error;
 
-    if (window.passwordRecoveryMode) {
-      showRecoveryForm();
+    // Supabase can emit PASSWORD_RECOVERY after getSession() returns.
+    const recoveryToken = authCallback.get("access_token");
+    if (window.passwordRecoveryMode || (fromRecoveryLink && recoveryToken && data.session?.access_token === recoveryToken)) {
+      window.passwordRecoveryMode = true;
+      showRecoveryForm(data.session?.user.email);
+      return;
+    }
+
+    if (fromRecoveryLink || authCallback.get("error_code") === "otp_expired") {
+      showLoginForm();
+      message("loginMessage", "Tautan email tidak berlaku atau sudah kedaluwarsa. Untuk reset password, masukkan email Anda dan pilih Lupa Password.", "error");
       return;
     }
 
@@ -2713,7 +2780,7 @@ async function startApp() {
     if (profile && showAdminPasswordSetup(user, profile)) return;
 
       if (adminInvitationPage && profile?.role === "user") {
-        showRecoveryForm();
+        showRecoveryForm(user.email);
         return;
       }
 
@@ -3433,7 +3500,7 @@ async function loadMitraProfile(){
    window.currentRole=null;
    elBDG("partnerDashboard").classList.add("hidden");
    elBDG("loginPage").classList.remove("hidden");
-   showRecoveryForm();
+   showRecoveryForm(auth.user.email);
    if(temporaryPasswordPartnerId) message("loginMessage","Ganti password sementara sebelum membuka Dashboard Mitra.");
    return;
  }
