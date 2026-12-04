@@ -1560,6 +1560,16 @@ dialog.bdg-driver-duplicate::backdrop { background:rgba(0,0,0,.08); backdrop-fil
   <section class="card subscription-info" id="mitraSubscriptionCard"><div class="topbar"><h3>Langganan Mitra</h3><strong id="mitraSubscriptionStatus" role="status">Memuat status...</strong></div><p id="mitraSubscriptionText">Memeriksa pengaturan langganan.</p><div id="mitraSubscriptionPlans"></div></section>
   <div id="mitraSummary"></div>
 </div><div class="card" id="mitraProfilePanel"><h2>Pengaturan Profil</h2><button id="mitraEditProfile" class="primary hidden" type="button">Edit Profil Objek Wisata</button><form id="mitraForm" class="hidden"><div class="grid"><div><label for="mitra_name">Nama objek wisata</label><input id="mitra_name" data-bdg-format="title" required ></div><div><label for="mitra_kabupaten">Kabupaten/Kota</label><select id="mitra_kabupaten"></select></div><div><label for="mitra_address">Alamat</label><input id="mitra_address" data-bdg-format="title"  ></div><div><label for="mitra_contact_name">Nama penanggung jawab</label><input id="mitra_contact_name" data-bdg-format="title"  ></div><div><label for="mitra_phone">WhatsApp</label><input id="mitra_phone" data-bdg-format="phone"  ></div><div><label for="mitra_email">Email</label><input id="mitra_email" data-bdg-format="lower"  type="email"></div></div><div class="actions"><button id="mitraSave" class="primary" type="submit" disabled>Simpan</button><button id="mitraCancelProfile" class="secondary" type="button">Batal</button></div></form></div><div class="card" id="mitraSearchPanel"><h3>Registrasi Driver</h3><p id="mitraServices">Pencarian driver tersedia setelah mitra disetujui.</p><form id="mitraSearchForm" class="hidden"><label for="mitraKeyword">Nama atau nomor WhatsApp driver</label><input id="mitraKeyword" required minlength="3" maxlength="100" placeholder="Minimal 3 karakter"><div class="actions"><button id="mitraSearchButton" class="primary" type="submit">Cari Driver</button></div></form><p id="mitraSearchMessage" role="status"></p><button id="mitraAddDriver" type="button" class="primary hidden">+ Tambah Driver Baru</button><div id="mitraDriverIntake"></div><div class="table-wrap"><table id="mitraSearchTable" class="hidden"><thead><tr><th>No.</th><th>Nama</th><th>WhatsApp</th><th>Kabupaten</th><th>Kendaraan</th><th>Plat</th><th>Registrasi</th></tr></thead><tbody id="mitraSearchRows"></tbody></table></div><button id="visitOpen" class="primary" type="button">Registrasi Kedatangan</button>
+<section class="card" aria-labelledby="waitingArrivalTitle">
+  <h3 id="waitingArrivalTitle">Kedatangan Tertunda</h3>
+  <label for="waitingArrivalSearch">Cari plat atau nomor referensi</label>
+  <div class="actions">
+    <input id="waitingArrivalSearch" type="search" maxlength="100">
+    <button id="waitingArrivalReload" type="button" class="secondary">Muat Ulang</button>
+  </div>
+  <p id="waitingArrivalStatus" role="status"></p>
+  <div id="waitingArrivalList"></div>
+</section>
 <dialog id="visitDialog" class="driver-detail-modal" aria-labelledby="visitTitle">
   <h3 id="visitTitle">Tahap 1/2 — Informasi Kedatangan</h3>
   <form id="mitraVisitForm">
@@ -1573,7 +1583,8 @@ dialog.bdg-driver-duplicate::backdrop { background:rgba(0,0,0,.08); backdrop-fil
       <label for="visitOrigin">Asal Tamu</label>
       <input id="visitOrigin" data-bdg-format="title" required maxlength="200">
       <div class="actions">
-        <button id="visitNext" type="button" class="primary">Lanjutkan</button>
+        <button id="visitNext" type="button" class="primary">Lanjut ke Tahap 2</button>
+        <button id="visitHold" type="button" class="secondary">Simpan &amp; Tunggu Driver</button>
         <button id="visitCancel" type="button" class="secondary">Batal</button>
       </div>
     </fieldset>
@@ -1588,6 +1599,10 @@ dialog.bdg-driver-duplicate::backdrop { background:rgba(0,0,0,.08); backdrop-fil
       <div id="visitDriverName" aria-live="polite"></div>
       <button id="visitAddDriver" class="primary hidden" type="button">+ Daftarkan Driver Baru</button>
       <p id="visitArrival"></p>
+      <div id="visitFinalCountRow" hidden>
+        <label for="visitFinalCount">Jumlah Tamu yang Masuk</label>
+        <input id="visitFinalCount" type="number" min="1" max="2147483647" step="1" required disabled>
+      </div>
       <div class="actions">
         <button id="visitSave" type="submit" class="primary" disabled>Simpan Registrasi</button>
         <button id="visitOther" type="button" class="secondary">Cari Driver Lain</button>
@@ -3382,6 +3397,7 @@ function showMitraPage(id) {
   }
   if (id === "mitraHome" && mitraApproved) mitraSummary.reload();
   if (id === "mitraHome" && window.currentRole==="partner_admin") loadSubscriptionControls("partner_admin");
+  if (id === "mitraSearchPanel") loadWaitingArrivals();
   if (id === "mitraToday") mitraToday.reload();
   if (id === "mitraVisits") mitraVisits.reload();
   if (id === "mitraReport") mitraReport.reload();
@@ -3393,7 +3409,7 @@ for (const button of mitraPages) {
     if (!mitraPageAllowed(button.dataset.mitraPage)) return;
     closeMitraProfile();
     showMitraPage(button.dataset.mitraPage);
-    if (button.dataset.mitraPage === "mitraSearchPanel") openVisit();
+
   };
 }
 function closeMitraProfile() {
@@ -3422,6 +3438,7 @@ let visitRequestId=null;
 function clearVisit(){
   selectedVisitDriver = null;
   visitRequestId = null;
+  waitingVisit = null;
   visitLookupVersion++;
   if (elBDG("visitDialog").open) elBDG("visitDialog").close();
   elBDG("mitraVisitForm").reset();
@@ -3433,7 +3450,7 @@ function clearVisit(){
   elBDG("visitLookup").disabled = false;
   if (driverIntake.form.parentElement === elBDG("visitIntake")) restoreVisitIntake();
 }
-function resetMitraSearch(){clearVisit();resetDriverIntake();elBDG("visitMessage").textContent="";searchEpoch++;mitraApproved=false;mitraOperational=false;elBDG("mitraSearchForm").classList.add("hidden");elBDG("mitraSearchTable").classList.add("hidden");elBDG("mitraSearchRows").replaceChildren();elBDG("mitraSearchForm").reset();elBDG("mitraSearchMessage").textContent="";elBDG("mitraSearchButton").disabled=false;}
+function resetMitraSearch(){clearVisit();resetWaitingArrivals();resetDriverIntake();elBDG("visitMessage").textContent="";searchEpoch++;mitraApproved=false;mitraOperational=false;elBDG("mitraSearchForm").classList.add("hidden");elBDG("mitraSearchTable").classList.add("hidden");elBDG("mitraSearchRows").replaceChildren();elBDG("mitraSearchForm").reset();elBDG("mitraSearchMessage").textContent="";elBDG("mitraSearchButton").disabled=false;}
 function mitraIdentity(profile) {
   return {
     name:profile?.name?.trim() || "Profil Mitra",
@@ -3948,10 +3965,127 @@ async function openDriverPaymentHistory(driver) {
 }
 let visitLookupVersion = 0;
 let visitDriver = null;
+let waitingVisit = null;
+let waitingArrivals = [];
+let waitingLoadVersion = 0;
+const arrivalClock = new Intl.DateTimeFormat("id-ID", {
+  timeZone: "Asia/Makassar", dateStyle: "short", timeStyle: "short"
+});
+
+function resetWaitingArrivals() {
+  waitingLoadVersion++;
+  waitingArrivals = [];
+  elBDG("waitingArrivalSearch").value = "";
+  elBDG("waitingArrivalStatus").textContent = "";
+  elBDG("waitingArrivalList").replaceChildren();
+}
+
+function renderWaitingArrivals() {
+  const normalize = value => String(value ?? "").toLowerCase().replace(/\s/g, "");
+  const keyword = normalize(elBDG("waitingArrivalSearch").value);
+  const rows = waitingArrivals.filter(row =>
+    normalize(row.plate_no).includes(keyword) || normalize(row.reference_code).includes(keyword)
+  );
+  const list = elBDG("waitingArrivalList");
+  list.replaceChildren();
+  for (const row of rows) {
+    const card = operationNode("article");
+    card.className = "card";
+    card.append(operationNode("strong",row.plate_no));
+    card.append(operationNode("p",[
+      row.reference_code ? "No. Referensi " + row.reference_code : "",
+      row.guest_count + " tamu",
+      arrivalClock.format(new Date(row.arrived_at)) + " WITA"
+    ].filter(Boolean).join(" · ")));
+    const actions = operationNode("div");
+    actions.className = "actions";
+    const resume = operationButton("Lanjut ke Tahap 2",() => resumeWaitingArrival(row));
+    resume.className = "primary";
+    const cancel = operationButton("Batal Masuk",async () => {
+      const partner = mitraId;
+      const epoch = searchEpoch;
+      if (!mitraOperational || !confirm("Tandai kedatangan " + row.plate_no + " sebagai Batal Masuk?")) return;
+      resume.disabled = cancel.disabled = true;
+      try {
+        await manageWaitingArrival(partner,"cancel",row.id);
+        if (partner !== mitraId || epoch !== searchEpoch) return;
+        await loadWaitingArrivals();
+        if (partner === mitraId && epoch === searchEpoch) message("mitraMessage","Kedatangan ditandai Batal Masuk.","success");
+      } catch (error) {
+        if (partner === mitraId && epoch === searchEpoch) message("mitraMessage","Gagal membatalkan: " + error.message,"error");
+      } finally {
+        resume.disabled = cancel.disabled = false;
+      }
+    });
+    actions.append(resume,cancel);
+    card.append(actions);
+    list.append(card);
+  }
+  elBDG("waitingArrivalStatus").textContent = rows.length
+    ? rows.length + " kedatangan menunggu Driver"
+    : keyword ? "Tidak ada kedatangan yang cocok." : "Belum ada kedatangan tertunda.";
+}
+
+async function manageWaitingArrival(partner,action,id = null,fields = {}) {
+  const {data,error} = await db.rpc("manage_partner_arrival",{
+    p_partner_id:partner,p_action:action,p_id:id,p_fields:fields
+  });
+  if (error) throw error;
+  return data;
+}
+
+async function loadWaitingArrivals() {
+  if (!mitraOperational || !mitraId) return;
+  const version = ++waitingLoadVersion;
+  const partner = mitraId;
+  elBDG("waitingArrivalStatus").textContent = "Memuat kedatangan…";
+  try {
+    const rows = await manageWaitingArrival(partner,"list");
+    if (version !== waitingLoadVersion || partner !== mitraId) return;
+    waitingArrivals = rows;
+    renderWaitingArrivals();
+  } catch (error) {
+    if (version === waitingLoadVersion && partner === mitraId) {
+      elBDG("waitingArrivalStatus").textContent = "Gagal memuat kedatangan: " + error.message;
+    }
+  }
+}
+
+function enterVisitStepTwo() {
+  showVisitStep(true);
+  renderVisitDriver(visitDriver);
+  elBDG("visitArrival").textContent = [
+    "Plat kendaraan saat datang: " + elBDG("visitPlate").value,
+    "No. Referensi: " + (elBDG("visitReference").value.trim() || "—"),
+    "Jumlah Tamu saat tiba: " + elBDG("visitGuestCount").value,
+    "Asal Tamu: " + elBDG("visitOrigin").value
+  ].join(" · ");
+  elBDG("visitPhone").focus();
+}
+
+function resumeWaitingArrival(row) {
+  if (!mitraOperational || visitSaving || elBDG("visitDialog").open) return;
+  openVisit();
+  waitingVisit = row;
+  visitRequestId = row.id;
+  elBDG("visitPlate").value = row.plate_no;
+  elBDG("visitReference").value = row.reference_code ?? "";
+  elBDG("visitGuestCount").value = row.guest_count;
+  elBDG("visitFinalCount").value = row.guest_count;
+  elBDG("visitOrigin").value = row.guest_origin;
+  enterVisitStepTwo();
+}
+
+elBDG("waitingArrivalSearch").oninput = renderWaitingArrivals;
+elBDG("waitingArrivalReload").onclick = loadWaitingArrivals;
+
 function showVisitStep(second) {
   for (const [id, visible] of [["visitStepOne", !second], ["visitStepTwo",second]]) {
     elBDG(id).hidden = elBDG(id).disabled = !visible;
   }
+  elBDG("visitBack").hidden = !!waitingVisit;
+  elBDG("visitClose").textContent = waitingVisit ? "Tutup" : "Batal";
+  elBDG("visitFinalCountRow").hidden = elBDG("visitFinalCount").disabled = !(second && waitingVisit);
   elBDG("visitTitle").textContent = second
     ? "Tahap 2/2 — Identifikasi Driver" : "Tahap 1/2 — Informasi Kedatangan";
 }
@@ -4000,22 +4134,42 @@ function resetVisitLookup() {
   message("visitMessage","");
 }
 elBDG("visitOpen").onclick = openVisit;
-elBDG("visitNext").onclick = () => {
+function validateArrivalFields() {
   const plate = elBDG("visitPlate");
   plate.value = bdgFormat.field("plate_no",plate.value);
   const origin = elBDG("visitOrigin");
   origin.value = bdgFormat.field("guest_origin",origin.value);
   plate.setCustomValidity(/^[A-Z]{1,3} [0-9]{1,5}( [A-Z]{1,3})?$/.test(plate.value) ? "" : "Masukkan plat seperti DK 1234 AB.");
-  if (!elBDG("mitraVisitForm").reportValidity()) return;
-  showVisitStep(true);
-  renderVisitDriver(visitDriver);
-  elBDG("visitArrival").textContent = [
-    "Plat kendaraan saat datang: " + plate.value,
-    "No. Referensi: " + (elBDG("visitReference").value.trim() || "—"),
-    "Jumlah Tamu: " + elBDG("visitGuestCount").value,
-    "Asal Tamu: " + origin.value
-  ].join(" · ");
-  elBDG("visitPhone").focus();
+  return elBDG("mitraVisitForm").reportValidity();
+}
+elBDG("visitNext").onclick = () => {
+  if (!visitSaving && validateArrivalFields()) enterVisitStepTwo();
+};
+elBDG("visitHold").onclick = async () => {
+  if (visitSaving || !mitraOperational || !mitraId || !validateArrivalFields()) return;
+  const partner = mitraId;
+  const request = visitRequestId;
+  const active = () => mitraId === partner && visitRequestId === request && mitraOperational;
+  const fields = {
+    plate_no:elBDG("visitPlate").value,
+    reference_code:elBDG("visitReference").value,
+    guest_count:Number(elBDG("visitGuestCount").value),
+    guest_origin:elBDG("visitOrigin").value
+  };
+  visitSaving = true;
+  elBDG("visitStepOne").disabled = true;
+  try {
+    await manageWaitingArrival(partner,"save",request,fields);
+    if (!active()) return;
+    clearVisit();
+    message("mitraMessage","Kedatangan disimpan. Lanjutkan saat Driver siap.","success");
+    await loadWaitingArrivals();
+  } catch (error) {
+    if (active()) message("visitMessage","Gagal menyimpan kedatangan: " + error.message,"error");
+  } finally {
+    visitSaving = false;
+    elBDG("visitStepOne").disabled = elBDG("visitStepOne").hidden;
+  }
 };
 elBDG("visitPlate").oninput = e => e.target.setCustomValidity("");
 elBDG("visitBack").onclick = () => {
@@ -4217,14 +4371,19 @@ driverIntake.form.onsubmit = async event => {
 elBDG("visitClose").onclick=elBDG("visitCancel").onclick=()=>{if(!visitSaving&&!driverIntakeSaving)clearVisit();};
 elBDG("mitraVisitForm").onsubmit=async e=>{
  e.preventDefault();if(visitSaving||window.currentRole!=="partner_admin"||!mitraOperational||!mitraId||!selectedVisitDriver||elBDG("visitStepTwo").hidden)return;
- const count=Number(elBDG("visitGuestCount").value);
+ const count=Number(elBDG(waitingVisit ? "visitFinalCount" : "visitGuestCount").value);
 
  const origin=bdgFormat.field("guest_origin",elBDG("visitOrigin").value),accommodation=elBDG("visitAccommodation").value.trim();
  if(!Number.isInteger(count)||count<1||!origin||!accommodation){message("visitMessage","Lengkapi data kunjungan dengan benar.","error");return;}
  if(!confirm("Simpan registrasi kedatangan Driver?"))return;
  visitSaving=true;elBDG("visitStepTwo").disabled=true;elBDG("visitSave").disabled=true;const epoch=searchEpoch, savedDriver=selectedVisitDriver, savedPartner=mitraId;
- try{const {error}=await db.rpc("record_partner_visit_with_reference",{p_reference_code:elBDG("visitReference").value.trim()||null,p_partner_id:mitraId,p_driver_id:selectedVisitDriver,p_request_id:visitRequestId,p_guest_count:count,p_guest_origin:origin,p_accommodation:accommodation,p_amount:null,p_notes:null,p_arrival_plate_no:elBDG("visitPlate").value});
+ try{
+ if (waitingVisit) {
+   await manageWaitingArrival(savedPartner,"complete",visitRequestId,{driver_id:savedDriver,guest_count:count,accommodation});
+ } else {
+ const {error}=await db.rpc("record_partner_visit_with_reference",{p_reference_code:elBDG("visitReference").value.trim()||null,p_partner_id:mitraId,p_driver_id:selectedVisitDriver,p_request_id:visitRequestId,p_guest_count:count,p_guest_origin:origin,p_accommodation:accommodation,p_amount:null,p_notes:null,p_arrival_plate_no:elBDG("visitPlate").value});
  if(error)throw error;
+ }
  if(epoch===searchEpoch&&window.currentRole==="partner_admin"){clearVisit();showMitraPage(mitraApproved?"mitraToday":"mitraCommissionPanel");message("mitraMessage","Registrasi berhasil disimpan.","success");if(mitraApproved)await showVisitBonusProgress(savedPartner,savedDriver,epoch);}
  }catch(e){if(epoch===searchEpoch)message("visitMessage","Gagal menyimpan: "+e.message+". Periksa riwayat sebelum mencoba ulang.","error");}finally{visitSaving=false;elBDG("visitStepTwo").disabled=elBDG("visitStepTwo").hidden;elBDG("visitSave").disabled=!selectedVisitDriver;}
 };
