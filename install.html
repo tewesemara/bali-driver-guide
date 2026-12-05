@@ -3,66 +3,75 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#122921">
+<meta name="theme-color" content="#0d0d0d">
 <link rel="manifest" href="./manifest.webmanifest?v=7">
 <link rel="icon" href="./bdg-app-icon-192-v7.png">
 <link rel="apple-touch-icon" href="./bdg-app-icon-192-v7.png">
 <title>Bali Driver &amp; Guide · Instal dan Daftar</title>
 <style>
-:root{color-scheme:light;--ink:#152f26;--green:#176345;--lime:#d5ef91;--base:#f7f6ee;--muted:#52645a;--line:#d9dfd2}
+:root{color-scheme:light;--ink:#0d0d0d;--wine:#751414;--red:#8e2316;--gold:#9e7f0e;--cream:#f6f4ee;--heading:#241b18;--muted:#403b37;--line:#ded8cc}
 *{box-sizing:border-box}[hidden]{display:none!important}
 html{scroll-behavior:smooth}
-body{margin:0;background:var(--base);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+body{margin:0;background:var(--cream);color:var(--heading);font:16px/1.55 system-ui,sans-serif}
 a{color:inherit}
-a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid #c47e20;outline-offset:4px}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:4px}
 img{max-width:100%;display:block}
 .wrap{width:min(1120px,calc(100% - 48px));margin:auto}
-header{background:#fff}
+header{background:var(--ink);color:#fff;border-bottom:1px solid var(--gold)}
+header .btn.outline{border-color:var(--gold);color:#fff}
 header .wrap{min-height:76px;display:flex;align-items:center;justify-content:space-between;gap:16px}
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:780}
 .brand img{width:43px;border-radius:11px}
 .btn{font:inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:.55rem;padding:11px 19px;border-radius:9px;text-decoration:none;font-weight:750;border:1px solid transparent}
-.hero #installStatus:empty{display:none}.hero #installStatus{margin:12px 0 0}.btn.light{background:var(--lime);color:var(--ink)}
+.hero #installStatus:empty{display:none}.hero #installStatus{margin:12px 0 0}.btn.light,.hero a[href="#instal"]{background:var(--wine);border-color:#c05a45;color:#fff}
 .btn.outline{border-color:currentColor}
-.btn.dark{background:var(--green);color:#fff}
-.hero{overflow:hidden;background:#142f25;color:#fff}
+.hero a[href="#daftar"]{background:rgba(13,13,13,.24);border-color:#e5d8b5;color:#fff}
+.btn.dark{background:var(--red);color:#fff}
+.hero{overflow:hidden;background:radial-gradient(ellipse at 82% 48%,#751414 0%,#381512 30%,#0d0d0d 72%);color:#fff}
+.hero .hero-brand{margin:0 0 12px;color:#f3d981;font-size:.78rem;font-weight:750;text-transform:uppercase;letter-spacing:.12em}
 .hero .wrap{padding:60px 0;display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:44px}
 h1,h2,h3,p{margin:0}
 h1,h2{line-height:1.05;letter-spacing:-.045em}
 h1{font-size:clamp(2.6rem,5.9vw,5.05rem);max-width:12ch}
 h2{font-size:clamp(1.9rem,4vw,3.1rem)}
-.hero p{color:#d6e3d6;margin:18px 0 25px;max-width:36ch}
+.hero p{color:#fff;margin:18px 0 25px;max-width:36ch}
 .actions{display:flex;gap:10px;flex-wrap:wrap}
-.visual{height:305px;border-radius:22px;overflow:hidden;position:relative;background:#2a4735 url("./bdg-panorama.webp") center / cover no-repeat;display:grid;place-items:center;isolation:isolate}
-.visual::before{content:"";position:absolute;inset:0;background:linear-gradient(135deg,#112a2180,#112a2110);z-index:-1}
+.visual{height:305px;border-radius:20px;box-shadow:0 18px 45px rgba(0,0,0,.32);overflow:hidden;position:relative;background:var(--ink) url("./bdg-panorama.webp") center / cover no-repeat;display:grid;place-items:center;isolation:isolate}
+.visual::before{content:"";position:absolute;inset:0;background:linear-gradient(135deg,#0d0d0d80,#0d0d0d10);z-index:-1}
 .app-tile{display:grid;gap:12px;justify-items:center;font-weight:750;color:white;text-shadow:0 1px 7px #000;padding:24px}
-.app-tile img{width:104px;border-radius:26px;box-shadow:0 12px 36px #101c1c75}
+.app-tile img{width:104px;border-radius:26px;box-shadow:0 12px 36px #0d0d0d75}
 section{padding:52px 0}
-section h2{margin-bottom:20px}
+section h2{margin-bottom:20px;color:var(--heading)}
+section h2 span{color:var(--wine)}
 .cards{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-.card{background:white;border:1px solid var(--line);border-radius:17px;padding:24px;min-width:0}
+.card{background:#fff;border:1px solid var(--line);border-top:3px solid var(--wine);border-radius:17px;padding:24px;min-width:0}
 .card h3{font-size:1.23rem;line-height:1.2}
 .card p{margin:7px 0 15px;color:var(--muted)}
 .platform{position:relative}
-.platform[data-match=true]{border-color:var(--green);box-shadow:0 0 0 1px var(--green)}
-.symbol{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:11px;background:#eaf2e6;margin-bottom:12px;font-size:1.3rem}
+.platform[data-match=true]{border-color:var(--wine);box-shadow:0 0 0 1px var(--wine)}
+.symbol{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:11px;background:#f4e8d4;color:var(--wine);margin-bottom:12px;font-size:1.3rem}
 details{border-top:1px solid var(--line);padding:9px 0}
 summary{cursor:pointer;font-weight:710}
 ol{margin:8px 0 2px;padding-left:1.3rem;color:var(--muted)}
 li+li{margin-top:4px}
-.tip{margin-top:14px;background:#eef4e9;border-radius:9px;padding:10px 12px;font-size:.88rem;color:#354c3e}
-#daftar{background:#e9eee2}
+.tip{margin-top:14px;background:#eee8dc;border-radius:9px;padding:10px 12px;font-size:.88rem;color:var(--muted)}
+#daftar{background:var(--cream);border-top:1px solid var(--line)}
 .qr-card{display:grid;grid-template-columns:1fr 132px;align-items:center;gap:15px}
 .qr-card img{width:132px;image-rendering:pixelated;border:1px solid var(--line);border-radius:10px}
 footer{padding:22px 0;color:var(--muted);font-size:.9rem}
-@media(max-width:740px){
+footer a{color:var(--wine)}
+.app-tile span{background:rgba(13,13,13,.86);padding:3px 10px;border-radius:6px}
+@media(max-width:759.98px){
 .hero .wrap,.cards{grid-template-columns:1fr}
 .hero .wrap{gap:24px;padding:38px 0}
 .visual{height:183px}
 .app-tile img{width:69px;border-radius:18px}
 section{padding:34px 0}
 .wrap{width:calc(100% - 32px)}
-header .wrap{min-height:63px}
+header .wrap{min-height:63px;gap:8px}
+header .brand{gap:8px;min-width:0;font-size:.9rem}
+header .brand img{width:34px;height:auto;flex:none}
+header .btn{flex:none;font-size:.85rem}
 .qr-card{grid-template-columns:minmax(0,1fr) 104px}
 .card{padding:17px}
 .btn{padding:9px 13px}
@@ -79,6 +88,7 @@ header .wrap{min-height:63px}
 <main>
 <div class="hero"><div class="wrap">
 <div>
+<p class="hero-brand">Bali Driver &amp; Guide</p>
 <h1>BDG di HP dan komputer Anda.</h1>
 <p>Instal Bali Driver &amp; Guide untuk membuka aplikasi langsung dari layar utama HP atau menu Start di Windows.</p>
 <div class="actions">
@@ -93,7 +103,7 @@ header .wrap{min-height:63px}
 </div>
 </div></div>
 <section id="instal"><div class="wrap">
-<h2>Pilih perangkat Anda</h2>
+<h2>Pilih <span>perangkat</span> Anda</h2>
 <div class="cards">
 <article class="card platform" id="hp">
 <div class="symbol" aria-hidden="true">▯</div>
@@ -127,7 +137,7 @@ header .wrap{min-height:63px}
 <p class="tip">Jika membuka tautan dari WhatsApp atau Instagram, buka kembali halaman BDG di Chrome, Edge, atau Safari untuk menginstal.</p>
 </div></section>
 <section id="daftar"><div class="wrap">
-<h2>Daftar akun BDG</h2>
+<h2>Daftar akun <span>BDG</span></h2>
 <div class="cards">
 <article class="card qr-card">
 <div><h3>Daftar sebagai Driver</h3><p>Verifikasi email dan lengkapi profil Driver.</p><a class="btn dark" href="./?register=driver">Daftar Driver →</a></div>
