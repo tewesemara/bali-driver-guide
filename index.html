@@ -879,11 +879,11 @@ dialog.bdg-driver-duplicate::backdrop { background:rgba(0,0,0,.08); backdrop-fil
 </div>
 <div id="authCredentials">
 <label>Email</label>
-<input id="email" data-bdg-format="lower" type="email" placeholder="Masukkan email">
+<input id="email" name="email" autocomplete="username" data-bdg-format="lower" type="email" placeholder="Masukkan email">
 
 <label>Password</label>
 <div style="display:flex;gap:8px">
-  <input id="password" type="password"
+  <input id="password" name="password" autocomplete="current-password" type="password"
     placeholder="Masukkan password" style="flex:1">
   <button type="button" id="togglePassword" aria-label="Tampilkan password" aria-controls="password" aria-pressed="false">👁</button>
 </div>
@@ -891,24 +891,24 @@ dialog.bdg-driver-duplicate::backdrop { background:rgba(0,0,0,.08); backdrop-fil
 </div>
 <div id="signupFields" class="hidden">
   <label>Ulangi Password</label>
-  <input id="confirmPassword" type="password"
+  <input id="confirmPassword" name="repeat_password" autocomplete="new-password" type="password"
     placeholder="Ulangi password">
   <div id="signupPartnerFields" class="hidden">
-  <label for="signupBusinessName">Nama Usaha *</label><input id="signupBusinessName" maxlength="150" data-bdg-format="title">
-  <label for="signupBusinessType">Jenis Usaha *</label><select id="signupBusinessType"><option value="">Pilih jenis usaha</option><option>Objek Wisata</option><option>Agrowisata</option><option>Restoran</option><option>Toko Oleh-oleh</option><option>Spa & Wellness</option><option>Aktivitas Wisata</option><option>Hotel & Akomodasi</option><option>Galeri</option><option>Museum</option><option>Lainnya</option></select>
-  <label for="signupKabupaten">Kabupaten / Kota *</label><select id="signupKabupaten"><option value="">Pilih kabupaten</option><option>Badung</option><option>Bangli</option><option>Buleleng</option><option>Denpasar</option><option>Gianyar</option><option>Jembrana</option><option>Karangasem</option><option>Klungkung</option><option>Tabanan</option></select>
-  <label for="signupAddress">Alamat Usaha *</label><textarea id="signupAddress" maxlength="500" data-bdg-format="title" style="box-sizing:border-box;width:100%;min-height:80px;padding:12px;border:1px solid #c5d8ce;border-radius:10px;resize:vertical"></textarea>
+  <label for="signupBusinessName">Nama Usaha *</label><input id="signupBusinessName" name="business_name" autocomplete="organization" maxlength="150" data-bdg-format="title">
+  <label for="signupBusinessType">Jenis Usaha *</label><select id="signupBusinessType" name="business_type"><option value="">Pilih jenis usaha</option><option>Objek Wisata</option><option>Agrowisata</option><option>Restoran</option><option>Toko Oleh-oleh</option><option>Spa & Wellness</option><option>Aktivitas Wisata</option><option>Hotel & Akomodasi</option><option>Galeri</option><option>Museum</option><option>Lainnya</option></select>
+  <label for="signupKabupaten">Kabupaten / Kota *</label><select id="signupKabupaten" name="regency" autocomplete="address-level2"><option value="">Pilih kabupaten</option><option>Badung</option><option>Bangli</option><option>Buleleng</option><option>Denpasar</option><option>Gianyar</option><option>Jembrana</option><option>Karangasem</option><option>Klungkung</option><option>Tabanan</option></select>
+  <label for="signupAddress">Alamat Usaha *</label><textarea id="signupAddress" name="business_address" autocomplete="street-address" maxlength="500" data-bdg-format="title" style="box-sizing:border-box;width:100%;min-height:80px;padding:12px;border:1px solid #c5d8ce;border-radius:10px;resize:vertical"></textarea>
   <p class="small">Verifikasi email dan persetujuan Admin wajib sebelum akses penuh Dashboard Mitra.</p>
   </div>
 
 
 
   <label>Nama Lengkap</label>
-  <input id="signupName" data-bdg-format="title" type="text"
+  <input id="signupName" name="full_name" autocomplete="name" data-bdg-format="title" type="text"
     placeholder="Masukkan nama lengkap">
 
   <label for="signupWhatsApp">Nomor WhatsApp</label>
-  <input id="signupWhatsApp" data-bdg-format="phone" type="tel" autocomplete="tel"
+  <input id="signupWhatsApp" name="whatsapp" data-bdg-format="phone" type="tel" autocomplete="tel"
     placeholder="Contoh: 081234567890" aria-describedby="signupVerificationHelp">
   <p id="signupVerificationHelp" class="small">
     Nomor WhatsApp digunakan untuk kontak dan pencocokan data Driver.
@@ -1451,7 +1451,7 @@ dialog.bdg-driver-duplicate::backdrop { background:rgba(0,0,0,.08); backdrop-fil
 
   <div class="card topbar">
     <div class="bdg-brand">
-      <img src="./bdg-gapura-192.png?v=4" width="40" height="40" alt="">
+      <img src="./bdg-gapura-192.png?v=4" width="40" height="40" alt="Logo Bali Driver &amp; Guide bergambar gapura Bali">
       <div>
         <h3>Bali Driver &amp; Guide</h3>
         <div class="small">Dashboard Driver</div>
@@ -1816,6 +1816,8 @@ async function login() {
 
 let temporaryPasswordPartnerId = null;
 function showLoginForm() {
+  document.getElementById("email").autocomplete = "username";
+  document.getElementById("password").autocomplete = "current-password";
   document.getElementById("recoveryEmail").value = "";
   document.getElementById("authModeButtons").classList.remove("hidden");
   document.getElementById("signupBackRow").classList.add("hidden");
@@ -1885,6 +1887,8 @@ function bindPasswordVisibility(toggleId) {
 
 let publicSignupPartner=null;
 function selectPublicSignup(partner){
+  document.getElementById("email").autocomplete = "email";
+  document.getElementById("password").autocomplete = "new-password";
  document.getElementById("togglePassword").setAttribute("aria-controls","password confirmPassword");
  setPasswordVisibility("togglePassword",false);
  document.getElementById("signupBackRow").classList.remove("hidden");
