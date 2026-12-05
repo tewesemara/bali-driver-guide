@@ -1799,7 +1799,7 @@ async function login() {
     window.currentRole = null;
 
     message("loginMessage", error.code === "email_not_confirmed"
-      ? "Email belum diverifikasi. Buka tautan di email Anda atau pilih Kirim ulang email verifikasi."
+      ? "Email belum diverifikasi. Buka tautan verifikasi dari Bali Driver & Guide di kotak masuk atau Spam. Jika belum ada, tekan Kirim ulang email verifikasi."
       : "Login gagal: " + error.message, "error");
 
   } finally {
@@ -1963,6 +1963,28 @@ async function signup() {
 }
 
 
+let resendInProgress = false;
+let resendTimer = null;
+const resendCooldowns = new Map();
+
+function renderResendCooldown() {
+  const email = elBDG("email").value.trim().toLowerCase();
+  const button = elBDG("resendVerificationButton");
+  const now = Date.now();
+  for (const [address, deadline] of resendCooldowns) {
+    if (deadline <= now) resendCooldowns.delete(address);
+  }
+  const seconds = Math.max(0, Math.ceil(((resendCooldowns.get(email) ?? now) - now) / 1000));
+  button.disabled = resendInProgress || seconds > 0;
+  button.textContent = seconds
+    ? "Kirim ulang email verifikasi (" + seconds + " detik)"
+    : "Kirim ulang email verifikasi";
+  if (!resendCooldowns.size && resendTimer !== null) {
+    clearInterval(resendTimer);
+    resendTimer = null;
+  }
+}
+
 async function resendVerification() {
   const input = document.getElementById("email");
   const email = input.value.trim().toLowerCase();
@@ -1972,8 +1994,9 @@ async function resendVerification() {
     return;
   }
 
-  const button = document.getElementById("resendVerificationButton");
-  button.disabled = true;
+  if (resendInProgress || (resendCooldowns.get(email) ?? 0) > Date.now()) return;
+  resendInProgress = true;
+  renderResendCooldown();
   message("loginMessage", "Meminta tautan verifikasi baru...");
   try {
     const { error } = await db.auth.resend({
@@ -1984,11 +2007,20 @@ async function resendVerification() {
     if (error) throw error;
     message("loginMessage", "Jika akun ini masih menunggu verifikasi, periksa kotak masuk dan folder Spam untuk tautan terbaru.", "success");
   } catch (error) {
-    message("loginMessage", error.status === 429
-      ? "Terlalu banyak permintaan. Tunggu beberapa saat sebelum mencoba lagi."
-      : "Permintaan verifikasi gagal. Coba lagi nanti.", "error");
+    const wait = String(error.message ?? "").match(/\b(\d{1,5})\s*(?:seconds?|detik)\b/i);
+    if (error.status === 429 || error.code === "over_email_send_rate_limit") {
+      const seconds = wait ? Math.max(1, Number(wait[1])) : 60;
+      resendCooldowns.set(email, Date.now() + seconds * 1000);
+      if (resendTimer === null) resendTimer = setInterval(renderResendCooldown, 250);
+      message("loginMessage", wait
+        ? "Pengiriman ulang dibatasi sementara untuk keamanan. Tunggu hitungan mundur pada tombol, lalu coba lagi."
+        : "Batas pengiriman email tercapai. Tunggu hitungan mundur pada tombol sebelum mencoba lagi.", "error");
+    } else {
+      message("loginMessage", "Permintaan verifikasi gagal. Coba lagi nanti.", "error");
+    }
   } finally {
-    button.disabled = false;
+    resendInProgress = false;
+    renderResendCooldown();
   }
 }
 
@@ -2778,6 +2810,7 @@ document.getElementById("forgotPasswordButton")
 
 document.getElementById("resendVerificationButton")
   .addEventListener("click", resendVerification);
+elBDG("email").addEventListener("input", renderResendCooldown);
 
 document.getElementById("saveNewPasswordButton")
   .addEventListener("click", saveNewPassword);
