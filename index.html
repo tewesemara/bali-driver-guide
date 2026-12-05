@@ -2810,7 +2810,7 @@ document.getElementById("forgotPasswordButton")
 
 document.getElementById("resendVerificationButton")
   .addEventListener("click", resendVerification);
-elBDG("email").addEventListener("input", renderResendCooldown);
+document.getElementById("email").addEventListener("input", renderResendCooldown);
 
 document.getElementById("saveNewPasswordButton")
   .addEventListener("click", saveNewPassword);
