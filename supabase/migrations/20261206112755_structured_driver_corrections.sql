@@ -95,6 +95,7 @@ begin
       or not exists (
         select 1 from storage.objects o where o.bucket_id = 'bdg-driver-identity'
         and o.name = p_document_path and o.owner_id = actor::text
+        and o.created_at > now() - interval '24 hours'
         and o.metadata->>'mimetype' in ('image/jpeg','image/png')
         and (o.metadata->>'size')::numeric between 1 and 5242880
       ) then

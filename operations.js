@@ -1667,3 +1667,160 @@ function chooseArrivalPlate(registered, arrival) {
     dialog.showModal();
   });
 }
+
+let correctionReviewVersion = 0;
+async function loadProfileCorrectionReview() {
+  if (!staffBDG()) return;
+  const version = ++correctionReviewVersion;
+  const status = elBDG("profileCorrectionsStatus");
+  const list = elBDG("profileCorrectionsList");
+  const filter = elBDG("profileCorrectionsFilter").value;
+  const current = () => staffBDG() && version === correctionReviewVersion;
+  status.textContent = "Memuat usulan…";
+  list.replaceChildren();
+  try {
+    const [count, entries] = await Promise.all([
+      db.from("driver_profile_corrections").select("id", {head:true, count:"exact"}).eq("status", "pending"),
+      db.from("driver_profile_correction_review").select("*").eq("status", filter)
+        .order("submitted_at", {ascending:false}).limit(100)
+    ]);
+    if (!current()) return;
+    if (count.error || entries.error) throw count.error || entries.error;
+    status.textContent = count.count + " usulan menunggu keputusan." +
+      (entries.data.length ? "" : " Belum ada usulan pada status ini.");
+    for (const row of entries.data) {
+      const button = operationButton(row.driver_name || "Driver " + row.driver_id, () => {
+        if (current()) openProfileCorrectionReview(row);
+      });
+      const item = operationNode("li");
+      item.append(button, operationNode("p", (row.partner_name || row.partner_id) + " · " + driverDate(row.submitted_at)));
+      list.append(item);
+    }
+  } catch (error) {
+    if (current()) status.textContent = error.message || "Daftar usulan gagal dimuat.";
+  }
+}
+
+function openProfileCorrectionReview(row) {
+  const role = window.currentRole;
+  const dialog = operationNode("dialog");
+  dialog.className = "driver-detail-modal bdg-profile-correction";
+  dialog.setAttribute("aria-label", "Tinjau usulan koreksi");
+  const current = () => staffBDG() && window.currentRole === role && dialog.open;
+  const heading = operationNode("div");
+  heading.className = "visit-dialog-heading";
+  const exit = operationButton("Keluar", () => dialog.close());
+  exit.className = "bdg-exit";
+  heading.append(operationNode("h3", row.driver_name || "Tinjau usulan koreksi"), exit);
+  const status = operationNode("p");
+  status.setAttribute("role", "status");
+  const details = operationNode("dl");
+  for (const [key, label] of profileCorrectionFields) {
+    if (!Object.hasOwn(row.new_values, key)) continue;
+    details.append(operationNode("dt", label),
+      operationNode("dd", (row.old_values[key] || "—") + " → " + row.new_values[key]));
+  }
+  dialog.append(heading, operationNode("p", "Mitra " + (row.partner_name || row.partner_id)),
+    operationNode("p", driverDate(row.submitted_at)), details);
+  if (row.reason) dialog.append(operationNode("p", "Alasan pengajuan: " + row.reason));
+  if (row.decided_at) dialog.append(operationNode("p", "Diproses " + driverDate(row.decided_at)));
+  if (row.rejection_reason) dialog.append(operationNode("p", "Alasan penolakan: " + row.rejection_reason));
+  if (row.document_path) {
+    const proof = operationNode("img");
+    proof.alt = "Bukti identitas " + row.document_type;
+    proof.hidden = true;
+    proof.referrerPolicy = "no-referrer";
+    const zoom = operationButton("Perbesar foto", () => {
+      const enlarged = proof.classList.toggle("bdg-proof-enlarged");
+      zoom.textContent = enlarged ? "Perkecil foto" : "Perbesar foto";
+    });
+    zoom.hidden = true;
+    const show = operationButton("Lihat bukti " + row.document_type, async () => {
+      if (!current()) return;
+      show.disabled = true;
+      try {
+        const {data, error} = await db.storage.from("bdg-driver-identity").createSignedUrl(row.document_path, 60);
+        if (error) throw error;
+        if (!current()) return;
+        proof.src = data.signedUrl;
+        proof.hidden = zoom.hidden = false;
+      } catch {
+        if (current()) status.textContent = "Bukti identitas gagal dimuat.";
+      } finally {
+        show.disabled = false;
+      }
+    });
+    dialog.append(show, zoom, proof);
+  }
+  let submitting = false;
+  if (row.status === "pending") {
+    const reasonLabel = operationNode("label", "Alasan penolakan");
+    const reason = operationNode("textarea");
+    reason.maxLength = 500;
+    reasonLabel.append(reason);
+    const decide = async approve => {
+      if (!current() || submitting) return;
+      if (!approve && !reason.value.trim()) {
+        status.textContent = "Isi alasan penolakan.";
+        reason.focus();
+        return;
+      }
+      submitting = accept.disabled = reject.disabled = exit.disabled = true;
+      try {
+        const {error} = await db.rpc("decide_driver_profile_correction", {
+          p_id:row.id, p_approve:approve, p_reason:approve ? null : reason.value.trim()
+        });
+        if (error) throw error;
+        if (current()) {
+          dialog.close();
+          await loadProfileCorrectionReview();
+          if (staffBDG()) await loadDrivers();
+        }
+      } catch (error) {
+        if (current()) status.textContent = error.message || "Keputusan gagal disimpan.";
+      } finally {
+        submitting = accept.disabled = reject.disabled = exit.disabled = false;
+      }
+    };
+    const accept = operationButton("Setujui", () => decide(true));
+    accept.className = "primary bdg-vehicle-save";
+    const reject = operationButton("Tolak", () => decide(false));
+    reject.className = "primary bdg-correction-reject";
+    const actions = operationNode("div");
+    actions.className = "actions";
+    actions.append(accept, reject);
+    dialog.append(reasonLabel, actions);
+  }
+  dialog.append(status);
+  dialog.oncancel = event => { if (submitting) event.preventDefault(); };
+  dialog.onclose = () => dialog.remove();
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
+let correctionNoticeVersion = 0;
+async function loadCorrectionNotices() {
+  const role = window.currentRole;
+  const target = document.getElementById(
+    staffBDG() ? "staffCorrectionNotices" : role === "driver" ? "driverCorrectionNotices" : "mitraCorrectionNotices"
+  );
+  const version = ++correctionNoticeVersion;
+  target.replaceChildren();
+  if (!staffBDG() && !["driver","partner_admin"].includes(role)) return;
+  const {data, error} = await db.from("driver_correction_notifications").select("kind,created_at")
+    .order("created_at", {ascending:false}).limit(5);
+  if (error || !data.length || role !== window.currentRole || version !== correctionNoticeVersion) return;
+  const labels = {
+    submitted:"Usulan koreksi Driver baru diterima.",
+    approved:"Usulan koreksi Driver disetujui.",
+    rejected:"Usulan koreksi Driver ditolak.",
+    profile_updated:"Profil Anda diperbarui setelah usulan koreksi disetujui."
+  };
+  const details = operationNode("details");
+  const list = operationNode("ul");
+  for (const row of data) {
+    list.append(operationNode("li", labels[row.kind] + " · " + driverDate(row.created_at)));
+  }
+  details.append(operationNode("summary", "Notifikasi koreksi profil"), list);
+  target.append(details);
+}
