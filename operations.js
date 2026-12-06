@@ -866,8 +866,7 @@ function commissionReceiptFields(amount, initial = [], explicitMode = false) {
     let totalSpend = 0;
     let incomplete = false;
     const receipts = [];
-    entries.forEach(({row, spend, rate, reference, subtotal, remove}, index) => {
-      row.firstElementChild.textContent = "Nota " + (index + 1);
+    entries.forEach(({spend, rate, reference, subtotal, remove}, index) => {
       remove.setAttribute("aria-label", "Hapus nota " + (index + 1));
       const used = spend.value !== "" || spend.validity.badInput || rate.value !== "" ||
         rate.validity.badInput || !!reference.value.trim();
@@ -933,7 +932,7 @@ function commissionReceiptFields(amount, initial = [], explicitMode = false) {
     rate.setAttribute("aria-label", "Komisi nota (%)");
     const subtotal = operationNode("output");
     subtotal.setAttribute("aria-label", "Komisi nota");
-    const entry = {row, spend, rate, reference, subtotal, remove:null};
+    const entry = {spend, rate, reference, subtotal, remove:null};
     const remove = operationButton("×", () => {
       entries.splice(entries.indexOf(entry), 1);
       row.remove();
@@ -943,7 +942,7 @@ function commissionReceiptFields(amount, initial = [], explicitMode = false) {
     entry.remove = remove;
     spendLabel.append(spend);
     rateLabel.append(rate);
-    row.append(operationNode("strong"), referenceLabel, spendLabel, rateLabel, subtotal, remove);
+    row.append(referenceLabel, spendLabel, rateLabel, subtotal, remove);
     rows.append(row);
     entries.push(entry);
     update();
