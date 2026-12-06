@@ -1954,7 +1954,7 @@ async function signup() {
     });
     for (const id of ["password","confirmPassword","signupName","signupWhatsApp","signupBusinessName","signupBusinessType","signupKabupaten","signupAddress"]) elBDG(id).value = "";
     showLoginForm();
-    message("loginMessage",result.sent === true ? "Pendaftaran berhasil! Silakan buka email Anda untuk konfirmasi akun. Periksa juga folder Spam jika email belum terlihat."+(partner?" Setelah konfirmasi email, akun Mitra menunggu persetujuan Owner.":"") : "Akun tersimpan. Pilih Kirim ulang email verifikasi untuk meminta tautan baru.",result.sent === false ? "error" : "success");
+    message("loginMessage",result.sent === true ? "Pendaftaran berhasil! Silakan buka email Anda untuk konfirmasi akun. Periksa juga folder Spam jika email belum terlihat."+(partner?" Setelah konfirmasi email, akun Mitra menunggu persetujuan Admin BDG.":"") : "Akun tersimpan. Pilih Kirim ulang email verifikasi untuk meminta tautan baru.",result.sent === false ? "error" : "success");
   } catch (error) {
     message("loginMessage","Pendaftaran gagal: " + error.message,"error");
   } finally {
@@ -2027,18 +2027,23 @@ async function resendVerification() {
 /* LUPA PASSWORD */
 
 async function forgotPassword() {
-  const email = document.getElementById("email").value.trim();
+  const button = document.getElementById("forgotPasswordButton");
+  if (button.disabled) return;
+  const input = document.getElementById("email");
+  const email = input.value.trim().toLowerCase();
 
-  if (!email) {
-    message("loginMessage", "Masukkan email terlebih dahulu.", "error");
+  if (!email || !input.validity.valid) {
+    message("loginMessage", "Masukkan alamat email yang valid.", "error");
+    input.focus();
     return;
   }
 
+  button.disabled = true;
+  message("loginMessage", "Meminta tautan pemulihan...");
   try {
     const { error } = await db.auth.resetPasswordForEmail(email, {
       redirectTo: new URL("./", location.href).href
     });
-
     if (error) throw error;
 
     message(
@@ -2046,9 +2051,10 @@ async function forgotPassword() {
       "Jika akun ini dapat dipulihkan melalui email, periksa kotak masuk dan folder Spam untuk tautan pemulihan.",
       "success"
     );
-
   } catch (error) {
-    message("loginMessage","Email pemulihan gagal dikirim. Jika email akun belum diverifikasi, pilih Kirim ulang email verifikasi.","error");
+    message("loginMessage", "Email pemulihan gagal dikirim. Jika email akun belum diverifikasi, pilih Kirim ulang email verifikasi.", "error");
+  } finally {
+    button.disabled = false;
   }
 }
 

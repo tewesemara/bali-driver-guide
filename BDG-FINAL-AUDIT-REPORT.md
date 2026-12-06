@@ -1,0 +1,60 @@
+# Audit kesiapan produksi Bali Driver & Guide
+
+Audit tahap P0 pada 6 Desember 2026 WITA. Status rilis **tertahan**.
+
+## Kondisi awal dan temuan
+
+- GitHub `main` menunjuk ke `b4a5cd1606d6d61d38ccfcd09c1bef6ad15a1bee`. Konten publik Hostinger yang diperiksa (`index.html`, `install.html`, `operations.js`, `data-format.js`, manifest dan service worker) identik dengan commit `fabd212c1730917ac207010574bec56d4c090655` di `deploy/driver-kingdombali`. Waktu terakhir modifikasi HTML yang dilaporkan Hostinger adalah 5 Desember 2026 pukul 20.20 WITA. Riwayat deployment hPanel belum diperiksa.
+- Branch deployment memuat perbaikan inisialisasi login dan rangkaian perubahan frontend yang belum masuk ke `main`. Branch itu juga tidak memuat sumber `supabase/functions/partner-public-onboarding/index.ts` yang terdapat di `main`. Supabase mencatat fungsi tersebut aktif pada versi 9. Kesesuaian kode fungsi aktif dengan GitHub perlu diverifikasi.
+- Reproduksi Chromium terhadap HTML dan aset produksi dengan Auth disimulasikan menunjukkan bahwa alamat email tidak valid mencapai endpoint pemulihan dan klik ganda memicu dua permintaan.
+- Suite browser mock untuk `main` berhenti saat field editor Driver menampilkan nama dengan spasi yang sudah dinormalisasi. Asersi mengharapkan spasi ganda. Pada versi yang cocok dengan Hostinger, suite berhenti saat kontrol “Segarkan status Mitra” tidak ditemukan dalam pratinjau Owner. Kedua temuan suite masih memerlukan diagnosis.
+- HTTPS memberi HTTP 200 melalui curl. Navigasi Chromium langsung dari lingkungan audit mengalami `ERR_CERT_AUTHORITY_INVALID`. Validasi Chromium selanjutnya memakai salinan lokal. Status rantai sertifikat dari perangkat pelanggan belum diverifikasi.
+- Pemeriksaan statis pola kredensial umum pada snapshot kedua branch tidak menemukan kecocokan. Pemindaian riwayat Git, secret di environment produksi, dan secret backend belum lengkap.
+- Backup kode lokal berupa Git bundle seluruh ref yang diambil dan riwayatnya. `git bundle verify` lulus. Backup database yang dapat dipulihkan dan arsip lengkap Hostinger belum terverifikasi.
+
+## Perbaikan dalam draft
+
+`index.html` memvalidasi email ketika pengguna meminta reset password, menampilkan status pemrosesan, serta menonaktifkan tombol selama permintaan berjalan. Tombol aktif kembali setelah sukses atau gagal. Pesan konfirmasi pendaftaran Mitra memakai istilah Admin BDG. File audit ini mendokumentasikan perubahan. Perubahan database dan migrasi nihil.
+
+## Supabase Advisor dan integritas
+
+| Advisor | Temuan aktual saat audit | Setelah perbaikan frontend |
+| --- | --- | --- |
+| Security | 15 fungsi SECURITY DEFINER dapat dipanggil pengguna masuk, 13 tabel privat ber-RLS tanpa policy, 1 peringatan perlindungan kata sandi bocor | Belum diukur ulang |
+| Performance | 27 foreign key tanpa indeks pendukung, 4 temuan evaluasi RLS, 9 temuan multiple permissive policies, 4 indeks belum tercatat dipakai | Belum diukur ulang |
+| Health | 0 temuan | Belum diukur ulang |
+
+Proyek `wssbbcygkikepyhzudvf` berstatus `ACTIVE_HEALTHY`. Katalog Postgres menunjukkan 45 foreign key di `public` dan 19 di `bdg_private`, semuanya berstatus tervalidasi. Ini merupakan hasil inspeksi katalog. Pencarian data ganda dan pemeriksaan relasi yang tidak dilindungi foreign key belum dilakukan. Log agregat 24 jam mencatat dua entri Postgres dengan tingkat error. Penyebab dan dampaknya belum diverifikasi.
+
+[Security Advisor](https://supabase.com/dashboard/project/wssbbcygkikepyhzudvf/advisors/security) · [Performance Advisor](https://supabase.com/dashboard/project/wssbbcygkikepyhzudvf/advisors/performance)
+
+## Hasil pengujian
+
+| Pengujian | Status | Bukti atau batasan |
+| --- | --- | --- |
+| HTTPS publik dan pencocokan aset Hostinger | PASS | HTTP 200 via curl dan enam aset identik |
+| Chromium langsung pada URL produksi | BLOCKED | Kepercayaan sertifikat lingkungan Chromium perlu diperiksa |
+| Format dan idempotensi data | PASS | 25 contoh pada suite Node |
+| Validasi request dan preflight fungsi Edge | PASS | Empat handler disimulasikan pada suite Node |
+| Form permintaan pemulihan dan klik ganda | PASS | Chromium lokal dengan Auth disimulasikan, satu permintaan untuk klik ganda dan nol untuk email tidak valid. Snapshot produksi mengirim dua permintaan untuk klik ganda |
+| Suite browser berbasis mock | FAIL | Asersi format editor Driver pada `main`, kontrol penyegaran pratinjau Mitra pada kode yang cocok dengan Hostinger |
+| Login Admin BDG, Mitra, dan Driver, sesi, logout, Google | BLOCKED | Belum diuji dengan akun terisolasi |
+| Registrasi Driver hingga aktif, registrasi Mitra hingga disetujui, konfirmasi, dan reset lewat email | BLOCKED | Pengiriman SMTP dan penerimaan di kotak masuk uji belum terverifikasi |
+| Mitra pending dengan dua akses dan isolasi antar akun | BLOCKED | Verifikasi otorisasi backend dengan peran uji belum dijalankan |
+| Pendaftaran Driver oleh Mitra, pencarian duplikat, persetujuan Driver dan koreksi data | BLOCKED | Alur end-to-end belum dijalankan |
+| Kunjungan, komisi hingga dibayar, visibilitas Driver, bonus dan pencegahan transaksi ganda | BLOCKED | Alur transaksi menggunakan akun terisolasi belum dijalankan |
+| Dashboard dan laporan Admin BDG, Mitra, dan Driver, Excel dan QR | BLOCKED | Pengujian menyeluruh belum dijalankan |
+| Langganan dan Midtrans sandbox | BLOCKED | Akses sandbox dan pengujian callback belum terverifikasi |
+| Helpdesk dan AI | BLOCKED | Pengujian menyeluruh dan isolasi data belum dijalankan |
+| PWA, cache saat logout dan perangkat Android, iPhone, Windows | BLOCKED | Manifest dan service worker diperiksa sebagai aset. Instalasi dan cache belum diuji pada perangkat target |
+| Chrome, Edge, Firefox, Safari dan performa sebelum/sesudah | BLOCKED | Pengujian yang selesai menggunakan Chromium lokal. Pengukuran performa belum dilakukan |
+
+## Deployment dan rollback
+
+Versi publik yang teramati cocok dengan `fabd212c1730917ac207010574bec56d4c090655` untuk aset yang dibandingkan. Kandidat perbaikan belum diterapkan ke Hostinger. Akses administrasi hPanel dan restore point Supabase perlu diverifikasi sebelum rilis. Draft ini memakai branch yang cocok dengan versi publik agar perubahan pemulihan akun dapat ditinjau tersendiri. Sinkronisasi dengan `main` memerlukan review terpisah atas file aplikasi, fungsi Edge dan draft SQL yang berbeda.
+
+Jika rilis berikutnya menimbulkan regresi, kembalikan arsip situs yang sudah diverifikasi ke document root `driver.kingdombali.com`, cocokkan kembali aset ke commit tercatat, lalu uji login dan transaksi utama. Untuk kandidat frontend ini, rollback tidak membutuhkan pemulihan database. Pemulihan database produksi di masa depan memerlukan verifikasi titik pemulihan dan penilaian terhadap transaksi setelah titik tersebut.
+
+## Pemeliharaan dan kelayakan komersial
+
+Prioritaskan backup Supabase dan Hostinger, penuntasan suite browser, validasi email dari pengirim BDG hingga kotak masuk uji, dan audit hak akses setiap fungsi SECURITY DEFINER serta isolasi antar peran. Evaluasi indeks berdasarkan penggunaan dan ukuran tabel. Verifikasi kelayakan biaya sebelum mengaktifkan perlindungan kata sandi bocor jika paket memerlukannya. Kelayakan komersial belum dapat dikonfirmasi sampai pengujian P0, alur transaksi dan rollback terverifikasi.
