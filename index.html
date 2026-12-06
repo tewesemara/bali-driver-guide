@@ -4,7 +4,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bali Driver & Guide</title>
+<title>Bali Driver & Guide (BDG)</title>
+<meta name="description" content="Bali Driver & Guide menghubungkan Driver dan Mitra Wisata di Bali untuk mencatat kunjungan, mengelola komisi, dan melihat riwayat pembayaran.">
 <link rel="manifest" href="./manifest.webmanifest?v=7">
 <link rel="icon" href="./bdg-app-icon-192-v7.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="./bdg-app-icon-192-v7.png">
@@ -730,6 +731,59 @@ body > header::after {content:"";position:absolute;inset:0 0 0 auto;width:58%;z-
 body > header .bdg-brand {visibility:visible;position:relative;z-index:1;}
 body > header .bdg-brand img {width:72px;height:72px;object-fit:contain;aspect-ratio:1;}
 @media(max-width:650px){body > header{height:auto;min-height:76px;padding:10px 12px;}body > header::after{width:48%;opacity:.55;}body > header .bdg-brand img{width:52px;height:52px;}}
+/* Public introduction and account access */
+#loginPage.bdg-public-home {
+  display:grid;
+  grid-template-columns:minmax(0, 1.35fr) minmax(300px, 1fr);
+  grid-template-areas:"intro auth" "features auth";
+  align-items:start;
+  gap:16px 26px;
+  width:min(1140px, 100%);
+  max-width:none;
+  margin:clamp(20px, 5vw, 54px) auto;
+  padding:0 clamp(14px, 4vw, 28px);
+}
+.bdg-public-intro {
+  grid-area:intro;
+  padding:clamp(20px, 4vw, 34px);
+  border-radius:18px;
+  background:linear-gradient(120deg,#222728 24%,#521d27 100%);
+  color:#fff;
+}
+.bdg-public-intro h2 {
+  margin:0 0 .6rem;
+  color:#ffe18a;
+  font-size:clamp(1.75rem, 3.6vw, 2.4rem);
+  line-height:1.12;
+}
+.bdg-public-intro p { margin:0; color:#f7f3f3; line-height:1.55; }
+.bdg-public-jump {
+  display:inline-block;
+  margin-top:1rem;
+  padding:.7rem 1rem;
+  border-radius:.65rem;
+  background:#ffe18a;
+  color:#251a18;
+  text-decoration:none;
+  font-weight:700;
+}
+.bdg-public-jump:focus-visible { outline:2px solid #fff; outline-offset:3px; }
+#loginPage .bdg-public-auth { grid-area:auth; min-width:0; margin:0; scroll-margin-top:1rem; }
+.bdg-public-features { grid-area:features; min-width:0; }
+.bdg-public-features h2 { margin:.35rem 0 .8rem; font-size:clamp(1.25rem, 2.4vw, 1.5rem); }
+.bdg-public-feature-list { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.bdg-public-feature {
+  padding:.85rem;
+  border:1px solid #e2e5e1;
+  border-radius:.85rem;
+  background:#fff;
+}
+.bdg-public-feature h3 { margin:0 0 .4rem; color:#235043; font-size:1rem; }
+.bdg-public-feature p { margin:0; color:#3e4b45; font-size:.875rem; line-height:1.5; }
+@media (max-width:760px) {
+  #loginPage.bdg-public-home { grid-template-columns:minmax(0,1fr); grid-template-areas:"intro" "auth" "features"; }
+  .bdg-public-feature-list { grid-template-columns:minmax(0,1fr); }
+}
 /* Green login actions */
 #loginPage #loginButton {background:#168343;color:#fff;}
 #loginPage #forgotPasswordButton,#loginPage #resendVerificationButton {color:#168343;}
@@ -893,9 +947,14 @@ dialog.bdg-profile-correction { width:min(34rem, calc(100vw - 2rem)); max-height
 
 
 <!-- HALAMAN LOGIN -->
-<div id="loginPage" class="login">
-  <div class="card">
-    <h3 id="authTitle">Login</h3>
+<div id="loginPage" class="login bdg-public-home">
+  <section class="bdg-public-intro" aria-labelledby="bdgPublicIntroTitle">
+    <h2 id="bdgPublicIntroTitle">Apa itu BDG?</h2>
+    <p><strong>Bali Driver &amp; Guide</strong> adalah sistem untuk Driver, Guide, dan Mitra Wisata di Bali. BDG membantu mencatat kedatangan tamu serta menelusuri komisi dari kunjungan hingga pembayaran.</p>
+    <a class="bdg-public-jump" href="#bdgPublicAuth">Masuk atau daftar</a>
+  </section>
+  <div id="bdgPublicAuth" class="card bdg-public-auth" tabindex="-1">
+    <h2 id="authTitle">Login</h2>
 
     <div id="authModeButtons" class="actions" style="margin-bottom:15px">
       <button type="button" id="showLoginButton" class="primary">
@@ -916,10 +975,10 @@ dialog.bdg-profile-correction { width:min(34rem, calc(100vw - 2rem)); max-height
   <button type="button" id="signupBackChoice" style="margin:12px 0">← Kembali ke pilihan akun</button>
 </div>
 <div id="authCredentials">
-<label>Email</label>
+<label for="email">Email</label>
 <input id="email" name="email" autocomplete="username" data-bdg-format="lower" type="email" placeholder="Masukkan email">
 
-<label>Password</label>
+<label for="password">Password</label>
 <div style="display:flex;gap:8px">
   <input id="password" name="password" autocomplete="current-password" type="password"
     placeholder="Masukkan password" style="flex:1">
@@ -928,7 +987,7 @@ dialog.bdg-profile-correction { width:min(34rem, calc(100vw - 2rem)); max-height
 
 </div>
 <div id="signupFields" class="hidden">
-  <label>Ulangi Password</label>
+  <label for="confirmPassword">Ulangi Password</label>
   <input id="confirmPassword" name="repeat_password" autocomplete="new-password" type="password"
     placeholder="Ulangi password">
   <div id="signupPartnerFields" class="hidden">
@@ -941,7 +1000,7 @@ dialog.bdg-profile-correction { width:min(34rem, calc(100vw - 2rem)); max-height
 
 
 
-  <label>Nama Lengkap</label>
+  <label for="signupName">Nama Lengkap</label>
   <input id="signupName" name="full_name" autocomplete="name" data-bdg-format="title" type="text"
     placeholder="Masukkan nama lengkap">
 
@@ -1001,6 +1060,23 @@ dialog.bdg-profile-correction { width:min(34rem, calc(100vw - 2rem)); max-height
     <div id="loginMessage" class="message" role="status"></div>
 <p style="text-align:center;font-size:12px;margin-top:18px"><a href="./privacy.html">Kebijakan Privasi</a> · <a href="./terms.html">Ketentuan Layanan</a></p>
   </div>
+  <section class="bdg-public-features" aria-labelledby="bdgPublicFeaturesTitle">
+    <h2 id="bdgPublicFeaturesTitle">Apa yang bisa dilakukan?</h2>
+    <div class="bdg-public-feature-list">
+      <article class="bdg-public-feature">
+        <h3>Driver</h3>
+        <p>Lihat riwayat kunjungan, status komisi, pembayaran, dan pencapaian bonus di Dashboard Driver.</p>
+      </article>
+      <article class="bdg-public-feature">
+        <h3>Mitra Wisata</h3>
+        <p>Catat kedatangan tamu, hitung komisi dari beberapa nota atau isi nominal manual, lalu catat pembayarannya.</p>
+      </article>
+      <article class="bdg-public-feature">
+        <h3>Pengelola BDG</h3>
+        <p>Kelola data Driver dan Mitra, tinjau usulan koreksi profil, dan pantau laporan kunjungan serta komisi.</p>
+      </article>
+    </div>
+  </section>
 </div>
 
 <!-- APLIKASI OWNER -->
