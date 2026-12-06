@@ -521,7 +521,7 @@ function createVisitPanel(id, partner, today = false, undetermined = false, allR
         controls.className = "actions";
         async function setCommission(noCommission) {
           if (!current()) return;
-          const choice = noCommission ? {amount:null,paid:false} : await commissionPaymentDialog(v.guest_count);
+          const choice = noCommission ? {amount:null,paid:false} : await commissionPaymentDialog();
           if (!choice || !current()) return;
           const {amount,paid}=choice;
           if (!noCommission && (!Number.isSafeInteger(amount) || amount < 0 || amount > 999999999999)) {
@@ -533,11 +533,9 @@ function createVisitPanel(id, partner, today = false, undetermined = false, allR
           try {
             const {error} = noCommission
               ? await db.rpc("set_visit_commission", {p_visit_id:v.id,p_amount:null,p_no_commission:true})
-              : await db.rpc("set_visit_shopping_commission", {
-                p_visit_id:v.id, p_shopper_count:choice.shopperCount,
-                p_amount:choice.receipts.length ? null : amount,
-                p_receipts:choice.receipts.length ? choice.receipts : null, p_paid:paid
-              });
+              : choice.receipts.length
+                ? await db.rpc("set_visit_commission_receipts", {p_visit_id:v.id,p_receipts:choice.receipts,p_paid:paid})
+                : await db.rpc("set_visit_commission_payment", {p_visit_id:v.id,p_amount:amount,p_no_commission:false,p_paid:paid});
             if (error) throw error;
             if (current()) {
               if(noCommission){
@@ -915,11 +913,18 @@ function commissionReceiptFields(amount, initial = [], explicitMode = false) {
     spend.inputMode = "numeric";
     spend.value = receipt.spend ?? "";
     const rate = receiptRateInput();
-    rate.placeholder = "Ikuti tarif umum";
+    rate.className = "commission-receipt-rate";
+    rate.title = "Kosongkan untuk memakai tarif umum";
     rate.value = receipt.rate ?? "";
     const reference = operationNode("input");
     reference.maxLength = 100;
+    reference.className = "commission-receipt-reference";
     reference.value = receipt.reference ?? "";
+    const resizeReference = () => {
+      reference.style.setProperty("--receipt-digits", Math.max(3, Math.min(12, reference.value.length)) + "ch");
+    };
+    reference.oninput = resizeReference;
+    resizeReference();
     const referenceLabel = operationNode("label", "Nomor nota (opsional)");
     referenceLabel.append(reference);
     const spendLabel = operationNode("label", "Jumlah Belanja (Rp)");
@@ -927,12 +932,12 @@ function commissionReceiptFields(amount, initial = [], explicitMode = false) {
     const subtotal = operationNode("output");
     subtotal.setAttribute("aria-label", "Komisi nota");
     const entry = {row, spend, rate, reference, subtotal, remove:null};
-    const remove = operationButton("Hapus", () => {
+    const remove = operationButton("×", () => {
       entries.splice(entries.indexOf(entry), 1);
       row.remove();
       update();
     });
-    remove.classList.add("danger");
+    remove.classList.add("danger", "commission-receipt-remove");
     entry.remove = remove;
     spendLabel.append(spend);
     rateLabel.append(rate);
@@ -1712,7 +1717,7 @@ function showStaffDataDetail(title, fields) {
   elBDG("staffDataDetail").showModal();
 }
 
-function commissionPaymentDialog(guestCount){
+function commissionPaymentDialog(){
  return new Promise(resolve=>{
   const dialog=operationNode("dialog");dialog.className="driver-detail-modal";
   const form=operationNode("form");
@@ -1720,15 +1725,6 @@ function commissionPaymentDialog(guestCount){
   const digits=()=>amount.value.replace(/\./g,"");
   amount.addEventListener("input",()=>{const raw=amount.value.replace(/[^0-9]/g,"").replace(/^0+(?=\d)/,"");amount.value=raw.replace(/\B(?=(\d{3})+(?!\d))/g,".");amount.setCustomValidity(raw.length>12?"Nominal terlalu besar.":"");});
   const receiptFields = commissionReceiptFields(amount, [], true);
-  const shopperCount = operationNode("input");
-  shopperCount.type = "number";
-  shopperCount.min = "0";
-  shopperCount.max = String(guestCount);
-  shopperCount.step = "1";
-  shopperCount.required = true;
-  shopperCount.inputMode = "numeric";
-  const shopperLabel = operationNode("label", "Jumlah tamu belanja (dari " + guestCount + " tamu)");
-  shopperLabel.append(shopperCount);
   const method = operationNode("select");
   method.add(new Option("Hitung dari Belanja", "receipts"));
   method.add(new Option("Isi Komisi Manual", "manual"));
@@ -1766,14 +1762,14 @@ function commissionPaymentDialog(guestCount){
     }
     const total = selection.automatic ? selection.amount : Number(raw);
     if (total > 999999999999) { notice.textContent = "Total komisi terlalu besar."; return; }
-    result = {amount:total, paid:isPaid, receipts:selection.receipts, shopperCount:shopperCount.valueAsNumber};
+    result = {amount:total, paid:isPaid, receipts:selection.receipts};
     paid.disabled = unpaid.disabled = true;
     dialog.close();
   }
   paid.onclick=()=>choose(true);unpaid.onclick=()=>choose(false);
   form.onsubmit=e=>e.preventDefault();
   actions.append(operationButton("Batal", () => dialog.close()));
-  form.append(shopperLabel,methodLabel,receiptFields.section,label,notice,actions);
+  form.append(methodLabel,receiptFields.section,label,notice,actions);
   dialog.append(operationNode("h3","Input Komisi"),form);
   dialog.addEventListener("close",()=>{dialog.remove();resolve(result);},{once:true});
   dialog.addEventListener("click",e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});
