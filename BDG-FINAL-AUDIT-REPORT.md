@@ -8,7 +8,7 @@ Audit tahap P0 pada 6 Desember 2026 WITA. Status rilis **tertahan**.
 - Branch deployment memuat perbaikan inisialisasi login dan rangkaian perubahan frontend yang belum masuk ke `main`. Branch itu juga tidak memuat sumber `supabase/functions/partner-public-onboarding/index.ts` yang terdapat di `main`. Supabase mencatat fungsi tersebut aktif pada versi 9. Kesesuaian kode fungsi aktif dengan GitHub perlu diverifikasi.
 - Reproduksi Chromium terhadap HTML dan aset produksi dengan Auth disimulasikan menunjukkan bahwa alamat email tidak valid mencapai endpoint pemulihan dan klik ganda memicu dua permintaan.
 - Suite browser mock untuk `main` berhenti saat field editor Driver menampilkan nama dengan spasi yang sudah dinormalisasi. Asersi mengharapkan spasi ganda. Pada versi yang cocok dengan Hostinger, suite berhenti saat kontrol “Segarkan status Mitra” tidak ditemukan dalam pratinjau Owner. Kedua temuan suite masih memerlukan diagnosis.
-- HTTPS memberi HTTP 200 melalui curl. Navigasi Chromium langsung dari lingkungan audit mengalami `ERR_CERT_AUTHORITY_INVALID`. Validasi Chromium selanjutnya memakai salinan lokal. Status rantai sertifikat dari perangkat pelanggan belum diverifikasi.
+- HTTPS memberi HTTP 200 melalui curl. Navigasi Chromium langsung dari lingkungan audit mengalami `ERR_CERT_AUTHORITY_INVALID`. Chrome Cloud terkelola berhasil menampilkan layar login melalui HTTPS. Pengujian interaksi pemulihan memakai salinan lokal dan simulasi Auth. Status rantai sertifikat dari perangkat pelanggan belum diverifikasi.
 - Pemeriksaan statis pola kredensial umum pada snapshot kedua branch tidak menemukan kecocokan. Pemindaian riwayat Git, secret di environment produksi, dan secret backend belum lengkap.
 - Backup kode lokal berupa Git bundle seluruh ref yang diambil dan riwayatnya. `git bundle verify` lulus. Backup database yang dapat dipulihkan dan arsip lengkap Hostinger belum terverifikasi.
 
@@ -33,7 +33,7 @@ Proyek `wssbbcygkikepyhzudvf` berstatus `ACTIVE_HEALTHY`. Katalog Postgres menun
 | Pengujian | Status | Bukti atau batasan |
 | --- | --- | --- |
 | HTTPS publik dan pencocokan aset Hostinger | PASS | HTTP 200 via curl dan enam aset identik |
-| Chromium langsung pada URL produksi | BLOCKED | Kepercayaan sertifikat lingkungan Chromium perlu diperiksa |
+| Layar login pada URL produksi melalui Chrome Cloud | PASS | Form login tampil melalui HTTPS. Pemeriksaan ini berhenti sebelum autentikasi |
 | Format dan idempotensi data | PASS | 25 contoh pada suite Node |
 | Validasi request dan preflight fungsi Edge | PASS | Empat handler disimulasikan pada suite Node |
 | Form permintaan pemulihan dan klik ganda | PASS | Chromium lokal dengan Auth disimulasikan, satu permintaan untuk klik ganda dan nol untuk email tidak valid. Snapshot produksi mengirim dua permintaan untuk klik ganda |
