@@ -1059,7 +1059,7 @@ function createDriverIntake() {
   return {form, fields, consent, save, cancel, status};
 }
 
-function visitActionDialog(title, description, buttonLabel, collectNotes = false) {
+function visitActionDialog(title, description, buttonLabel) {
   return new Promise(resolve => {
     const dialog = operationNode("dialog");
     dialog.className = "driver-detail-modal";
@@ -1073,32 +1073,17 @@ function visitActionDialog(title, description, buttonLabel, collectNotes = false
     confirmButton.className = "primary";
     const exit = operationButton("Keluar", () => dialog.close());
     exit.className = "bdg-exit";
-    exit.autofocus = !collectNotes;
+    exit.autofocus = true;
     const heading = operationNode("div");
     heading.className = "visit-dialog-heading";
     heading.append(operationNode("h3", title), exit);
     actions.append(confirmButton);
     form.append(operationNode("p", description));
-    const notes = operationNode("textarea");
-    if (collectNotes) {
-      const label = operationNode("label", "Usulan koreksi");
-      notes.required = true;
-      notes.maxLength = 500;
-      notes.autofocus = true;
-      notes.oninput = () => notes.setCustomValidity("");
-      label.append(notes);
-      form.append(label);
-    }
     form.append(actions);
     let result = null;
     form.onsubmit = event => {
       event.preventDefault();
-      if (collectNotes && !notes.value.trim()) {
-        notes.setCustomValidity("Isi usulan koreksi.");
-        notes.reportValidity();
-        return;
-      }
-      result = collectNotes ? notes.value.trim() : true;
+      result = true;
       dialog.close();
     };
     dialog.append(heading, form);
@@ -1108,25 +1093,212 @@ function visitActionDialog(title, description, buttonLabel, collectNotes = false
   });
 }
 
+const profileCorrectionFields = [
+  ["name", "Nama Driver", 150],
+  ["kabupaten", "Kabupaten", 100],
+  ["address", "Alamat", 300],
+  ["license_no", "No. SIM/KTP", 50]
+];
+
 async function suggestDriverCorrection(driver) {
   if (!mitraApproved || window.currentRole !== "partner_admin") return;
   const partner = mitraId;
   const onVisit = elBDG("visitDialog").open && selectedVisitDriver === driver.driver_id;
   const request = visitRequestId;
-  const current = () => partner === mitraId && window.currentRole === "partner_admin"
-    && (!onVisit || (request === visitRequestId && elBDG("visitDialog").open));
-  const status = onVisit ? "visitMessage" : "mitraSearchMessage";
-  const notes = await visitActionDialog("Usulkan Koreksi Profil",
-    "Tulis perubahan data yang diusulkan untuk " + driver.name + ".", "Kirim Usulan", true);
-  if (!notes || !current()) return;
-  message(status, "Mengirim usulan koreksi…");
+  const epoch = searchEpoch;
+  const current = () => partner === mitraId && window.currentRole === "partner_admin" &&
+    mitraApproved && epoch === searchEpoch &&
+    (!onVisit || (request === visitRequestId && elBDG("visitDialog").open));
+  const parentStatus = onVisit ? "visitMessage" : "mitraSearchMessage";
+  const dialog = operationNode("dialog");
+  dialog.className = "driver-detail-modal bdg-profile-correction";
+  dialog.setAttribute("aria-label", "Usulkan Koreksi Profil");
+  const heading = operationNode("div");
+  heading.className = "visit-dialog-heading";
+  const exit = operationButton("Keluar", () => dialog.close());
+  exit.className = "bdg-exit";
+  heading.append(operationNode("h3", "Usulkan Koreksi Profil"), exit);
+  const status = operationNode("p", "Memuat profil Driver…");
+  status.setAttribute("role", "status");
+  dialog.append(heading, status);
+  document.body.append(dialog);
+  dialog.showModal();
+
+  let busy = false;
+  let previewUrl;
+  dialog.oncancel = event => { if (busy) event.preventDefault(); };
+  dialog.onclose = () => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    dialog.remove();
+  };
+
   try {
-    const {error} = await db.rpc("partner_suggest_driver_correction",
-      {p_partner_id:partner,p_driver_id:driver.driver_id,p_notes:notes});
-    if (error) throw error;
-    if (current()) message(status, "Usulan koreksi dikirim ke administrasi.", "success");
+    const {data: profile, error} = await db.rpc("mitra_driver_detail", {
+      p_partner_id: partner, p_driver_id: driver.driver_id
+    });
+    if (!dialog.open) return;
+    if (!current()) { dialog.close(); return; }
+    if (error || !profile) throw error || new Error("Profil Driver tidak tersedia.");
+
+    const form = operationNode("form");
+    const locked = operationNode("label", "WhatsApp (terkunci)");
+    const phone = operationNode("input");
+    phone.type = "tel";
+    phone.readOnly = true;
+    phone.value = profile.phone || "";
+    locked.append(phone);
+    form.append(locked);
+    const fields = profileCorrectionFields.map(([key, title, limit]) => {
+      const section = operationNode("div");
+      const choice = operationNode("label");
+      choice.className = "bdg-correction-check";
+      const selected = operationNode("input");
+      selected.type = "checkbox";
+      choice.append(selected, operationNode("span", title));
+      const replacement = operationNode("label", "Data pengganti");
+      replacement.hidden = true;
+      const input = operationNode(key === "kabupaten" ? "select" : "input");
+      if (key === "kabupaten") {
+        input.add(new Option("Pilih kabupaten", ""));
+        for (const district of ["Badung","Bangli","Buleleng","Gianyar","Jembrana","Karangasem","Klungkung","Tabanan","Denpasar"]) {
+          input.add(new Option(district, district));
+        }
+      } else {
+        input.maxLength = limit;
+        bdgFormat.mark(input, key);
+      }
+      input.required = true;
+      input.disabled = true;
+      replacement.append(input);
+      section.append(choice, operationNode("p", "Data saat ini: " + (profile[key] || "—")), replacement);
+      form.append(section);
+      return {key, selected, replacement, input};
+    });
+
+    const proof = operationNode("fieldset");
+    proof.hidden = true;
+    const typeLabel = operationNode("label", "Jenis dokumen");
+    const type = operationNode("select");
+    for (const [label, value] of [["Pilih jenis dokumen",""],["SIM","SIM"],["KTP","KTP"]]) {
+      type.add(new Option(label, value));
+    }
+    typeLabel.append(type);
+    const preview = operationNode("img");
+    preview.alt = "Pratinjau bukti identitas";
+    preview.hidden = true;
+    const consentLabel = operationNode("label");
+    consentLabel.className = "bdg-correction-check";
+    const consent = operationNode("input");
+    consent.type = "checkbox";
+    consentLabel.append(consent, operationNode("span", "Driver menyetujui pengiriman bukti identitas."));
+    const pick = operationNode("input");
+    const camera = operationNode("input");
+    let photo = null;
+    let uploadedPath = null;
+    const remove = operationButton("Hapus Foto", () => setPhoto(null));
+    remove.hidden = true;
+    const choose = operationButton("Pilih File", () => pick.click());
+    const actions = operationNode("div");
+    actions.className = "actions";
+    actions.append(operationButton("Kamera", () => camera.click()), choose, remove);
+    camera.setAttribute("capture", "environment");
+    for (const control of [camera, pick]) {
+      control.type = "file";
+      control.accept = "image/jpeg,image/png,.jpg,.jpeg,.png";
+      control.hidden = true;
+      control.onchange = () => {
+        const file = control.files[0];
+        control.value = "";
+        if (!file) return;
+        if (!["image/jpeg", "image/png"].includes(file.type) || !file.size || file.size > 5242880) {
+          status.textContent = "Pilih foto JPG, JPEG, atau PNG dengan ukuran maksimal 5 MB.";
+          return;
+        }
+        setPhoto(file);
+        status.textContent = "";
+      };
+    }
+    proof.append(operationNode("legend", "Bukti identitas"), typeLabel, actions, pick, camera, preview, consentLabel);
+    const reasonLabel = operationNode("label", "Alasan koreksi (opsional)");
+    const reason = operationNode("textarea");
+    reason.maxLength = 500;
+    reasonLabel.append(reason);
+    const submit = operationNode("button", "Kirim Usulan");
+    submit.type = "submit";
+    submit.className = "primary";
+    form.append(proof, reasonLabel, submit);
+    dialog.insertBefore(form, status);
+
+    const selectedFields = () => fields.filter(field => field.selected.checked);
+    const needsProof = () => selectedFields().some(({key}) => key === "name" || key === "license_no");
+    function setPhoto(file) {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      photo = file;
+      uploadedPath = null;
+      previewUrl = file ? URL.createObjectURL(file) : null;
+      if (previewUrl) preview.src = previewUrl;
+      else preview.removeAttribute("src");
+      preview.hidden = remove.hidden = !file;
+      choose.textContent = file ? "Ganti Foto" : "Pilih File";
+      refresh();
+    }
+    function refresh() {
+      const required = needsProof();
+      proof.hidden = !required;
+      submit.disabled = busy || !selectedFields().length ||
+        selectedFields().some(({input}) => !input.value.trim()) ||
+        (required && (!photo || !type.value || !consent.checked));
+    }
+    for (const {selected, replacement, input} of fields) {
+      selected.onchange = () => {
+        replacement.hidden = input.disabled = !selected.checked;
+        refresh();
+      };
+      input.oninput = refresh;
+      input.onchange = refresh;
+    }
+    type.onchange = consent.onchange = refresh;
+    status.textContent = "";
+    refresh();
+
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (submit.disabled || !current()) return;
+      const changes = Object.fromEntries(selectedFields().map(({key, input}) => [key, input.value.trim()]));
+      const documentFile = needsProof() ? photo : null;
+      const documentType = documentFile ? type.value : null;
+      busy = exit.disabled = true;
+      form.inert = true;
+      refresh();
+      status.textContent = "Mengirim usulan…";
+      try {
+        if (documentFile && !uploadedPath) {
+          const {data: {user}, error: authError} = await db.auth.getUser();
+          if (authError || !user || !current()) throw authError || new Error("Sesi Mitra sudah berubah.");
+          const extension = documentFile.type === "image/png" ? "png" : "jpg";
+          const path = user.id + "/" + crypto.randomUUID() + "." + extension;
+          const {error: uploadError} = await db.storage.from("bdg-driver-identity").upload(path, documentFile);
+          if (uploadError) throw uploadError;
+          uploadedPath = path;
+        }
+        if (!current()) throw new Error("Sesi Mitra sudah berubah.");
+        const {error: submitError} = await db.rpc("partner_submit_profile_correction", {
+          p_partner_id: partner, p_driver_id: driver.driver_id, p_changes: changes,
+          p_reason: reason.value.trim() || null, p_document_type: documentType,
+          p_document_path: documentFile ? uploadedPath : null, p_consent: !!documentFile && consent.checked
+        });
+        if (submitError) throw submitError;
+        if (current()) message(parentStatus, "Usulan koreksi dikirim ke administrasi.", "success");
+        dialog.close();
+      } catch (error) {
+        status.textContent = error.message || "Usulan koreksi gagal dikirim.";
+      } finally {
+        busy = exit.disabled = form.inert = false;
+        refresh();
+      }
+    };
   } catch (error) {
-    if (current()) message(status, error.message || "Usulan koreksi gagal dikirim.", "error");
+    if (dialog.open) status.textContent = error.message || "Profil Driver gagal dimuat.";
   }
 }
 
