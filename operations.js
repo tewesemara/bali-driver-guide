@@ -876,11 +876,14 @@ function commissionReceiptFields(amount, initial = [], explicitMode = false) {
       const valid = used && spend.value !== "" && effectiveRate.value !== "" &&
         spend.validity.valid && effectiveRate.validity.valid;
       incomplete ||= used && !valid;
-      subtotal.textContent = valid ? formatRupiah(commissionReceiptAmount(spend.valueAsNumber, effectiveRate.valueAsNumber)) : "—";
+      const spendValue = bdgFormat.numberValue(spend);
+      const rateValue = effectiveRate.valueAsNumber;
+      const commission = valid ? commissionReceiptAmount(spendValue, rateValue) : null;
+      subtotal.textContent = valid ? formatRupiah(commission) : "—";
       if (valid) {
-        total += commissionReceiptAmount(spend.valueAsNumber, effectiveRate.valueAsNumber);
-        totalSpend += spend.valueAsNumber;
-        const detail = {spend:spend.valueAsNumber, rate:effectiveRate.valueAsNumber};
+        total += commission;
+        totalSpend += spendValue;
+        const detail = {spend:spendValue, rate:rateValue};
         if (reference.value.trim()) detail.reference = reference.value.trim();
         receipts.push(detail);
       }
@@ -888,9 +891,10 @@ function commissionReceiptFields(amount, initial = [], explicitMode = false) {
     const automatic = explicitMode ? !section.disabled :
       entries.some(({spend}) => spend.value !== "" || spend.validity.badInput);
     amount.readOnly = automatic;
-    amount.setCustomValidity("");
-    if (automatic) amount.value = incomplete || !receipts.length ? "" :
-      (amount.type === "text" ? total.toLocaleString("id-ID") : String(total));
+    if (automatic) {
+      amount.setCustomValidity("");
+      amount.value = incomplete || !receipts.length ? "" : bdgFormat.groupNumber(total);
+    }
     else if (lastAutomatic) amount.value = "";
     lastAutomatic = automatic;
     manual.hidden = explicitMode || !automatic;
@@ -910,7 +914,7 @@ function commissionReceiptFields(amount, initial = [], explicitMode = false) {
     spend.max = "999999999999";
     spend.step = "1";
     spend.inputMode = "numeric";
-    spend.value = receipt.spend ?? "";
+    bdgFormat.groupNumberInput(spend)(receipt.spend);
     const rate = receiptRateInput();
     rate.className = "commission-receipt-rate";
     rate.title = "Kosongkan untuk memakai tarif umum";
@@ -1018,7 +1022,7 @@ function editCommissionAmount(previous, paid, receipts) {
     amount.max = "999999999999";
     amount.step = "0.01";
     amount.required = true;
-    amount.value = previous;
+    bdgFormat.groupNumberInput(amount, true)(previous);
     const receiptFields = commissionReceiptFields(amount, receipts);
     const amountLabel = operationNode("label", "Jumlah Komisi (Rp)");
     amountLabel.append(amount);
@@ -1030,8 +1034,7 @@ function editCommissionAmount(previous, paid, receipts) {
     const difference = operationNode("p", "Selisih " + formatRupiah(0));
     difference.setAttribute("aria-live", "polite");
     form.oninput = () => {
-      amount.setCustomValidity("");
-      difference.textContent = amount.value === "" ? "" : "Selisih " + formatRupiah(Number(amount.value) - Number(previous));
+      difference.textContent = amount.value === "" ? "" : "Selisih " + formatRupiah(bdgFormat.numberValue(amount) - Number(previous));
     };
     reason.oninput = () => reason.setCustomValidity("");
     const save = operationNode("button", "Simpan");
@@ -1051,7 +1054,7 @@ function editCommissionAmount(previous, paid, receipts) {
         difference.textContent = "Lengkapi nominal dan persentase setiap nota.";
         return;
       }
-      const next = selection.automatic ? selection.amount : amount.valueAsNumber;
+      const next = selection.automatic ? selection.amount : bdgFormat.numberValue(amount);
       if (!Number.isFinite(next) || next < 0 || next > 999999999999) {
         difference.textContent = "Total komisi di luar batas yang diizinkan.";
         return;
@@ -1723,8 +1726,10 @@ function commissionPaymentDialog(){
   const dialog=operationNode("dialog");dialog.className="driver-detail-modal";
   const form=operationNode("form");
   const amount=operationNode("input");amount.type="text";amount.inputMode="numeric";amount.required=true;amount.autocomplete="off";amount.placeholder="0";
-  const digits=()=>amount.value.replace(/\./g,"");
-  amount.addEventListener("input",()=>{const raw=amount.value.replace(/[^0-9]/g,"").replace(/^0+(?=\d)/,"");amount.value=raw.replace(/\B(?=(\d{3})+(?!\d))/g,".");amount.setCustomValidity(raw.length>12?"Nominal terlalu besar.":"");});
+  amount.min = "0";
+  amount.max = "999999999999";
+  amount.step = "1";
+  bdgFormat.groupNumberInput(amount);
   const receiptFields = commissionReceiptFields(amount, [], true);
   const method = operationNode("select");
   method.add(new Option("Hitung dari Belanja", "receipts"));
@@ -1754,14 +1759,12 @@ function commissionPaymentDialog(){
   function choose(isPaid) {
     if (result) return;
     const selection = receiptFields.update();
-    const raw = digits();
-    if (!selection.automatic) amount.setCustomValidity(!/^\d{1,12}$/.test(raw) ? "Masukkan nominal komisi yang valid." : "");
     if (!form.reportValidity()) return;
     if (selection.automatic && (selection.incomplete || !selection.receipts.length)) {
       notice.textContent = "Lengkapi nominal dan persentase komisi untuk setidaknya satu nota.";
       return;
     }
-    const total = selection.automatic ? selection.amount : Number(raw);
+    const total = selection.automatic ? selection.amount : bdgFormat.numberValue(amount);
     if (total > 999999999999) { notice.textContent = "Total komisi terlalu besar."; return; }
     result = {amount:total, paid:isPaid, receipts:selection.receipts};
     paid.disabled = unpaid.disabled = true;

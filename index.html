@@ -1681,8 +1681,8 @@ dialog.bdg-profile-correction { width:min(34rem, calc(100vw - 2rem)); max-height
   </form>
   <div id="visitIntake"></div>
 </dialog></div><div class="card" id="mitraCommissionPanel"><h3>Pengelolaan Komisi</h3><label for="mitraCommissionKeyword">Cari Driver yang sudah registrasi</label><input id="mitraCommissionKeyword" placeholder="Nama, WhatsApp, plat nomor, atau kode referensi"><label for="mitraCommissionDate">Tanggal kunjungan</label><input type="date" id="mitraCommissionDate"><section id="mitraCommissionResults"><h3 id="mitraCommissionResultsTitle">Daftar komisi kunjungan</h3><div id="mitraCommissionExisting" class="hidden"><p id="mitraCommissionMsg" role="status"></p><div id="mitraCommissionList"></div></div><div id="mitraUndetermined"></div></section><button type="button" id="mitraAllToggle" class="primary" aria-expanded="false" aria-controls="mitraAllBody">Lihat Seluruh Registrasi ▾</button><div id="mitraAllBody" class="hidden"><button type="button" id="mitraCommissionReload" class="secondary">Muat ulang</button><div id="mitraAllRegistrations"></div></div></div><div class="card" id="mitraToday"></div><div class="card" id="mitraVisits"></div><div class="card" id="mitraReport"></div><div class="card hidden" id="mitraBonusPanel"><h3>Program Bonus Driver</h3><p>Kelola program aktif, pencapaian Driver dan riwayat. Ketentuan hanya dapat diedit sebelum ada pemberian bonus.</p><div class="actions"><button type="button" class="primary" id="bonusAddBtn">+ Tambah Program Bonus</button><button type="button" id="bonusRefresh" class="secondary">Muat ulang</button></div><form id="bonusCreateForm" class="hidden"><h3 id="bonusFormTitle">Buat Program Bonus</h3><div class="grid"><div><label for="bonusName">Nama program</label><input id="bonusName" required maxlength="120"></div><div><label for="bonusTarget">Target kunjungan</label><input id="bonusTarget" type="number" min="1" max="10000" step="1" required value="5"></div><div><label for="bonusKind">Jenis hadiah</label><select id="bonusKind"><option value="cash">Uang tunai</option><option value="goods">Barang / Cenderamata</option><option value="voucher">Voucher / Fasilitas</option><option value="mixed">Uang dan barang</option></select></div><div id="bonusAmountWrap"><label for="bonusAmount">Bonus (Rp)</label><input id="bonusAmount" type="text" inputmode="numeric" autocomplete="off" placeholder="100.000" pattern="[0-9.]*" required></div><div id="bonusGiftWrap" class="hidden"><label for="bonusGift">Nama hadiah / fasilitas</label><input id="bonusGift" maxlength="160" disabled><label for="bonusQty">Jumlah hadiah</label><input id="bonusQty" type="number" min="1" max="10000" step="1" value="1" disabled></div><div><label for="bonusDescription">Deskripsi hadiah (opsional)</label><textarea id="bonusDescription" maxlength="500"></textarea></div><div><label for="bonusPhoto">Foto hadiah (opsional)</label><input id="bonusPhoto" type="file" accept="image/jpeg,image/png,image/webp"></div><div><label for="bonusStartMode">Mulai perhitungan bonus</label><select id="bonusStartMode" required><option value="now">Mulai sekarang (kunjungan baru)</option><option value="date">Pilih tanggal mulai bonus</option></select><div id="bonusStartWrap" class="hidden"><label for="bonusStart">Tanggal mulai bonus</label><input id="bonusStart" type="date" disabled><small>Kunjungan sejak pukul 00.00 WITA pada tanggal ini akan dihitung, termasuk kunjungan sebelumnya jika memilih tanggal lampau.</small></div></div><div><label for="bonusPeriod">Masa berlaku</label><select id="bonusPeriod" required><option value="unlimited">Tanpa batas waktu</option><option value="limited">Dengan batas waktu</option></select></div><div id="bonusEndWrap" class="hidden"><label for="bonusEnd">Tanggal akhir</label><input id="bonusEnd" type="date" disabled></div><div><label for="bonusRepeat">Jenis program</label><select id="bonusRepeat"><option value="true">Berulang</option><option value="false">Satu kali</option></select></div></div><div class="actions"><button type="submit" class="primary" id="bonusCreateBtn">Buat Program Bonus</button><button type="button" class="secondary" id="bonusCancelBtn">Batal</button></div></form><p id="bonusMessage" role="status"></p><div id="bonusProgramList"></div><h3>Riwayat Pembayaran Bonus</h3><button type="button" class="secondary" onclick="loadBonusReport('partner_admin')">Muat ulang riwayat</button><div id="mitraBonusReport"></div></div></div>
-<script src="data-format.js?v=3"></script>
-<script src="operations.js?v=62"></script>
+<script src="data-format.js?v=4"></script>
+<script src="operations.js?v=63"></script>
 <dialog id="bdgHelpdesk" class="bdg-help-dialog" aria-labelledby="bdgHelpdeskTitle">
 <div class="bdg-help-header"><div><h2 id="bdgHelpdeskTitle">Pusat Bantuan BDG</h2><p class="small">Layanan internal · Gratis</p></div><button type="button" id="helpdeskClose" class="secondary">Tutup</button></div>
 <div class="actions"><button type="button" id="helpdeskListTab" class="primary">Tiket Saya</button><button type="button" id="helpdeskNewTab" class="secondary">Buat Tiket</button><button type="button" id="helpdeskFaqTab" class="secondary">Panduan & FAQ</button></div>
@@ -2777,6 +2777,8 @@ function formatInput(input) {
     if (input.value !== value) input.value = value;
   }
 }
+const groupedCounts = Object.fromEntries(["visitGuestCount", "visitFinalCount", "bonusTarget", "bonusQty"]
+  .map(id => [id, bdgFormat.groupNumberInput(document.getElementById(id))]));
 document.addEventListener("focusout", event => formatInput(event.target));
 document.addEventListener("submit", event => {
   event.target.querySelectorAll("[data-bdg-format]").forEach(formatInput);
@@ -4287,8 +4289,8 @@ function resumeWaitingArrival(row) {
   visitRequestId = row.id;
   elBDG("visitPlate").value = row.plate_no;
   elBDG("visitReference").value = row.reference_code ?? "";
-  elBDG("visitGuestCount").value = row.guest_count;
-  elBDG("visitFinalCount").value = row.guest_count;
+  groupedCounts.visitGuestCount(row.guest_count);
+  groupedCounts.visitFinalCount(row.guest_count);
   elBDG("visitOrigin").value = row.guest_origin;
   enterVisitStepTwo();
 }
@@ -4374,7 +4376,7 @@ elBDG("visitHold").onclick = async () => {
   const fields = {
     plate_no:elBDG("visitPlate").value,
     reference_code:elBDG("visitReference").value,
-    guest_count:Number(elBDG("visitGuestCount").value),
+    guest_count:bdgFormat.numberValue(elBDG("visitGuestCount")),
     guest_origin:elBDG("visitOrigin").value
   };
   visitSaving = true;
@@ -4588,7 +4590,7 @@ driverIntake.form.onsubmit = async event => {
 elBDG("visitClose").onclick=()=>{if(!visitSaving&&!driverIntakeSaving)clearVisit();};
 elBDG("mitraVisitForm").onsubmit=async e=>{
  e.preventDefault();if(visitSaving||window.currentRole!=="partner_admin"||!mitraOperational||!mitraId||!selectedVisitDriver||elBDG("visitStepTwo").hidden)return;
- const count=Number(elBDG(waitingVisit ? "visitFinalCount" : "visitGuestCount").value);
+ const count=bdgFormat.numberValue(elBDG(waitingVisit ? "visitFinalCount" : "visitGuestCount"));
 
  const origin=bdgFormat.field("guest_origin",elBDG("visitOrigin").value);
  if(!Number.isInteger(count)||count<1||!origin){message("visitMessage","Lengkapi data kunjungan dengan benar.","error");return;}
@@ -5092,10 +5094,10 @@ function bonusAmountDigits(value){return String(value??"").replace(/[^0-9]/g,"")
 elBDG("bonusKind").onchange=syncBonusKind;syncBonusKind();
 function bonusWitaDate(value){const parts=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Makassar",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date(value)).map(p=>[p.type,p.value]));return parts.year+"-"+parts.month+"-"+parts.day;}
 function closeBonusEditor(){bonusEditorSession++;bonusEditing=null;bonusEditorPartner=null;elBDG("bonusCreateForm").reset();elBDG("bonusCreateForm").classList.add("hidden");syncBonusStart();syncBonusPeriod();syncBonusKind();elBDG("bonusCreateBtn").disabled=false;}
-function openBonusEditor(p=null){if(!bonusAllowed())return;closeBonusEditor();bonusEditing=p;bonusEditorPartner=mitraId;elBDG("bonusFormTitle").textContent=p?"Edit Program Bonus":"Buat Program Bonus";elBDG("bonusCreateBtn").textContent=p?"Simpan Perubahan":"Buat Program Bonus";if(p){for(const [id,value] of Object.entries({bonusName:p.name,bonusTarget:p.target_visits,bonusKind:p.reward_kind||"cash",bonusAmount:formatBonusAmountInput(p.amount),bonusGift:p.reward_name||"",bonusQty:p.reward_quantity||1,bonusDescription:p.reward_description||"",bonusStartMode:"date",bonusStart:bonusWitaDate(p.starts_at),bonusPeriod:p.ends_at?"limited":"unlimited",bonusEnd:p.ends_at?bonusWitaDate(Date.parse(p.ends_at)-1):"",bonusRepeat:String(p.repeatable)}))elBDG(id).value=value;}syncBonusStart();syncBonusPeriod();syncBonusKind();const form=elBDG("bonusCreateForm");form.classList.remove("hidden");form.scrollIntoView({block:"start",behavior:"smooth"});elBDG("bonusName").focus();}
+function openBonusEditor(p=null){if(!bonusAllowed())return;closeBonusEditor();bonusEditing=p;bonusEditorPartner=mitraId;elBDG("bonusFormTitle").textContent=p?"Edit Program Bonus":"Buat Program Bonus";elBDG("bonusCreateBtn").textContent=p?"Simpan Perubahan":"Buat Program Bonus";if(p){for(const [id,value] of Object.entries({bonusName:p.name,bonusTarget:p.target_visits,bonusKind:p.reward_kind||"cash",bonusAmount:formatBonusAmountInput(p.amount),bonusGift:p.reward_name||"",bonusQty:p.reward_quantity||1,bonusDescription:p.reward_description||"",bonusStartMode:"date",bonusStart:bonusWitaDate(p.starts_at),bonusPeriod:p.ends_at?"limited":"unlimited",bonusEnd:p.ends_at?bonusWitaDate(Date.parse(p.ends_at)-1):"",bonusRepeat:String(p.repeatable)})){if(groupedCounts[id])groupedCounts[id](value);else elBDG(id).value=value;}}syncBonusStart();syncBonusPeriod();syncBonusKind();const form=elBDG("bonusCreateForm");form.classList.remove("hidden");form.scrollIntoView({block:"start",behavior:"smooth"});elBDG("bonusName").focus();}
 elBDG("bonusAddBtn").onclick=()=>openBonusEditor();elBDG("bonusCancelBtn").onclick=closeBonusEditor;
 elBDG("bonusCreateForm").onsubmit=async e=>{e.preventDefault();if(!bonusAllowed()||bonusEditorPartner!==mitraId)return;const partner=mitraId,btn=elBDG("bonusCreateBtn"),editing=bonusEditing,session=bonusEditorSession;if(btn.disabled)return;
- const name=elBDG("bonusName").value.trim(),target=Number(elBDG("bonusTarget").value),kind=elBDG("bonusKind").value,cash=kind==="cash"||kind==="mixed",gift=kind!=="cash",amount=cash?parseBonusAmount(elBDG("bonusAmount").value):0,date=elBDG("bonusEnd").value,reward_name=gift?elBDG("bonusGift").value.trim():null,reward_quantity=gift?Number(elBDG("bonusQty").value):null,reward_description=elBDG("bonusDescription").value.trim()||null,startDate=elBDG("bonusStart").value,photoFile=elBDG("bonusPhoto").files[0];
+ const name=elBDG("bonusName").value.trim(),target=bdgFormat.numberValue(elBDG("bonusTarget")),kind=elBDG("bonusKind").value,cash=kind==="cash"||kind==="mixed",gift=kind!=="cash",amount=cash?parseBonusAmount(elBDG("bonusAmount").value):0,date=elBDG("bonusEnd").value,reward_name=gift?elBDG("bonusGift").value.trim():null,reward_quantity=gift?bdgFormat.numberValue(elBDG("bonusQty")):null,reward_description=elBDG("bonusDescription").value.trim()||null,startDate=elBDG("bonusStart").value,photoFile=elBDG("bonusPhoto").files[0];
  if(!name||!Number.isInteger(target)||target<1||target>10000||!Number.isSafeInteger(amount)||(cash&&(amount<1||amount>99999999999999))||(gift&&(!reward_name||!Number.isInteger(reward_quantity)||reward_quantity<1||reward_quantity>10000))){message("bonusMessage","Periksa nama, target dan nominal.","error");return;}
  let end=null;if(elBDG("bonusPeriod").value==="limited"&&!date){message("bonusMessage","Tanggal akhir wajib diisi.","error");return;}if(date){const d=new Date(date+"T00:00:00+08:00");d.setTime(d.getTime()+86400000);end=d.toISOString();if(d<=new Date()){message("bonusMessage","Tanggal akhir harus di masa depan.","error");return;}}
  if(elBDG("bonusStartMode").value==="date"&&!startDate){message("bonusMessage","Tanggal mulai bonus wajib diisi.","error");return;}

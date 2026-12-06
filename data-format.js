@@ -44,7 +44,58 @@ const bdgFormat = (() => {
     return title(clean);
   }
 
-  return {format, normalizeWhatsApp, field: (key, value) => format(value, byField.get(key)),
+  function groupNumber(value, decimal = false) {
+    const raw = String(value ?? "").replace(/\./g, "");
+    if (!(decimal ? /^\d*(?:,\d*)?$/ : /^\d*$/).test(raw)) return String(value);
+    const [whole, fraction] = raw.split(",");
+    const grouped = whole.replace(/^0+(?=\d)/, "").replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+    return fraction === undefined ? grouped : (grouped || "0") + "," + fraction;
+  }
+
+  function numberValue(input) {
+    const raw = input.value.replace(/\./g, "").replace(",", ".");
+    return /^\d+(?:\.\d+)?$/.test(raw) ? Number(raw) : NaN;
+  }
+
+  function groupNumberInput(input, decimal = false) {
+    const validator = document.createElement("input");
+    validator.type = "number";
+    for (const attribute of ["min", "max", "step"]) {
+      if (input.hasAttribute(attribute)) validator.setAttribute(attribute, input.getAttribute(attribute));
+    }
+    const initial = input.value;
+    input.type = "text";
+    input.inputMode = decimal ? "decimal" : "numeric";
+
+    const validate = () => {
+      validator.value = String(numberValue(input));
+      input.setCustomValidity(input.value !== "" && (!validator.value || !validator.validity.valid)
+        ? "Masukkan angka yang valid sesuai batas kolom." : "");
+    };
+    const set = value => {
+      const formatted = decimal ? String(value ?? "").replace(".", ",") : String(value ?? "");
+      input.value = groupNumber(formatted, decimal);
+      validate();
+    };
+    input.addEventListener("input", event => {
+      const previous = input.value;
+      const remaining = previous.slice(input.selectionStart ?? previous.length).replace(/\./g, "").length;
+      input.value = groupNumber(previous, decimal);
+      let caret = input.value.length;
+      let seen = 0;
+      while (caret > 0 && seen < remaining) {
+        if (input.value[--caret] !== ".") seen++;
+      }
+      if (event.inputType === "deleteContentBackward" && input.value[caret - 1] === ".") caret--;
+      input.setSelectionRange(caret, caret);
+      validate();
+    });
+    input.form?.addEventListener("reset", () => queueMicrotask(validate));
+    set(initial);
+    return set;
+  }
+
+  return {format, normalizeWhatsApp, groupNumber, groupNumberInput, numberValue, field: (key, value) => format(value, byField.get(key)),
     mark: (input, key) => {
       if (input.tagName === "INPUT" && byField.has(key)) input.dataset.bdgFormat = byField.get(key);
     }};
