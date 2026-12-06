@@ -1,9 +1,212 @@
-<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#168343"><link rel="manifest" href="./manifest.webmanifest?v=7"><link rel="apple-touch-icon" href="./bdg-app-icon-192-v7.png"><link rel="icon" href="./bdg-app-icon-192-v7.png"><title>Instal Aplikasi BDG</title><style>*{box-sizing:border-box}body{margin:0;background:#f2f5f4;color:#172b22;font:16px system-ui,sans-serif;min-height:100vh;display:grid;place-items:center;padding:22px}main{width:100%;max-width:430px;background:white;border:1px solid #dbe5de;border-radius:24px;padding:30px;text-align:center;box-shadow:0 12px 36px #17362e12}img{border-radius:24px;width:104px;height:104px;object-fit:contain}h1{font-size:25px;margin:16px 0 8px}p{line-height:1.6}button,a.action{display:block;width:100%;border:0;border-radius:12px;background:#168343;color:#fff;padding:16px;font:700 16px system-ui;text-decoration:none;cursor:pointer;margin-top:12px}a.secondary{display:block;color:#426057;margin-top:20px}#help{text-align:left;background:#f2f5f4;padding:16px;border-radius:12px;line-height:1.6}li{margin:8px 0}[hidden]{display:none!important}</style></head><body><main><img src="./bdg-app-icon-192-v7.png" alt="Logo BDG"><h1>Bali Driver &amp; Guide</h1><p>Instal aplikasi BDG di HP untuk akses Driver dan Mitra Wisata dengan lebih mudah.</p><button id="install">INSTAL APLIKASI BDG</button><p id="status" role="status"></p><section id="help" hidden><strong id="helpTitle">Cara instalasi</strong><ol id="steps"></ol></section><a class="secondary" href="./">Lanjutkan melalui browser</a></main><script>
-let promptEvent=null;const b=document.getElementById("install"),status=document.getElementById("status"),help=document.getElementById("help");const standalone=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
-function ready(){b.textContent="BUKA APLIKASI BDG";status.textContent="BDG sudah dibuka sebagai aplikasi.";help.hidden=true;}
-window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();promptEvent=e;b.textContent="INSTAL APLIKASI BDG";help.hidden=true;status.textContent="";});
-window.addEventListener("appinstalled",()=>{promptEvent=null;ready();});
-function manual(){const ios=/iPad|iPhone|iPod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);const embedded=/FBAN|FBAV|Instagram|WhatsApp|Line\//i.test(navigator.userAgent);const steps=embedded?["Buka menu browser dan pilih Buka di Chrome atau Safari.","Buka halaman ini kembali, lalu pilih Instal Aplikasi BDG."]:ios?["Buka halaman ini di Safari.","Tekan ikon Bagikan.","Pilih Tambahkan ke Layar Utama.","Tekan Tambah."]:["Buka halaman ini di Chrome atau browser yang mendukung instalasi PWA.","Tekan menu titik tiga.","Pilih Instal aplikasi atau Tambahkan ke layar utama.","Konfirmasi instalasi."];document.getElementById("steps").replaceChildren(...steps.map(t=>{const li=document.createElement("li");li.textContent=t;return li;}));help.hidden=false;status.textContent="Ikuti langkah berikut jika dialog instalasi tidak muncul.";}
-b.onclick=async()=>{if(standalone()){location.href="./";return;}if(promptEvent){const e=promptEvent;promptEvent=null;try{await e.prompt();const choice=await e.userChoice;if(choice.outcome==="accepted"){status.textContent="Permintaan instalasi diterima.";b.textContent="BUKA BDG";b.onclick=()=>location.href="./";}else manual();}catch{manual();}}else if(b.textContent==="BUKA APLIKASI BDG"){location.href="./";}else manual();};
-if(standalone())ready();if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
-</script></body></html>
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0d0d0d">
+<link rel="manifest" href="./manifest.webmanifest?v=7">
+<link rel="icon" href="./bdg-app-icon-192-v7.png">
+<link rel="apple-touch-icon" href="./bdg-app-icon-192-v7.png">
+<title>Bali Driver &amp; Guide · Instal dan Daftar</title>
+<style>
+:root{color-scheme:light;--ink:#0d0d0d;--wine:#751414;--red:#8e2316;--gold:#9e7f0e;--cream:#f6f4ee;--heading:#241b18;--muted:#403b37;--line:#ded8cc}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--cream);color:var(--heading);font:16px/1.55 system-ui,sans-serif}
+a{color:inherit}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:4px}
+img{max-width:100%;display:block}
+.wrap{width:min(1120px,calc(100% - 48px));margin:auto}
+header{background:var(--ink);color:#fff;border-bottom:1px solid var(--gold)}
+header .btn.outline{border-color:var(--gold);color:#fff}
+header .wrap{min-height:76px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:780}
+.brand img{width:43px;border-radius:11px}
+.btn{font:inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:.55rem;padding:11px 19px;border-radius:9px;text-decoration:none;font-weight:750;border:1px solid transparent}
+.hero #installStatus:empty{display:none}.hero #installStatus{margin:12px 0 0}.btn.light,.hero a[href="#instal"]{background:var(--wine);border-color:#c05a45;color:#fff}
+.btn.outline{border-color:currentColor}
+.hero a[href="#daftar"]{background:rgba(13,13,13,.24);border-color:#e5d8b5;color:#fff}
+.btn.dark{background:var(--red);color:#fff}
+.hero{overflow:hidden;background:radial-gradient(ellipse at 82% 48%,#751414 0%,#381512 30%,#0d0d0d 72%);color:#fff}
+.hero .hero-brand{margin:0 0 12px;color:#f3d981;font-size:.78rem;font-weight:750;text-transform:uppercase;letter-spacing:.12em}
+.hero .wrap{padding:60px 0;display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:44px}
+h1,h2,h3,p{margin:0}
+h1,h2{line-height:1.05;letter-spacing:-.045em}
+h1{font-size:clamp(2.6rem,5.9vw,5.05rem);max-width:12ch}
+h2{font-size:clamp(1.9rem,4vw,3.1rem)}
+.hero p{color:#fff;margin:18px 0 25px;max-width:36ch}
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+.visual{height:305px;border-radius:20px;box-shadow:0 18px 45px rgba(0,0,0,.32);overflow:hidden;position:relative;background:var(--ink) url("./bdg-panorama.webp") center / cover no-repeat;display:grid;place-items:center;isolation:isolate}
+.visual::before{content:"";position:absolute;inset:0;background:linear-gradient(135deg,#0d0d0d80,#0d0d0d10);z-index:-1}
+.app-tile{display:grid;gap:12px;justify-items:center;font-weight:750;color:white;text-shadow:0 1px 7px #000;padding:24px}
+.app-tile img{width:104px;border-radius:26px;box-shadow:0 12px 36px #0d0d0d75}
+section{padding:52px 0}
+section h2{margin-bottom:20px;color:var(--heading)}
+section h2 span{color:var(--wine)}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.card{background:#fff;border:1px solid var(--line);border-top:3px solid var(--wine);border-radius:17px;padding:24px;min-width:0}
+.card h3{font-size:1.23rem;line-height:1.2}
+.card p{margin:7px 0 15px;color:var(--muted)}
+.platform{position:relative}
+.platform[data-match=true]{border-color:var(--wine);box-shadow:0 0 0 1px var(--wine)}
+.symbol{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:11px;background:#f4e8d4;color:var(--wine);margin-bottom:12px;font-size:1.3rem}
+details{border-top:1px solid var(--line);padding:9px 0}
+summary{cursor:pointer;font-weight:710}
+ol{margin:8px 0 2px;padding-left:1.3rem;color:var(--muted)}
+li+li{margin-top:4px}
+.tip{margin-top:14px;background:#eee8dc;border-radius:9px;padding:10px 12px;font-size:.88rem;color:var(--muted)}
+#daftar{background:var(--cream);border-top:1px solid var(--line)}
+.qr-card{display:grid;grid-template-columns:1fr 132px;align-items:center;gap:15px}
+.qr-card img{width:132px;image-rendering:pixelated;border:1px solid var(--line);border-radius:10px}
+footer{padding:22px 0;color:var(--muted);font-size:.9rem}
+footer a{color:var(--wine)}
+.app-tile span{background:rgba(13,13,13,.86);padding:3px 10px;border-radius:6px}
+@media(max-width:759.98px){
+.hero .wrap,.cards{grid-template-columns:1fr}
+.hero .wrap{gap:24px;padding:38px 0}
+.visual{height:183px}
+.app-tile img{width:69px;border-radius:18px}
+section{padding:34px 0}
+.wrap{width:calc(100% - 32px)}
+header .wrap{min-height:63px;gap:8px}
+header .brand{gap:8px;min-width:0;font-size:.9rem}
+header .brand img{width:34px;height:auto;flex:none}
+header .btn{flex:none;font-size:.85rem}
+.qr-card{grid-template-columns:minmax(0,1fr) 104px}
+.card{padding:17px}
+.btn{padding:9px 13px}
+}
+@media(max-width:355px){.brand span{max-width:13ch;line-height:1.15}.qr-card{grid-template-columns:1fr}}
+
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<a class="brand" href="./"><img src="./bdg-app-icon-192-v7.png" alt="" width="43" height="43"><span>Bali Driver &amp; Guide</span></a>
+<a class="btn outline" href="./">Masuk ke BDG</a>
+</div></header>
+<main>
+<div class="hero"><div class="wrap">
+<div>
+<p class="hero-brand">Bali Driver &amp; Guide</p>
+<h1>BDG di HP dan komputer Anda.</h1>
+<p>Instal Bali Driver &amp; Guide untuk membuka aplikasi langsung dari layar utama HP atau menu Start di Windows.</p>
+<div class="actions">
+  <button class="btn light" id="installButton" type="button" hidden>Instal BDG</button>
+  <a class="btn outline" href="#instal">Cara Instal BDG ↓</a>
+  <a class="btn outline" href="#daftar">Daftar Akun</a>
+</div>
+<p id="installStatus" role="status"></p>
+</div>
+<div class="visual" role="img" aria-label="Panorama Bali dengan ikon aplikasi BDG">
+<div class="app-tile"><img src="./bdg-app-icon-192-v7.png" alt="" width="104" height="104"><span>Bali Driver &amp; Guide</span></div>
+</div>
+</div></div>
+<section id="instal"><div class="wrap">
+<h2>Pilih <span>perangkat</span> Anda</h2>
+<div class="cards">
+<article class="card platform" id="hp">
+<div class="symbol" aria-hidden="true">▯</div>
+<h3>Instal di HP</h3><p>Pilih panduan untuk perangkat Anda.</p>
+<details id="android"><summary>Android · Chrome</summary><ol>
+<li>Buka <a href="./">BDG</a> lewat Chrome.</li>
+<li>Tekan menu titik tiga, lalu pilih <strong>Tambahkan ke layar utama</strong> atau <strong>Instal aplikasi</strong>.</li>
+<li>Konfirmasi, lalu buka ikon BDG dari layar utama.</li>
+</ol></details>
+<details id="iphone"><summary>iPhone · Safari</summary><ol>
+<li>Buka <a href="./">BDG</a> lewat Safari.</li>
+<li>Tekan <strong>Bagikan</strong>, lalu pilih <strong>Tambahkan ke Layar Utama</strong>.</li>
+<li>Aktifkan <strong>Buka sebagai App Web</strong> jika tersedia, lalu tekan <strong>Tambah</strong>.</li>
+</ol></details>
+</article>
+<article class="card platform" id="windows">
+<div class="symbol" aria-hidden="true">▣</div>
+<h3>Instal di Windows</h3><p>Buka BDG di browser, lalu ikuti panduannya.</p>
+<details id="chrome"><summary>Google Chrome</summary><ol>
+<li>Buka <a href="./">BDG</a> lewat Chrome.</li>
+<li>Klik ikon instal di bilah alamat jika tersedia. Atau buka <strong>Menu titik tiga → Transmisikan, simpan, dan bagikan → Instal halaman sebagai aplikasi</strong>.</li>
+<li>Klik <strong>Instal</strong>, lalu buka BDG dari menu Start.</li>
+</ol></details>
+<details id="edge"><summary>Microsoft Edge</summary><ol>
+<li>Buka <a href="./">BDG</a> lewat Edge.</li>
+<li>Buka menu titik tiga, lalu pilih <strong>Alat lainnya → Aplikasi → Instal situs ini sebagai aplikasi</strong>.</li>
+<li>Klik <strong>Instal</strong>, lalu buka BDG dari menu Start.</li>
+</ol></details>
+</article>
+</div>
+<p class="tip">Jika membuka tautan dari WhatsApp atau Instagram, buka kembali halaman BDG di Chrome, Edge, atau Safari untuk menginstal.</p>
+</div></section>
+<section id="daftar"><div class="wrap">
+<h2>Daftar akun <span>BDG</span></h2>
+<div class="cards">
+<article class="card qr-card">
+<div><h3>Daftar sebagai Driver</h3><p>Verifikasi email dan lengkapi profil Driver.</p><a class="btn dark" href="./?register=driver">Daftar Driver →</a></div>
+<img src="data:image/png;base64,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" alt="QR pendaftaran Driver BDG" width="132" height="132">
+</article>
+<article class="card qr-card">
+<div><h3>Daftar sebagai Mitra</h3><p>Verifikasi email. Akses penuh dibuka setelah persetujuan Admin BDG.</p><a class="btn dark" href="./?register=mitra">Daftar Mitra →</a></div>
+<img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQgAAAEICAYAAACj9mr/AAAAAklEQVR4AewaftIAAAgzSURBVO3ByQ0cSRAEQY/E6K9yLAWofBTQc5DrZukfSNLBIEmLQZIWgyQtBklaDJK0GCRpMUjSYpCkxSBJi0GSFoMkLQZJWgyStBgkaTFI0mKQpMUgSYtBkhaDJC0GSVoMkrQYJGkxSNJikKTFIEmLFx+ShL9NW24lYdOWkyQ8pS23kvAvacutJPxt2vJugyQtBklaDJK0GCRpMUjSYpCkxYsf0JZvSsJT2vKktpwk4SQJn9CWW0k4acuvass3JeGbBklaDJK0GCRpMUjSYpCkxYsfloSntOVJSbjVlpO2bJJwoy23knArCU9JwqYtvyoJT2nLLxokaTFI0mKQpMUgSYtBkhaDJC1e6FFtuZWETVtuJGHTllttuZWEG23ZJOGkLXq/QZIWgyQtBklaDJK0GCRp8UKPSsInJOGkLZsknLRlk4RbbbmRhE1bTpKwaYueMUjSYpCkxSBJi0GSFoMkLV78sLb8bdpyKwmbJJy05SQJt5KwactTknDSlltt2SThpC1Pasu/bpCkxSBJi0GSFoMkLQZJWgyStHjxA5Lwf5CEk7ZskvCUtpwk4VYSNm15ShJO2vIJSfg/GyRpMUjSYpCkxSBJi0GSFukf6FoSbrXlJAmbttxIwq22fFMSNm3R9wyStBgkaTFI0mKQpMUgSYtBkhYvPiQJm7acJOGb2rJpy60knLTlVhJO2rJJwq0knLTlKW15UhJO2rJJwje15RcNkrQYJGkxSNJikKTFIEmLFz8gCSdtuZWEW205ScKmLSdJeFISTtpyqy0nSdi05SQJn9CWkyRs2vIJbTlJwlOSsGnLuw2StBgkaTFI0mKQpMUgSYtBkhYvPqQtmyS8W1s2Sfg/SMIntOVGEm61ZZOEW225lYSTtpwkYZOEk7Z80yBJi0GSFoMkLQZJWgyStEj/4AOScKstmyTcaMutJNxqyzclYdOWb0rCJ7TlJAmbttxKwlPacpKETVvebZCkxSBJi0GSFoMkLQZJWgyStHjxA9ryTUl4ShJutWWThJO2nLRlk4STttxKwqYtJ205ScKmLd+UhKe05VZbvmmQpMUgSYtBkhaDJC0GSVq8+GFJ2LTlRhI2bTlJwqYtt5LwlCQ8JQmbtpy05VYSTtpyKwmbttxKwklbbiXhJAlPasu7DZK0GCRpMUjSYpCkxSBJixcf0pZNEm4l4SlJeEoSNm05ScKmLSdJuNWWW0l4SltuJeGkLZ+QhE1b3q0t3zRI0mKQpMUgSYtBkhaDJC0GSVq8EG15Sls2SThpyyYJ75aETVtOknArCbfacisJT2nLJ7TlFw2StBgkaTFI0mKQpMUgSYsXH5KETVu+KQknbXlSW57Slqe0ZZOEk7ZsknDSlltJuNWWkyRs2nKShFtteUoSNm15t0GSFoMkLQZJWgyStBgkaTFI0uLFD0vCrbbcastJEjZtuZWEd0vCpi0nSbiVhFtJOGnLpi0nSbjVlk0SbrXlJAn/ikGSFoMkLQZJWgyStBgkafHih7Vlk4QbSbjVlk0STtryTW3ZJOGkLZsknLTlVhJuJeGkLU9qy0kSNkk4actJEm615ZsGSVoMkrQYJGkxSNJikKTFIEmLFz8sCZ/Qln9FEjZtOUnCrSR8QltuJeGkLZskPCUJT0nCpi3vNkjSYpCkxSBJi0GSFoMkLV58SFtuteVWEk7asknCrbacJGHTlpMk3ErCJ7TlKUk4ScK3teVWEm60ZZOEXzRI0mKQpMUgSYtBkhaDJC3SP/iAJDypLTeSsGnLU5LwpLacJOGkLZsknLTlVhI2bXm3JGzacpKEW225lYRbbTlJwqYt7zZI0mKQpMUgSYtBkhaDJC0GSVq8+AFtuZWEk7actGWThJO2bJJw0pZvSsKtJGza8pQknLTlVlue1JZbSbjRlk0STtryTYMkLQZJWgyStBgkaTFI0iL9gw9IwqYtt5Jwoy23kvCktrxbEm615ZuScKstn5CETVtOknCrLSdJ2LTl3QZJWgyStBgkaTFI0mKQpMUgSYsXPywJt9pyKwknbXlSEk7asknCNyXhpC1PacsmCSdJ+LYknLTlVhJ+0SBJi0GSFoMkLQZJWgyStEj/QNeScNKWW0nYtOUkCbfa8pQkfEJbbiXhpC1PSsJJW06S8KS2vNsgSYtBkhaDJC0GSVoMkrQYJGnx4kOS8Ldpy6Ytt5Jw0pZNEp6ShFttudWWG0m4lYQnJeGkLZ/Qll80SNJikKTFIEmLQZIWgyQt0j/4gCRs2vJNSThpyyYJJ225lYRNW56ShJO2PCkJv6gtT0rCN7Xl3QZJWgyStBgkaTFI0mKQpMUgSYsXPywJT2nLJyRh05ZvastTknCrLSdJ2LTlVhJOkvBNbdkk4RcNkrQYJGkxSNJikKTFIEmLF/qYJDwlCd/UlltJOGnLJgknbdm05SQJm7bcSsJJW2615SQJ3zRI0mKQpMUgSYtBkhaDJC1e6OvasknCjbZ8WxJO2nKShE1bbiXhVhJuteUkCbfactKWbxokaTFI0mKQpMUgSYtBkhaDJC1e/LC2/Kq2/KIkbNpykoRNW06ScCsJt5Jw0pZNW06ScKstmyT86wZJWgyStBgkaTFI0mKQpMWLH5CEv00STtqyScIvassmCSdt2SThpC23knCShCe15SQJm7acJOGkLZsknLTlmwZJWgyStBgkaTFI0mKQpMUgSYv0DyTpYJCkxSBJi0GSFoMkLQZJWgyStBgkaTFI0mKQpMUgSYtBkhaDJC0GSVoMkrQYJGkxSNJikKTFIEmLQZIWgyQtBklaDJK0GCRpMUjS4j9NtQFYLv0LjgAAAABJRU5ErkJggg==" alt="QR pendaftaran Mitra BDG" width="132" height="132">
+</article>
+</div>
+</div></section>
+</main>
+<footer><div class="wrap">Bali Driver &amp; Guide · <a href="./privacy.html">Kebijakan Privasi</a></div></footer>
+<script>
+const agent = navigator.userAgent;
+const ios = /iPhone|iPad|iPod/i.test(agent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const platform = ios ? "iphone" : /Android/i.test(agent) ? "android" : /Edg\//.test(agent) ? "edge" : "chrome";
+const guide = document.getElementById(platform);
+guide.open = true;
+guide.closest(".platform").dataset.match = "true";
+
+const install = document.getElementById("installButton");
+const status = document.getElementById("installStatus");
+const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+let installPrompt = null;
+
+function useInstalledApp() {
+  installPrompt = null;
+  install.textContent = "Buka BDG";
+  install.hidden = false;
+  status.textContent = "BDG sudah dibuka sebagai aplikasi.";
+}
+if (standalone()) useInstalledApp();
+
+window.addEventListener("beforeinstallprompt", event => {
+  event.preventDefault();
+  if (standalone()) return;
+  installPrompt = event;
+  install.hidden = false;
+});
+window.addEventListener("appinstalled",useInstalledApp);
+
+install.onclick = async () => {
+  if (standalone() || install.textContent === "Buka BDG") {
+    location.href = "./";
+    return;
+  }
+  if (!installPrompt) return;
+  const prompt = installPrompt;
+  installPrompt = null;
+  install.disabled = true;
+  try {
+    await prompt.prompt();
+    if ((await prompt.userChoice).outcome === "accepted") {
+      install.textContent = "Buka BDG";
+      status.textContent = "Permintaan instalasi diterima.";
+    } else if (!standalone()) {
+      install.hidden = true;
+      status.textContent = "Panduan instalasi tersedia di bawah.";
+    }
+  } catch {
+    install.hidden = true;
+    status.textContent = "Ikuti panduan instalasi di bawah.";
+  } finally {
+    install.disabled = false;
+  }
+};
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
+</script>
+</body>
+</html>
