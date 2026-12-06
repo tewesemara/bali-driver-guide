@@ -1,0 +1,73 @@
+# Audit kesiapan produksi Bali Driver & Guide
+
+Audit tahap P0 pada 6 Desember 2026 WITA. Status rilis **tertahan**.
+
+## Kondisi awal dan temuan
+
+- GitHub `main` menunjuk ke `b4a5cd1606d6d61d38ccfcd09c1bef6ad15a1bee`. Konten publik Hostinger yang diperiksa (`index.html`, `install.html`, `operations.js`, `data-format.js`, manifest dan service worker) identik dengan commit `fabd212c1730917ac207010574bec56d4c090655` di `deploy/driver-kingdombali`. Waktu terakhir modifikasi HTML yang dilaporkan Hostinger adalah 5 Desember 2026 pukul 20.20 WITA. hPanel mengonfirmasi commit tersebut sebagai deployment terakhir yang selesai pada 5 Desember 2026 pukul 20.20 WITA.
+- Branch deployment memuat perbaikan inisialisasi login dan rangkaian perubahan frontend yang belum masuk ke `main`. Branch itu juga tidak memuat sumber `supabase/functions/partner-public-onboarding/index.ts` yang terdapat di `main`. Supabase mencatat fungsi tersebut aktif pada versi 9. Kesesuaian kode fungsi aktif dengan GitHub perlu diverifikasi.
+- Reproduksi Chromium terhadap HTML dan aset produksi dengan Auth disimulasikan menunjukkan bahwa alamat email tidak valid mencapai endpoint pemulihan dan klik ganda memicu dua permintaan.
+- Suite browser mock untuk `main` berhenti saat field editor Driver menampilkan nama dengan spasi yang sudah dinormalisasi. Asersi mengharapkan spasi ganda. Pada versi yang cocok dengan Hostinger, suite berhenti saat kontrol “Segarkan status Mitra” tidak ditemukan dalam pratinjau Owner. Keduanya berasal dari asersi yang tertinggal dari perubahan normalisasi nama dan desain pratinjau hanya baca. Setelah diperbarui, suite menemukan bug onboarding Mitra yang dicatat di bawah.
+- HTTPS memberi HTTP 200 melalui curl. Navigasi Chromium langsung dari lingkungan audit mengalami `ERR_CERT_AUTHORITY_INVALID`. Chrome Cloud terkelola berhasil menampilkan layar login melalui HTTPS. Pengujian interaksi pemulihan memakai salinan lokal dan simulasi Auth. Status rantai sertifikat dari perangkat pelanggan belum diverifikasi.
+- Pemeriksaan statis pola kredensial umum pada snapshot kedua branch tidak menemukan kecocokan. Pemeriksaan pola kredensial pada seluruh ref yang tersedia menemukan satu fixture uji Midtrans di riwayat. Pemeriksaan 478 blob tidak menemukan JWT dengan pola yang diperiksa. Secret di environment produksi dan backend belum diverifikasi.
+- Backup kode lokal berupa Git bundle seluruh ref yang diambil dan riwayatnya. `git bundle verify` lulus dan clone uji dari bundle memulihkan commit `main` yang dicatat. Backup database yang dapat dipulihkan dan arsip lengkap Hostinger belum terverifikasi.
+
+## Perbaikan dalam draft
+
+`index.html` memvalidasi email ketika pengguna meminta reset password, menampilkan status pemrosesan, serta menonaktifkan tombol selama permintaan berjalan. Tombol aktif kembali setelah sukses atau gagal. Pesan konfirmasi pendaftaran Mitra memakai istilah Admin BDG. Penyimpanan password baru kini memakai batas minimum 8 karakter dan maksimum 72 byte yang selaras dengan onboarding serta menolak submit kedua selama permintaan berjalan. `index.html` juga membuka formulir Tambah Objek Wisata untuk Admin Mitra terverifikasi yang belum terhubung ke objek wisata. Sebelumnya, tombol terlihat ketika keanggotaan kosong, tetapi aturan navigasi menyembunyikan formulir dan tombol simpan tetap nonaktif. Setelah objek wisata dibuat dengan status pending, aturan lama untuk dua menu operasional tetap berlaku.
+
+`sw.js` meminta dokumen navigasi dari jaringan tanpa menyimpannya di cache HTTP browser. Halaman cadangan saat offline tetap tersedia.
+
+`tests/browser.py` menyelaraskan simulasi pratinjau Owner, tahap pendaftaran Driver, konfirmasi email, dan kunjungan dua tahap dengan antarmuka kandidat. Kasus regresi memeriksa onboarding Mitra, menu pending, persetujuan Driver, normalisasi plat, serta satu permintaan ketika aksi simpan atau reset diklik dua kali. Perubahan database dan migrasi nihil.
+
+## Supabase Advisor dan integritas
+
+Angka setelah perbaikan frontend berasal dari pemeriksaan ulang terhadap database produksi. Kandidat frontend masih dalam draft.
+
+| Advisor | Temuan aktual saat audit | Setelah perbaikan frontend |
+| --- | --- | --- |
+| Security | 15 fungsi SECURITY DEFINER dapat dipanggil pengguna masuk, 13 tabel privat ber-RLS tanpa policy, 1 peringatan perlindungan kata sandi bocor | Jumlah sama pada pemeriksaan ulang produksi |
+| Performance | 27 foreign key tanpa indeks pendukung, 4 temuan evaluasi RLS, 9 temuan multiple permissive policies, 4 indeks belum tercatat dipakai | Jumlah sama pada pemeriksaan ulang produksi |
+| Health | 0 temuan | Belum diukur ulang |
+
+Proyek `wssbbcygkikepyhzudvf` berstatus `ACTIVE_HEALTHY`. Katalog Postgres menunjukkan 45 foreign key di `public` dan 19 di `bdg_private`, semuanya berstatus tervalidasi. Ini merupakan hasil inspeksi katalog. Kueri agregat tidak menemukan nomor WhatsApp Driver tidak valid atau ganda setelah normalisasi, kunjungan dengan lebih dari satu catatan komisi, atau bonus ganda per program, Driver, dan siklus. Relasi yang tidak dilindungi foreign key belum diperiksa. Pemeriksaan statis fungsi persetujuan Mitra mengonfirmasi pemeriksaan peran Admin dan status pending. Isolasi antar akun masih perlu dibuktikan dengan sesi uji Supabase. Log agregat 24 jam mencatat dua entri Postgres dengan tingkat error. Penyebab dan dampaknya belum diverifikasi.
+
+Pemeriksaan ulang mencakup 27 foreign key pada 20 tabel. Median dan ukuran heap terbesar tabel yang ditandai sama-sama 8 KiB. Statistik saat ini belum menunjukkan alasan untuk menerapkan migrasi indeks sekaligus. Prioritaskan evaluasi indeks `bdg_bonus_payments(driver_id)` ketika laporan bonus bertambah karena indeks unik yang ada berawalan `program_id`. Evaluasi juga `driver_claims(user_id)` berdasarkan rencana eksekusi pada volume representatif. Indeks unik `commission_records(visit_id)` sudah mendukung pencarian maksimum satu komisi per kunjungan. Indeks yang ditandai belum digunakan dipertahankan. Waktu pengamatan statistik belum cukup untuk menyimpulkan bahwa indeks aman dihapus.
+
+Katalog produksi juga mengonfirmasi batas unik untuk satu komisi per kunjungan, satu bonus per program, Driver, dan siklus, serta satu pencatatan kunjungan per Mitra dan ID permintaan. Batas ini melengkapi pengujian klik ganda pada antarmuka.
+
+[Security Advisor](https://supabase.com/dashboard/project/wssbbcygkikepyhzudvf/advisors/security) · [Performance Advisor](https://supabase.com/dashboard/project/wssbbcygkikepyhzudvf/advisors/performance)
+
+## Hasil pengujian
+
+| Pengujian | Status | Bukti atau batasan |
+| --- | --- | --- |
+| HTTPS publik dan pencocokan aset Hostinger | PASS | HTTP 200 via curl dan enam aset identik |
+| Layar login pada URL produksi melalui Chrome Cloud | PASS | Form login tampil melalui HTTPS. Pemeriksaan ini berhenti sebelum autentikasi |
+| Format dan idempotensi data | PASS | 25 contoh pada suite Node |
+| Validasi request dan preflight fungsi Edge | PASS | Empat handler disimulasikan pada suite Node |
+| Form permintaan pemulihan dan klik ganda | PASS | Chromium lokal dengan Auth disimulasikan, satu permintaan untuk klik ganda dan nol untuk email tidak valid. Snapshot produksi mengirim dua permintaan untuk klik ganda |
+| Simpan password baru dan rotasi password sementara Mitra | PASS | Simulasi handler menolak password pendek, input di atas 72 byte dan konfirmasi berbeda. Submit berulang hanya memicu satu panggilan backend |
+| Suite browser berbasis mock pada kandidat | PASS | Owner, Admin Owner, Mitra, dan Driver pada lebar 1.440, 768, dan 390 piksel di Chromium |
+| Login Admin BDG, Mitra, dan Driver, sesi, logout, Google | BLOCKED | Belum diuji dengan akun terisolasi |
+| Registrasi Driver hingga aktif, registrasi Mitra hingga disetujui, konfirmasi, dan reset lewat email | BLOCKED | Pengiriman SMTP dan penerimaan di kotak masuk uji belum terverifikasi |
+| Mitra pending dengan dua akses dan isolasi antar akun | BLOCKED | Verifikasi otorisasi backend dengan peran uji belum dijalankan |
+| Pendaftaran Driver oleh Mitra, pencarian duplikat, persetujuan Driver dan koreksi data | BLOCKED | Alur end-to-end belum dijalankan |
+| Kunjungan, komisi hingga dibayar, visibilitas Driver, bonus dan pencegahan transaksi ganda | BLOCKED | Alur transaksi menggunakan akun terisolasi belum dijalankan |
+| Dashboard dan laporan Admin BDG, Mitra, dan Driver, Excel dan QR | BLOCKED | Pengujian menyeluruh belum dijalankan |
+| Langganan dan Midtrans sandbox | BLOCKED | Akses sandbox dan pengujian callback belum terverifikasi |
+| Helpdesk dan AI | BLOCKED | Pengujian menyeluruh dan isolasi data belum dijalankan |
+| Manifest, ikon dan navigasi PWA | PASS | Chromium mengaktifkan service worker kandidat, memeriksa ikon 192×192 dan 512×512, menampilkan halaman offline, lalu memuat ulang halaman instalasi ketika kembali online. Cache Storage tetap kosong pada alur ini |
+| Tujuan QR yang dikonfigurasi | PASS | Keempat tujuan aktif untuk Driver, Mitra, BDG dan instalasi mengarah ke domain produksi. Diperiksa melalui konfigurasi baca-saja. Pemindaian kode cetak dan pencatatan kunjungan QR belum diuji |
+| Instalasi PWA pada Android, iPhone, Windows dan logout setelah sesi nyata | BLOCKED | Memerlukan perangkat target dan akun uji. Hostinger menyajikan manifest publik sebagai `text/plain` dan worker dengan masa cache HTTP tujuh hari. Verifikasi MIME manifest dan kebijakan cache worker di hPanel sebelum rilis |
+| Chrome, Edge, Firefox, Safari dan performa sebelum/sesudah | BLOCKED | Pengujian yang selesai menggunakan Chromium lokal. Pengukuran performa belum dilakukan |
+
+## Deployment dan rollback
+
+Versi publik yang teramati cocok dengan `fabd212c1730917ac207010574bec56d4c090655` untuk aset yang dibandingkan. Kandidat perbaikan belum diterapkan ke Hostinger. Akses hPanel terverifikasi melalui sesi browser yang diberikan pemilik. Dashboard situs `driver.kingdombali.com` menunjukkan repositori `tewesemara/bali-driver-guide`, branch `deploy/driver-kingdombali`, document root `public_html`, dan deploy otomatis nonaktif. Gunakan sesi hPanel yang masih aktif, koneksi GitHub repositori BDG, dan koneksi Supabase proyek `wssbbcygkikepyhzudvf` untuk pekerjaan lanjutan. Verifikasi restore point Supabase dan pengujian alur utama dengan akun terisolasi masih tertunda. Draft ini memakai branch yang cocok dengan versi publik agar perubahan pemulihan akun dapat ditinjau tersendiri. Sinkronisasi dengan `main` memerlukan review terpisah atas file aplikasi, fungsi Edge dan draft SQL yang berbeda.
+
+Jika rilis berikutnya menimbulkan regresi, kembalikan arsip situs yang sudah diverifikasi ke document root `driver.kingdombali.com`, cocokkan kembali aset ke commit tercatat, lalu uji login dan transaksi utama. Untuk kandidat frontend ini, rollback tidak membutuhkan pemulihan database. Pemulihan database produksi di masa depan memerlukan verifikasi titik pemulihan dan penilaian terhadap transaksi setelah titik tersebut.
+
+## Pemeliharaan dan kelayakan komersial
+
+Prioritaskan backup Supabase dan Hostinger, pengujian end-to-end dengan akun terisolasi, validasi email dari pengirim BDG hingga kotak masuk uji, dan audit hak akses setiap fungsi SECURITY DEFINER serta isolasi antar peran. Evaluasi indeks berdasarkan penggunaan dan ukuran tabel. Verifikasi kelayakan biaya sebelum mengaktifkan perlindungan kata sandi bocor jika paket memerlukannya. Kelayakan komersial belum dapat dikonfirmasi sampai pengujian P0, alur transaksi dan rollback terverifikasi.
