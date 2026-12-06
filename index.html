@@ -691,6 +691,8 @@ body > header h2 {font-weight:800;}
 #dashboardStats .stat-card {min-height:112px;display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:6px 10px;}
 #dashboardStats .stat-card::before {grid-row:1 / 3;margin:0;background:#c8102e;color:#fff;content:"▦";}
 #dashboardStats .stat-card:nth-child(even)::before {background:#ffc107;color:#191919;}
+#totalCommission { font-size:clamp(18px, 2.15vw, 28px); white-space:nowrap; }
+#ownerCommissionArchive summary { cursor:pointer; font-weight:700; }
 #dashboardStats .stat-value {margin:0;grid-column:2;}
 .stat-card {background:linear-gradient(165deg,#fff 86%,#ffc107 87%,#287451 91%,#146a32 100%);box-shadow:0 3px 8px #0002;}
 #dashboardStats .stat-card:nth-child(1){order:0} #dashboardStats .stat-card:nth-child(5){order:1} #dashboardStats .stat-card:nth-child(6){order:2} #dashboardStats .stat-card:nth-child(7){order:3} #dashboardStats .stat-card:nth-child(2),#dashboardStats .stat-card:nth-child(3),#dashboardStats .stat-card:nth-child(4){order:4}
@@ -1115,6 +1117,12 @@ dialog.bdg-profile-correction { width:min(34rem, calc(100vw - 2rem)); max-height
         </div>
 
       </div>
+
+      <details id="ownerCommissionArchive" class="card hidden">
+        <summary id="ownerCommissionArchiveSummary">Komisi Arsip</summary>
+        <p id="ownerCommissionBreakdown"></p>
+        <div id="ownerCommissionArchiveRows"></div>
+      </details>
 
       <div id="staffCorrectionNotices" aria-live="polite"></div><div id="statsMessage" class="small" style="margin-bottom:15px"></div><div class="executive-shortcuts"><button type="button" onclick="showPage('page-drivers')">Kelola Driver →</button><button type="button" onclick="showPage('page-partners')">Kelola Mitra →</button><button type="button" onclick="showPage('page-commissions')">Kelola Komisi →</button><button type="button" onclick="showPage('page-reports')">Laporan →</button></div>
 
@@ -1728,7 +1736,10 @@ function showPage(pageId) {
   if (pageId === "page-bonus-report") {if(window.currentRole!=="owner")return;loadBonusReport("owner");}
   if (pageId === "page-qr") {if(window.currentRole!=="owner")return;loadOwnerQr();}
   if (pageId === "page-subscriptions") {if(window.currentRole!=="owner")return;loadSubscriptionControls("owner");}
-  if (pageId === "page-dashboard") loadCorrectionNotices();
+  if (pageId === "page-dashboard") {
+    loadCorrectionNotices();
+    loadDashboardStats();
+  }
   if (pageId === "page-profile-corrections") loadProfileCorrectionReview();
   if (pageId === "page-claims") staffClaims.reload();
   if (pageId === "page-visits") ownerVisits.reload();
@@ -2298,15 +2309,20 @@ async function checkAdmin(user) {
   }
 
   await loadDrivers();
-  await loadDashboardStats();
 
   return true;
 }
 
 /* MEMUAT STATISTIK DASHBOARD OWNER DAN ADMIN OWNER */
 
+let dashboardStatsVersion = 0;
 async function loadDashboardStats() {
-  if (!["owner", "admin_owner"].includes(window.currentRole)) return;
+  const role = window.currentRole;
+  if (!["owner", "admin_owner"].includes(role)) return;
+  const version = ++dashboardStatsVersion;
+  const current = () => window.currentRole === role && version === dashboardStatsVersion;
+  const archive = document.getElementById("ownerCommissionArchive");
+  archive.classList.add("hidden");
 
   const statsMessage = document.getElementById("statsMessage");
   statsMessage.textContent = "Memuat statistik dashboard...";
@@ -2322,10 +2338,13 @@ async function loadDashboardStats() {
         .from("visits")
         .select("id", { count: "exact", head: true }),
 
-      operationPages(() => db.from("commission_records").select("id,amount").order("id"))
+      operationPages(() => db.from("commission_records").select(role === "owner"
+        ? "id,amount,status,drivers(erased_at),partners(erased_at),visits!commission_records_visit_id_fkey(visit_date,reference_code)"
+        : "id,amount").order("id"))
 
     ]);
 
+    if (!current()) return;
     if (partners.error) throw partners.error;
     if (visits.error) throw visits.error;
 
@@ -2345,14 +2364,38 @@ async function loadDashboardStats() {
     document.getElementById("totalCommission").textContent =
       formatRupiah(totalCommission);
 
+    if (role === "owner") renderDashboardCommissionArchive(commissions, totalCommission);
     statsMessage.textContent = "Statistik berhasil diperbarui.";
 
   } catch (error) {
+    if (!current()) return;
     console.error("Gagal memuat statistik:", error);
 
     statsMessage.textContent =
       "Sebagian statistik belum dapat dimuat: " + error.message;
   }
+}
+
+function renderDashboardCommissionArchive(commissions, total) {
+  const archived = commissions.filter(row => row.drivers?.erased_at || row.partners?.erased_at);
+  const archivedTotal = archived.reduce((sum, row) => sum + Number(row.amount || 0), 0);
+  document.getElementById("ownerCommissionArchiveSummary").textContent =
+    "Komisi Arsip · " + formatRupiah(archivedTotal) + " · " + archived.length + " catatan";
+  document.getElementById("ownerCommissionBreakdown").textContent =
+    "Komisi di luar arsip " + formatRupiah(total - archivedTotal) + " · Total keseluruhan " + formatRupiah(total);
+  const rows = document.getElementById("ownerCommissionArchiveRows");
+  if (!archived.length) {
+    rows.replaceChildren(operationNode("p", "Belum ada komisi arsip."));
+  } else {
+    archived.sort((a, b) => String(b.visits?.visit_date ?? "").localeCompare(String(a.visits?.visit_date ?? "")));
+    rows.replaceChildren(operationTable(["Tanggal Kunjungan (WITA)", "Kode Referensi", "Arsip", "Status", "Nominal"],
+      archived.map(row => [
+        row.visits?.visit_date || "—", row.visits?.reference_code || "—",
+        row.drivers?.erased_at && row.partners?.erased_at ? "Driver dan Mitra" : row.drivers?.erased_at ? "Driver" : "Mitra",
+        commissionLabels[row.status] ?? row.status, formatRupiah(Number(row.amount || 0))
+      ])));
+  }
+  document.getElementById("ownerCommissionArchive").classList.remove("hidden");
 }
 
 /* LOGOUT OWNER DAN DRIVER */
@@ -2379,6 +2422,11 @@ async function logout() {
   document.getElementById("mitraStatus").textContent="";
   document.getElementById("mitraMessage").textContent="";
   directoryExportSession++;
+  dashboardStatsVersion++;
+  const commissionArchive = document.getElementById("ownerCommissionArchive");
+  commissionArchive.open = false;
+  commissionArchive.classList.add("hidden");
+  document.getElementById("ownerCommissionArchiveRows").replaceChildren();
   drivers = [];
   partnerData = [];
   adminOwners = [];
