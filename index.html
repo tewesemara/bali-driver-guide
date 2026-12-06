@@ -735,7 +735,7 @@ body > header .bdg-brand img {width:72px;height:72px;object-fit:contain;aspect-r
 #loginPage.bdg-public-home {
   display:grid;
   grid-template-columns:minmax(0, 1.35fr) minmax(300px, 1fr);
-  grid-template-areas:"intro auth" "features auth";
+  grid-template-areas:"intro auth" "features auth" "demo demo";
   align-items:start;
   gap:16px 26px;
   width:min(1140px, 100%);
@@ -805,8 +805,46 @@ body > header .bdg-brand img {width:72px;height:72px;object-fit:contain;aspect-r
 .bdg-public-feature h3 { margin:0 0 .4rem; color:#235043; font-size:1rem; }
 .bdg-public-feature p { margin:0; color:#3e4b45; font-size:.875rem; line-height:1.5; }
 @media (max-width:760px) {
-  #loginPage.bdg-public-home { grid-template-columns:minmax(0,1fr); grid-template-areas:"intro" "auth" "features"; }
+  #loginPage.bdg-public-home { grid-template-columns:minmax(0,1fr); grid-template-areas:"intro" "auth" "features" "demo"; }
   .bdg-public-feature-list { grid-template-columns:minmax(0,1fr); }
+}
+.bdg-public-demo-link {
+  display:inline-block;
+  margin:1rem 0 0 .75rem;
+  color:#fff;
+  font-weight:700;
+  text-underline-offset:4px;
+}
+.bdg-public-demo {
+  grid-area:demo;
+  min-width:0;
+  scroll-margin-top:1rem;
+  padding:clamp(16px, 4vw, 32px);
+  border:1px solid #ddd6d4;
+  border-top:4px solid #a30c25;
+  border-radius:18px;
+  background:#fff;
+}
+.bdg-public-demo h2 { margin:0 0 .5rem; }
+.bdg-public-demo h3 { margin:0 0 .6rem; color:#235043; }
+.bdg-public-demo [hidden] { display:none !important; }
+.bdg-demo-panel {
+  margin-top:1rem;
+  padding:clamp(12px, 3vw, 22px);
+  border:1px solid #dbe5df;
+  border-radius:12px;
+  background:#f5f8f6;
+}
+.bdg-demo-panel p { margin:.5rem 0 .85rem; line-height:1.5; }
+.bdg-demo-notes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.75rem; }
+.bdg-demo-fields { max-width:36rem; }
+.bdg-demo-fields input,.bdg-demo-fields select { margin-bottom:.55rem; }
+.bdg-demo-total { font-size:1.15rem; font-weight:700; }
+.bdg-demo-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.65rem; }
+.bdg-demo-next { margin-top:1rem; }
+.bdg-demo-next a { color:#166b44; font-weight:700; }
+@media (max-width:480px) {
+  .bdg-demo-notes { grid-template-columns:1fr; gap:0; }
 }
 /* Green login actions */
 #loginPage #loginButton {background:#168343;color:#fff;}
@@ -976,6 +1014,7 @@ dialog.bdg-profile-correction { width:min(34rem, calc(100vw - 2rem)); max-height
     <h2 id="bdgPublicIntroTitle">Apa itu BDG?</h2>
     <p><strong>Bali Driver &amp; Guide</strong> adalah sistem untuk Driver, Guide, dan Mitra Wisata di Bali. BDG membantu mencatat kedatangan tamu serta menelusuri komisi dari kunjungan hingga pembayaran.</p>
     <a class="bdg-public-jump" href="#bdgPublicAuth">Masuk atau daftar</a>
+    <a class="bdg-public-demo-link" href="#demo-bdg">Coba demo</a>
     <div class="bdg-public-install">
       <h3>Pasang aplikasi BDG</h3>
       <div class="bdg-public-install-actions">
@@ -1100,18 +1139,59 @@ dialog.bdg-profile-correction { width:min(34rem, calc(100vw - 2rem)); max-height
     <h2 id="bdgPublicFeaturesTitle">Apa yang bisa dilakukan?</h2>
     <div class="bdg-public-feature-list">
       <article class="bdg-public-feature">
-        <h3>Driver</h3>
-        <p>Lihat riwayat kunjungan, status komisi, pembayaran, dan pencapaian bonus di Dashboard Driver.</p>
+        <h3>Driver dan Guide</h3>
+        <p>Cek dari HP kunjungan yang terhubung ke akun, nominal komisi yang sudah ditetapkan, dan riwayat pembayaran. Gunakan tanggal serta nama Mitra saat perlu konfirmasi.</p>
       </article>
       <article class="bdg-public-feature">
         <h3>Mitra Wisata</h3>
-        <p>Catat kedatangan tamu, hitung komisi dari beberapa nota atau isi nominal manual, lalu catat pembayarannya.</p>
+        <p>Cari kunjungan lewat plat kendaraan. Ikuti kesepakatan dengan Driver dengan menghitung komisi dari satu atau beberapa nota, atau masukkan nominal secara manual.</p>
       </article>
       <article class="bdg-public-feature">
         <h3>Pengelola BDG</h3>
         <p>Kelola data Driver dan Mitra, tinjau usulan koreksi profil, dan pantau laporan kunjungan serta komisi.</p>
       </article>
     </div>
+  </section>
+  <section class="bdg-public-demo" id="demo-bdg" aria-labelledby="bdgDemoTitle">
+    <h2 id="bdgDemoTitle">Coba demo BDG</h2>
+    <p>Ikuti satu kunjungan dari sisi Mitra hingga Driver. Demo memakai data contoh dan bisa dicoba tanpa akun.</p>
+    <div class="bdg-demo-panel" id="bdgDemoArrival">
+      <h3 tabindex="-1">1. Mitra mencatat kedatangan</h3>
+      <p>Driver Contoh membawa tamu ke Mitra Wisata Contoh dengan plat kendaraan <strong>DK 1234 XX</strong>.</p>
+      <button type="button" class="primary" id="bdgDemoRecord">Catat kedatangan contoh</button>
+    </div>
+    <div class="bdg-demo-panel" id="bdgDemoCommission" hidden>
+      <h3 tabindex="-1">2. Mitra menetapkan komisi</h3>
+      <form id="bdgDemoForm" class="bdg-demo-fields">
+        <label for="bdgDemoMode">Cara input komisi</label>
+        <select id="bdgDemoMode">
+          <option value="receipts">Hitung dari belanja</option>
+          <option value="manual">Masukkan nominal manual</option>
+        </select>
+        <div class="bdg-demo-notes" id="bdgDemoNotes">
+          <div><label for="bdgDemoReceiptOne">Nota pertama (Rp)</label><input id="bdgDemoReceiptOne" type="number" min="0" max="1000000000" value="400000" required></div>
+          <div><label for="bdgDemoReceiptTwo">Nota kedua (Rp)</label><input id="bdgDemoReceiptTwo" type="number" min="0" max="1000000000" value="250000" required></div>
+          <div><label for="bdgDemoPercent">Komisi (%)</label><input id="bdgDemoPercent" type="number" min="0" max="100" step="0.01" value="10" required></div>
+        </div>
+        <div id="bdgDemoManual" hidden>
+          <label for="bdgDemoAmount">Nominal komisi (Rp)</label>
+          <input id="bdgDemoAmount" type="number" min="0" max="1000000000" value="65000" required disabled>
+        </div>
+        <p class="bdg-demo-total">Total komisi <output id="bdgDemoTotal" role="status">Rp 65.000</output></p>
+        <button type="submit" class="primary">Simpan dan lihat dari sisi Driver</button>
+      </form>
+    </div>
+    <div class="bdg-demo-panel" id="bdgDemoDriver" hidden>
+      <h3 tabindex="-1">3. Driver mengecek status dari HP</h3>
+      <p>Mitra Wisata Contoh · DK 1234 XX</p>
+      <p class="bdg-demo-total">Komisi <span id="bdgDemoDriverAmount"></span></p>
+      <p id="bdgDemoPayment" role="status"><strong>Belum dibayar</strong></p>
+      <div class="bdg-demo-actions">
+        <button type="button" class="primary" id="bdgDemoPay">Catat sebagai dibayar (Mitra)</button>
+        <button type="button" id="bdgDemoReset">Ulangi demo</button>
+      </div>
+    </div>
+    <p class="bdg-demo-next">Siap mencoba dengan tim Anda? <a href="#bdgPublicAuth">Masuk atau daftar BDG</a></p>
   </section>
 </div>
 
@@ -5513,5 +5593,6 @@ startApp();
 </script>
 
 
+<script src="./landing-demo.js?v=1"></script>
 </body>
 </html>
