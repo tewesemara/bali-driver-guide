@@ -426,7 +426,7 @@ function registrationSortKeys(v,stats,commission) {
     v.visit_date, date&&!isNaN(date.getTime())?clock.format(date):null,
     bdgFormat.field("name",v.driver_name), stats?Number(stats.total_visits):null,
     v.driver_phone,v.reference_code, v.guest_count==null?null:Number(v.guest_count),
-    v.guest_origin,v.arrival_plate_no, commission?.amount==null?null:Number(commission.amount)
+    v.shopper_count,v.guest_origin,v.arrival_plate_no, commission?.amount==null?null:Number(commission.amount)
   ];
 }
 function registrationCompare(a,b,direction) {
@@ -461,12 +461,12 @@ function registrationTableSort(table,visits,stats,commissions,state,onChange) {
   apply();
 }
 
-async function commissionVisitPlates(partnerId, date) {
+async function commissionVisitDetails(partnerId, date) {
   const rows = await operationPages(() => {
-    const query = db.from("visits").select("id,arrival_plate_no").eq("partner_id", partnerId).order("id");
+    const query = db.from("visits").select("id,arrival_plate_no,shopper_count").eq("partner_id", partnerId).order("id");
     return date ? query.eq("visit_date", date) : query;
   });
-  return new Map(rows.map(({id, arrival_plate_no}) => [id, arrival_plate_no]));
+  return new Map(rows.map(({id, arrival_plate_no, shopper_count}) => [id, {arrival_plate_no, shopper_count}]));
 }
 
 function createVisitPanel(id, partner, today = false, undetermined = false, allRegistrations = false) {
@@ -497,9 +497,9 @@ function createVisitPanel(id, partner, today = false, undetermined = false, allR
         .order("created_at", {ascending:false}).order("id"));
     }
     if (partner && undetermined && visits.length) {
-      const plates = await commissionVisitPlates(partnerId, allRegistrations ? null : commissionFilterDate());
+      const details = await commissionVisitDetails(partnerId, allRegistrations ? null : commissionFilterDate());
       if (!current()) return;
-      visits = visits.map(visit => ({...visit, arrival_plate_no: plates.get(visit.id)}));
+      visits = visits.map(visit => ({...visit, ...details.get(visit.id)}));
     }
     const total=visits.length;
     let registrationStats=new Map(),registrationStatsError=false;
@@ -510,7 +510,7 @@ function createVisitPanel(id, partner, today = false, undetermined = false, allR
     const summary=operationNode("div");
     if(partner&&!undetermined){summary.className="visit-summary";for(const [label,value,unit] of [["TOTAL TAMU",visits.reduce((n,v)=>n+Number(v.guest_count||0),0),"Orang"],["TOTAL KEDATANGAN DRIVER",visits.length,"Kunjungan"]]){const card=operationNode("div");card.append(operationNode("strong",label),operationNode("h2",value.toLocaleString("id-ID")),operationNode("span",unit));summary.append(card);}}
     if (!visits.length){const empty=operationNode("div");empty.append(summary,operationNode("p","Belum ada kunjungan yang cocok."));return empty;}
-    const columns = [...(partner && !undetermined ? ["No."] : []), "Tanggal", allRegistrations ? "Jam" : "Jam (WITA)", "Driver", ...(allRegistrations ? ["Kunjungan / Pencapaian"] : []), ...(partner ? ["No. WA",allRegistrations ? "No. Ref." : "Kode Referensi"] : []), "Tamu", "Asal", undetermined ? "Plat Nomor" : "Menginap", ...(partner ? [undetermined ? "Komisi" : "Catatan"] : ["Catatan", "Mitra"])];
+    const columns = [...(partner && !undetermined ? ["No."] : []), "Tanggal", allRegistrations ? "Jam" : "Jam (WITA)", "Driver", ...(allRegistrations ? ["Kunjungan / Pencapaian"] : []), ...(partner ? ["No. WA",allRegistrations ? "No. Ref." : "Kode Referensi"] : []), "Tamu", ...(undetermined ? ["Tamu Belanja"] : []), "Asal", undetermined ? "Plat Nomor" : "Menginap", ...(partner ? [undetermined ? "Komisi" : "Catatan"] : ["Catatan", "Mitra"])];
     const time = new Intl.DateTimeFormat("id-ID", {timeZone:"Asia/Makassar", timeStyle:"short"});
     const table=operationTable(columns, visits.map((v,i) => {
       let commission = commissionLabels[v.commission_status];
@@ -521,7 +521,7 @@ function createVisitPanel(id, partner, today = false, undetermined = false, allR
         controls.className = "actions";
         async function setCommission(noCommission) {
           if (!current()) return;
-          const choice = noCommission ? {amount:null,paid:false} : await commissionPaymentDialog();
+          const choice = noCommission ? {amount:null,paid:false} : await commissionPaymentDialog(v.guest_count);
           if (!choice || !current()) return;
           const {amount,paid}=choice;
           if (!noCommission && (!Number.isSafeInteger(amount) || amount < 0 || amount > 999999999999)) {
@@ -531,11 +531,13 @@ function createVisitPanel(id, partner, today = false, undetermined = false, allR
           if (input.disabled || none.disabled) return;
           input.disabled = none.disabled = true;
           try {
-            const {error} = choice.receipts?.length
-              ? await db.rpc("set_visit_commission_receipts", {p_visit_id:v.id,p_receipts:choice.receipts,p_paid:paid})
-              : noCommission
-                ? await db.rpc("set_visit_commission", {p_visit_id:v.id,p_amount:null,p_no_commission:true})
-                : await db.rpc("set_visit_commission_payment", {p_visit_id:v.id,p_amount:amount,p_no_commission:false,p_paid:paid});
+            const {error} = noCommission
+              ? await db.rpc("set_visit_commission", {p_visit_id:v.id,p_amount:null,p_no_commission:true})
+              : await db.rpc("set_visit_shopping_commission", {
+                p_visit_id:v.id, p_shopper_count:choice.shopperCount,
+                p_amount:choice.receipts.length ? null : amount,
+                p_receipts:choice.receipts.length ? choice.receipts : null, p_paid:paid
+              });
             if (error) throw error;
             if (current()) {
               if(noCommission){
@@ -562,7 +564,7 @@ function createVisitPanel(id, partner, today = false, undetermined = false, allR
       }
       if(partner&&undetermined&&v.commission_status!=="undetermined"){commission=operationNode("div");const c=commissionRows.get(v.id);commission.append(registrationCommissionDisplay(v.commission_status==="no_commission"?"no_commission":(c?.status||v.commission_status),c?.amount??null));const controls=operationNode("div");controls.className="actions";const action=(label,fn)=>{const b=operationButton(label,async()=>{if(!current()||b.disabled)return;b.disabled=true;try{await fn();if(current()){await reload();if(undetermined)refreshOtherCommissionTable(allRegistrations);}}catch(e){if(current())status.textContent=e.message;}finally{b.disabled=false;}});controls.append(b);};const rpc=async(name,args)=>{const {error}=await db.rpc(name,args);if(error)throw error;};if(c&&mitraOperational){const corrections=c.corrections||[];const settled=corrections.filter(r=>r.status==="approved"&&r.decided_at&&Date.parse(r.requested_at)>=Date.parse(c.paid_at)).sort((a,b)=>Date.parse(b.decided_at)-Date.parse(a.decided_at)||b.id.localeCompare(a.id));if(c.status!=="cancelled"&&!corrections.some(r=>r.status==="pending"))action(c.status==="paid"?"Ajukan Koreksi":"Edit Komisi",async()=>{await editCommissionWithReceipts(c.id,c.status==="paid"?(settled[0]?.new_amount??c.amount):c.amount,c.status==="paid",current);});if(c.status==="pending"||c.status==="approved")action("Catat Pembayaran",async()=>{if(!confirm("Catat komisi sebagai sudah dibayar?"))return;if(c.status==="pending")await rpc("approve_commission",{p_commission_id:c.id});await rpc("pay_commission",{p_commission_id:c.id,p_payment_proof_url:null});});if(corrections.some(r=>r.status==="pending")){commission.append(operationNode("p","Menunggu persetujuan koreksi Driver"));if(!c.linked)commission.append(operationNode("p","Driver belum memiliki akun terhubung. Informasikan agar mendaftar dan login."));}}controls.append(operationButton("Riwayat / Koreksi",()=>openCommissionDriverHistory(v.id,bdgFormat.field("name", v.driver_name))));commission.classList.add("commission-cell");commission.prepend(registrationCommissionMenu("Aksi komisi",Array.from(controls.children),v.commission_status==="no_commission"?"no_commission":(c?.status||v.commission_status),c?.amount??null));}
       return [...(partner && !undetermined ? [i+1] : []), v.visit_date, v.created_at ? time.format(new Date(v.created_at)) : null,
-        bdgFormat.field("name", partner ? v.driver_name : v.drivers?.name), ...(allRegistrations ? [registrationAchievementCell(registrationStats.get(v.id))] : []), ...(partner ? [v.driver_phone,v.reference_code] : []), v.guest_count, v.guest_origin,
+        bdgFormat.field("name", partner ? v.driver_name : v.drivers?.name), ...(allRegistrations ? [registrationAchievementCell(registrationStats.get(v.id))] : []), ...(partner ? [v.driver_phone,v.reference_code] : []), v.guest_count, ...(undetermined ? [v.shopper_count ?? "—"] : []), v.guest_origin,
         undetermined ? (v.arrival_plate_no || "—") : v.accommodation, ...(partner ? [undetermined ? commission : v.notes] : [v.notes, v.partners?.name])];
     }));
     if(allRegistrations){registrationTableSort(table,visits,registrationStats,commissionRows,registrationSortState,state=>registrationSortState=state);const section=operationNode("div");section.append(operationNode("p",`Menampilkan ${visits.length} dari ${total} kunjungan`),operationNode("p","Angka di samping lingkaran adalah total kunjungan Driver di Mitra ini. Lingkaran menunjukkan pencapaian setiap program bonus aktif. Urutkan setiap kolom dengan menekan panah pada judulnya."));if(registrationStatsError)section.append(operationNode("p","Data pencapaian bonus dan jumlah kunjungan belum dapat dimuat. Silakan muat ulang."));section.append(table);return section;}if(partner&&undetermined){const section=operationNode("div");section.append(operationNode("p",`Menampilkan ${visits.length} dari ${total} kunjungan`),table);return section;}if(partner&&!undetermined){const section=operationNode("div");section.append(summary,table);return section;}return table;
@@ -833,51 +835,73 @@ function commissionReceiptAmount(spend, rate) {
   return Number((BigInt(spend) * BigInt(basisPoints) + 5000n) / 10000n);
 }
 
-function commissionReceiptFields(amount, initial = []) {
+function commissionReceiptFields(amount, initial = [], explicitMode = false) {
   const section = operationNode("fieldset");
   section.className = "commission-receipts";
   const rows = operationNode("div");
   const mode = operationNode("p");
   mode.setAttribute("role", "status");
+  const defaultRate = receiptRateInput();
+  const defaultLabel = operationNode("label", "Persentase komisi untuk semua nota (%)");
+  defaultLabel.append(defaultRate);
   const entries = [];
   let lastAutomatic = false;
   const add = operationButton("+ Tambah Nota", () => append().focus());
   const manual = operationButton("Gunakan Komisi Manual", () => {
     if (!confirm("Beralih ke komisi manual? Rincian nota akan dikosongkan dari formulir ini.")) return;
+    clear();
+    amount.focus();
+  });
+  const hasDetails = () => defaultRate.value !== "" || defaultRate.validity.badInput ||
+    entries.some(({spend, rate, reference}) => spend.value !== "" || rate.value !== "" ||
+      spend.validity.badInput || rate.validity.badInput || reference.value.trim());
+
+  function clear() {
+    defaultRate.value = "";
     rows.replaceChildren();
     entries.length = 0;
     append();
-    amount.focus();
-  });
+  }
 
   function update() {
     let total = 0;
+    let totalSpend = 0;
     let incomplete = false;
     const receipts = [];
-    entries.forEach(({row, spend, rate, subtotal, remove}, index) => {
+    entries.forEach(({row, spend, rate, reference, subtotal, remove}, index) => {
       row.firstElementChild.textContent = "Nota " + (index + 1);
       remove.setAttribute("aria-label", "Hapus nota " + (index + 1));
-      rate.required = spend.value !== "" || spend.validity.badInput;
-      spend.required = rate.value !== "" || rate.validity.badInput;
-      const used = rate.required || spend.required;
-      const valid = used && spend.value !== "" && rate.value !== "" && spend.validity.valid && rate.validity.valid;
+      const used = spend.value !== "" || spend.validity.badInput || rate.value !== "" ||
+        rate.validity.badInput || !!reference.value.trim();
+      const effectiveRate = rate.value !== "" || rate.validity.badInput ? rate : defaultRate;
+      spend.required = used;
+      rate.required = used && defaultRate.value === "";
+      const valid = used && spend.value !== "" && effectiveRate.value !== "" &&
+        spend.validity.valid && effectiveRate.validity.valid;
       incomplete ||= used && !valid;
-      subtotal.textContent = valid ? formatRupiah(commissionReceiptAmount(spend.valueAsNumber, rate.valueAsNumber)) : "—";
+      subtotal.textContent = valid ? formatRupiah(commissionReceiptAmount(spend.valueAsNumber, effectiveRate.valueAsNumber)) : "—";
       if (valid) {
-        total += commissionReceiptAmount(spend.valueAsNumber, rate.valueAsNumber);
-        receipts.push({spend:spend.valueAsNumber, rate:rate.valueAsNumber});
+        total += commissionReceiptAmount(spend.valueAsNumber, effectiveRate.valueAsNumber);
+        totalSpend += spend.valueAsNumber;
+        const detail = {spend:spend.valueAsNumber, rate:effectiveRate.valueAsNumber};
+        if (reference.value.trim()) detail.reference = reference.value.trim();
+        receipts.push(detail);
       }
     });
-    const automatic = entries.some(({spend}) => spend.value !== "" || spend.validity.badInput);
+    const automatic = explicitMode ? !section.disabled :
+      entries.some(({spend}) => spend.value !== "" || spend.validity.badInput);
     amount.readOnly = automatic;
     amount.setCustomValidity("");
-    if (automatic) amount.value = incomplete ? "" : (amount.type === "text" ? total.toLocaleString("id-ID") : String(total));
+    if (automatic) amount.value = incomplete || !receipts.length ? "" :
+      (amount.type === "text" ? total.toLocaleString("id-ID") : String(total));
     else if (lastAutomatic) amount.value = "";
     lastAutomatic = automatic;
-    manual.hidden = !automatic;
+    manual.hidden = explicitMode || !automatic;
     add.disabled = entries.length >= 100;
-    mode.textContent = automatic ? "Jumlah Komisi dihitung dari nota." : "Isi Jumlah Komisi secara manual jika belanja kosong.";
-    return {automatic, receipts, amount:total};
+    mode.textContent = automatic
+      ? "Total belanja " + formatRupiah(totalSpend) + " · Total komisi " + formatRupiah(total)
+      : "Isi Jumlah Komisi secara manual jika belanja kosong.";
+    return {automatic, receipts, amount:total, incomplete};
   }
 
   function append(receipt = {}) {
@@ -890,18 +914,19 @@ function commissionReceiptFields(amount, initial = []) {
     spend.step = "1";
     spend.inputMode = "numeric";
     spend.value = receipt.spend ?? "";
-    const rate = operationNode("input");
-    rate.type = "number";
-    rate.min = "0";
-    rate.max = "100";
-    rate.step = "0.01";
-    rate.inputMode = "decimal";
+    const rate = receiptRateInput();
+    rate.placeholder = "Ikuti tarif umum";
     rate.value = receipt.rate ?? "";
+    const reference = operationNode("input");
+    reference.maxLength = 100;
+    reference.value = receipt.reference ?? "";
+    const referenceLabel = operationNode("label", "Nomor nota (opsional)");
+    referenceLabel.append(reference);
     const spendLabel = operationNode("label", "Jumlah Belanja (Rp)");
-    const rateLabel = operationNode("label", "Komisi (%)");
+    const rateLabel = operationNode("label", "Komisi nota (%)");
     const subtotal = operationNode("output");
     subtotal.setAttribute("aria-label", "Komisi nota");
-    const entry = {row, spend, rate, subtotal, remove:null};
+    const entry = {row, spend, rate, reference, subtotal, remove:null};
     const remove = operationButton("Hapus", () => {
       entries.splice(entries.indexOf(entry), 1);
       row.remove();
@@ -911,7 +936,7 @@ function commissionReceiptFields(amount, initial = []) {
     entry.remove = remove;
     spendLabel.append(spend);
     rateLabel.append(rate);
-    row.append(operationNode("strong"), spendLabel, rateLabel, subtotal, remove);
+    row.append(operationNode("strong"), referenceLabel, spendLabel, rateLabel, subtotal, remove);
     rows.append(row);
     entries.push(entry);
     update();
@@ -921,10 +946,20 @@ function commissionReceiptFields(amount, initial = []) {
   const actions = operationNode("div");
   actions.className = "actions";
   actions.append(add, manual);
-  section.append(operationNode("legend", "Rincian Belanja Tamu"), rows, actions, mode);
-  rows.oninput = update;
+  section.append(operationNode("legend", "Rincian Belanja Tamu"), defaultLabel, rows, actions, mode);
+  section.oninput = update;
   (initial.length ? initial : [{}]).forEach(append);
-  return {section, update};
+  return {section, update, clear, hasDetails};
+}
+
+function receiptRateInput() {
+  const rate = operationNode("input");
+  rate.type = "number";
+  rate.min = "0";
+  rate.max = "100";
+  rate.step = "0.01";
+  rate.inputMode = "decimal";
+  return rate;
 }
 
 async function readCommissionReceipts(id) {
@@ -955,8 +990,8 @@ function commissionReceiptDetails(id) {
     try {
       const receipts = await readCommissionReceipts(id);
       if (!receipts.length) content.replaceChildren(operationNode("p", "Komisi manual"));
-      else content.replaceChildren(operationTable(["Nota", "Belanja", "Komisi (%)", "Komisi"], receipts.map(({spend,rate}, index) =>
-        [index + 1, formatRupiah(spend), rate.toLocaleString("id-ID"), formatRupiah(commissionReceiptAmount(spend,rate))])));
+      else content.replaceChildren(operationTable(["Nota", "Belanja", "Komisi (%)", "Komisi"], receipts.map(({spend,rate,reference}, index) =>
+        [reference || index + 1, formatRupiah(spend), rate.toLocaleString("id-ID"), formatRupiah(commissionReceiptAmount(spend,rate))])));
     } catch (error) {
       content.textContent = "Gagal memuat rincian: " + error.message;
     }
@@ -1006,6 +1041,10 @@ function editCommissionAmount(previous, paid, receipts) {
     form.onsubmit = event => {
       event.preventDefault();
       const selection = receiptFields.update();
+      if (selection.automatic && (selection.incomplete || !selection.receipts.length)) {
+        difference.textContent = "Lengkapi nominal dan persentase setiap nota.";
+        return;
+      }
       const next = selection.automatic ? selection.amount : amount.valueAsNumber;
       if (!Number.isFinite(next) || next < 0 || next > 999999999999) {
         difference.textContent = "Total komisi di luar batas yang diizinkan.";
@@ -1673,14 +1712,41 @@ function showStaffDataDetail(title, fields) {
   elBDG("staffDataDetail").showModal();
 }
 
-function commissionPaymentDialog(){
+function commissionPaymentDialog(guestCount){
  return new Promise(resolve=>{
   const dialog=operationNode("dialog");dialog.className="driver-detail-modal";
   const form=operationNode("form");
   const amount=operationNode("input");amount.type="text";amount.inputMode="numeric";amount.required=true;amount.autocomplete="off";amount.placeholder="0";
   const digits=()=>amount.value.replace(/\./g,"");
   amount.addEventListener("input",()=>{const raw=amount.value.replace(/[^0-9]/g,"").replace(/^0+(?=\d)/,"");amount.value=raw.replace(/\B(?=(\d{3})+(?!\d))/g,".");amount.setCustomValidity(raw.length>12?"Nominal terlalu besar.":"");});
-  const receiptFields = commissionReceiptFields(amount);
+  const receiptFields = commissionReceiptFields(amount, [], true);
+  const shopperCount = operationNode("input");
+  shopperCount.type = "number";
+  shopperCount.min = "0";
+  shopperCount.max = String(guestCount);
+  shopperCount.step = "1";
+  shopperCount.required = true;
+  shopperCount.inputMode = "numeric";
+  const shopperLabel = operationNode("label", "Jumlah tamu belanja (dari " + guestCount + " tamu)");
+  shopperLabel.append(shopperCount);
+  const method = operationNode("select");
+  method.add(new Option("Hitung dari Belanja", "receipts"));
+  method.add(new Option("Isi Komisi Manual", "manual"));
+  const methodLabel = operationNode("label", "Cara input komisi");
+  methodLabel.append(method);
+  method.onchange = () => {
+    if (method.value === "manual" && receiptFields.hasDetails() &&
+        !confirm("Beralih ke komisi manual? Rincian belanja akan dikosongkan.")) {
+      method.value = "receipts";
+      return;
+    }
+    const manual = method.value === "manual";
+    receiptFields.section.hidden = receiptFields.section.disabled = manual;
+    if (manual) receiptFields.clear();
+    receiptFields.update();
+    notice.textContent = "";
+    if (manual) amount.focus();
+  };
   const label=operationNode("label","Jumlah Komisi (Rp)");label.append(amount);
   const paid=operationNode("button","Bayar (Paid)");paid.type="button";paid.className="primary";
   const unpaid=operationNode("button","Belum Dibayar (Unpaid)");unpaid.type="button";unpaid.className="secondary";
@@ -1694,16 +1760,20 @@ function commissionPaymentDialog(){
     const raw = digits();
     if (!selection.automatic) amount.setCustomValidity(!/^\d{1,12}$/.test(raw) ? "Masukkan nominal komisi yang valid." : "");
     if (!form.reportValidity()) return;
+    if (selection.automatic && (selection.incomplete || !selection.receipts.length)) {
+      notice.textContent = "Lengkapi nominal dan persentase komisi untuk setidaknya satu nota.";
+      return;
+    }
     const total = selection.automatic ? selection.amount : Number(raw);
     if (total > 999999999999) { notice.textContent = "Total komisi terlalu besar."; return; }
-    result = {amount:total, paid:isPaid, receipts:selection.receipts};
+    result = {amount:total, paid:isPaid, receipts:selection.receipts, shopperCount:shopperCount.valueAsNumber};
     paid.disabled = unpaid.disabled = true;
     dialog.close();
   }
   paid.onclick=()=>choose(true);unpaid.onclick=()=>choose(false);
   form.onsubmit=e=>e.preventDefault();
   actions.append(operationButton("Batal", () => dialog.close()));
-  form.append(receiptFields.section,label,notice,actions);
+  form.append(shopperLabel,methodLabel,receiptFields.section,label,notice,actions);
   dialog.append(operationNode("h3","Input Komisi"),form);
   dialog.addEventListener("close",()=>{dialog.remove();resolve(result);},{once:true});
   dialog.addEventListener("click",e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});
