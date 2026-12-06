@@ -406,6 +406,25 @@ th { background: #f3f6f5; }
   margin-top: 10px;
 }
 
+.commission-receipt-dialog { width: min(820px, 94vw); }
+.commission-receipt-rows { display: grid; gap: 12px; }
+.commission-receipt-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--bdg-line, #dce6e1);
+  border-radius: 12px;
+}
+.commission-receipt-row label { display: grid; gap: 5px; min-width: 0; }
+.commission-receipt-row input { box-sizing: border-box; width: 100%; min-width: 0; }
+.commission-receipt-row p,.commission-receipt-dialog > form > p { grid-column: 1 / -1; margin: 0; }
+.commission-receipt-row button { grid-column: 1 / -1; justify-self: start; }
+@media (max-width: 620px) {
+  .commission-receipt-dialog { padding: 16px; }
+  .commission-receipt-row { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* BDG — penyegaran antarmuka */
 :root { --bdg-green:#176b50; --bdg-ink:#17362e; --bdg-line:#dce6e1; }
 body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background:#f4f7f6; color:var(--bdg-ink); }
@@ -4076,6 +4095,7 @@ async function loadCommissionPanel(id){
    operationNode("p", "Driver " + c.driver),
    operationNode("p", "Tanggal kunjungan " + (c.visit_date || "—")),
    operationNode("p", "Nominal disetujui " + formatRupiah(effectiveAmount)));
+ for(const receipt of c.purchase_receipts||[])detail.append(operationNode("p",commissionReceiptSummary(receipt)));
  if(c.paid_at) detail.append(operationNode("p", "Dibayar " + new Intl.DateTimeFormat("id-ID", {
    timeZone:"Asia/Makassar", dateStyle:"medium", timeStyle:"short"
  }).format(new Date(c.paid_at)) + " WITA"));
