@@ -1649,8 +1649,6 @@ dialog.bdg-profile-correction { width:min(34rem, calc(100vw - 2rem)); max-height
         <input id="visitPhone" type="tel" required maxlength="25" placeholder="08…">
         <button id="visitLookup" type="button" class="primary">Cari</button>
       </div>
-      <label for="visitAccommodation">Tempat Menginap</label>
-      <input id="visitAccommodation" data-bdg-format="title" maxlength="200" required>
       <div id="visitDriverName" aria-live="polite"></div>
       <button id="visitAddDriver" class="primary hidden" type="button">+ Daftarkan Driver Baru</button>
       <p id="visitArrival"></p>
@@ -4577,8 +4575,8 @@ elBDG("mitraVisitForm").onsubmit=async e=>{
  e.preventDefault();if(visitSaving||window.currentRole!=="partner_admin"||!mitraOperational||!mitraId||!selectedVisitDriver||elBDG("visitStepTwo").hidden)return;
  const count=Number(elBDG(waitingVisit ? "visitFinalCount" : "visitGuestCount").value);
 
- const origin=bdgFormat.field("guest_origin",elBDG("visitOrigin").value),accommodation=elBDG("visitAccommodation").value.trim();
- if(!Number.isInteger(count)||count<1||!origin||!accommodation){message("visitMessage","Lengkapi data kunjungan dengan benar.","error");return;}
+ const origin=bdgFormat.field("guest_origin",elBDG("visitOrigin").value);
+ if(!Number.isInteger(count)||count<1||!origin){message("visitMessage","Lengkapi data kunjungan dengan benar.","error");return;}
  const epoch=searchEpoch, savedDriver=selectedVisitDriver, savedPartner=mitraId, request=visitRequestId;
  visitSaving=true;
  elBDG("visitSave").disabled=true;
@@ -4601,9 +4599,9 @@ elBDG("mitraVisitForm").onsubmit=async e=>{
  elBDG("visitStepTwo").disabled=true;
  message("visitMessage","Menyimpan registrasi…");
  if (waitingVisit) {
-   await manageWaitingArrival(savedPartner,"complete",visitRequestId,{driver_id:savedDriver,guest_count:count,accommodation});
+   await manageWaitingArrival(savedPartner,"complete",visitRequestId,{driver_id:savedDriver,guest_count:count});
  } else {
- const {error}=await db.rpc("record_partner_visit_with_reference",{p_reference_code:elBDG("visitReference").value.trim()||null,p_partner_id:mitraId,p_driver_id:selectedVisitDriver,p_request_id:visitRequestId,p_guest_count:count,p_guest_origin:origin,p_accommodation:accommodation,p_amount:null,p_notes:null,p_arrival_plate_no:arrivalPlate});
+ const {error}=await db.rpc("record_partner_visit_with_reference",{p_reference_code:elBDG("visitReference").value.trim()||null,p_partner_id:mitraId,p_driver_id:selectedVisitDriver,p_request_id:visitRequestId,p_guest_count:count,p_guest_origin:origin,p_accommodation:null,p_amount:null,p_notes:null,p_arrival_plate_no:arrivalPlate});
  if(error)throw error;
  }
  if(epoch===searchEpoch&&window.currentRole==="partner_admin"){clearVisit();showMitraPage(mitraApproved?"mitraToday":"mitraCommissionPanel");message("mitraMessage","Registrasi berhasil disimpan.","success");if(mitraApproved)await showVisitBonusProgress(savedPartner,savedDriver,epoch);}

@@ -678,7 +678,7 @@ with sync_playwright() as playwright:
                 page.locator('#mitraSearchRows').get_by_role('button', name='Registrasi').click()
                 page.locator('#visitGuestCount').fill('3')
                 page.locator('#visitOrigin').fill('Asal')
-                page.locator('#visitAccommodation').fill('Hotel')
+                expect(page.locator('#visitAccommodation')).to_have_count(0)
                 page.locator('#visitSave').click()
                 expect(page.locator('#mitraMessage')).to_contain_text('Registrasi berhasil disimpan')
                 assert any(name == 'record_partner_visit_with_reference' and payload['p_partner_id'] == partner and payload['p_amount'] is None
