@@ -735,7 +735,7 @@ body > header .bdg-brand img {width:72px;height:72px;object-fit:contain;aspect-r
 #loginPage.bdg-public-home {
   display:grid;
   grid-template-columns:minmax(0, 1.35fr) minmax(300px, 1fr);
-  grid-template-areas:"intro auth" "features auth" "demo demo";
+  grid-template-areas:"intro auth" "features features" "demo demo";
   align-items:start;
   gap:16px 26px;
   width:min(1140px, 100%);
@@ -793,17 +793,28 @@ body > header .bdg-brand img {width:72px;height:72px;object-fit:contain;aspect-r
   .bdg-public-install-actions a { text-align:center; }
 }
 #loginPage .bdg-public-auth { grid-area:auth; min-width:0; margin:0; scroll-margin-top:1rem; }
-.bdg-public-features { grid-area:features; min-width:0; }
-.bdg-public-features h2 { margin:.35rem 0 .8rem; font-size:clamp(1.25rem, 2.4vw, 1.5rem); }
-.bdg-public-feature-list { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.bdg-public-features { grid-area:features; min-width:0; margin-top:clamp(10px, 2vw, 24px); }
+.bdg-public-features h2 {
+  margin:0 0 1rem;
+  font-size:clamp(1.45rem, 3vw, 2rem);
+  color:#251a18;
+}
+.bdg-public-feature-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(12px, 2vw, 24px); }
 .bdg-public-feature {
-  padding:.85rem;
-  border:1px solid #e2e5e1;
-  border-radius:.85rem;
+  --feature-accent:#a30c25;
+  padding:clamp(18px, 3vw, 30px);
+  border:1px solid #e1dfdc;
+  border-top:4px solid var(--feature-accent);
+  border-radius:16px;
   background:#fff;
 }
-.bdg-public-feature h3 { margin:0 0 .4rem; color:#235043; font-size:1rem; }
-.bdg-public-feature p { margin:0; color:#3e4b45; font-size:.875rem; line-height:1.5; }
+.bdg-public-feature--driver { --feature-accent:#176b50; }
+.bdg-public-feature h3 { margin:0 0 .4rem; color:var(--feature-accent); font-size:clamp(1.15rem, 2vw, 1.4rem); }
+.bdg-public-feature ul { list-style:none; margin:0; padding:0; }
+.bdg-public-feature li { padding:.85rem 0; color:#3e4b45; font-size:.95rem; line-height:1.55; }
+.bdg-public-feature li + li { border-top:1px solid #e7e9e6; }
+.bdg-public-feature li:last-child { padding-bottom:0; }
+.bdg-public-feature strong { display:block; color:#222724; margin-bottom:.2rem; }
 @media (max-width:760px) {
   #loginPage.bdg-public-home { grid-template-columns:minmax(0,1fr); grid-template-areas:"intro" "auth" "features" "demo"; }
   .bdg-public-feature-list { grid-template-columns:minmax(0,1fr); }
@@ -1136,19 +1147,23 @@ dialog.bdg-profile-correction { width:min(34rem, calc(100vw - 2rem)); max-height
 <p style="text-align:center;font-size:12px;margin-top:18px"><a href="./privacy.html">Kebijakan Privasi</a> · <a href="./terms.html">Ketentuan Layanan</a></p>
   </div>
   <section class="bdg-public-features" aria-labelledby="bdgPublicFeaturesTitle">
-    <h2 id="bdgPublicFeaturesTitle">Apa yang bisa dilakukan?</h2>
+    <h2 id="bdgPublicFeaturesTitle">Manfaat BDG untuk Mitra dan Driver</h2>
     <div class="bdg-public-feature-list">
-      <article class="bdg-public-feature">
-        <h3>Driver dan Guide</h3>
-        <p>Cek dari HP kunjungan yang terhubung ke akun, nominal komisi yang sudah ditetapkan, dan riwayat pembayaran. Gunakan tanggal serta nama Mitra saat perlu konfirmasi.</p>
+      <article class="bdg-public-feature" aria-labelledby="bdgPublicMitraTitle">
+        <h3 id="bdgPublicMitraTitle">Kepada Mitra Wisata</h3>
+        <ul role="list">
+          <li><strong>Cari kunjungan dengan cepat.</strong> Staf bisa mencari dari plat kendaraan atau nomor referensi kunjungan.</li>
+          <li><strong>Gunakan aturan komisi yang sudah berlaku.</strong> Hitung dari nilai belanja dan persentase, termasuk beberapa nota, atau masukkan nominal komisi secara manual.</li>
+          <li><strong>Jawab pertanyaan pembayaran dengan catatan yang jelas.</strong> Staf bisa mengecek status dan riwayat saat Driver meminta konfirmasi.</li>
+        </ul>
       </article>
-      <article class="bdg-public-feature">
-        <h3>Mitra Wisata</h3>
-        <p>Cari kunjungan lewat plat kendaraan. Ikuti kesepakatan dengan Driver dengan menghitung komisi dari satu atau beberapa nota, atau masukkan nominal secara manual.</p>
-      </article>
-      <article class="bdg-public-feature">
-        <h3>Pengelola BDG</h3>
-        <p>Kelola data Driver dan Mitra, tinjau usulan koreksi profil, dan pantau laporan kunjungan serta komisi.</p>
+      <article class="bdg-public-feature bdg-public-feature--driver" aria-labelledby="bdgPublicDriverTitle">
+        <h3 id="bdgPublicDriverTitle">Kepada Driver dan Guide</h3>
+        <ul role="list">
+          <li><strong>Cek kunjungan sendiri.</strong> Lihat riwayat kunjungan yang dicatat Mitra dan terhubung dengan akun BDG.</li>
+          <li><strong>Pantau komisi dari HP.</strong> Lihat nominal yang sudah ditetapkan, status pembayaran, dan riwayat pembayaran yang dicatat Mitra.</li>
+          <li><strong>Lebih mudah menindaklanjuti.</strong> Saat perlu bertanya, Driver bisa menyebut tanggal kunjungan dan nama Mitra agar staf mudah menemukannya.</li>
+        </ul>
       </article>
     </div>
   </section>
