@@ -3501,8 +3501,10 @@ let mitraId=null;
 let mitraApproved=false;
 let mitraOperational=false;
 let mitraProfile = null;
+let mitraCanCreateProfile = false;
 const mitraPages = [...document.querySelectorAll("[data-mitra-page]")];
 function mitraPageAllowed(id) {
+  if (id === "mitraProfilePanel") return mitraApproved || mitraCanCreateProfile;
   return id==="mitraHome" || (["mitraSearchPanel","mitraCommissionPanel"].includes(id) ? mitraOperational : mitraApproved);
 }
 function showMitraPage(id) {
@@ -3536,6 +3538,7 @@ function closeMitraProfile() {
   elBDG("mitraEditProfile").classList.toggle("hidden", !mitraId);
 }
 function openMitraProfile() {
+  if (!mitraPageAllowed("mitraProfilePanel")) return;
   showMitraPage("mitraProfilePanel");
   fillPartnerForm("mitra", mitraProfile || {});
   elBDG("mitraEditProfile").classList.add("hidden");
@@ -3568,7 +3571,7 @@ function clearVisit(){
   elBDG("visitLookup").disabled = false;
   if (driverIntake.form.parentElement === elBDG("visitIntake")) restoreVisitIntake();
 }
-function resetMitraSearch(){clearVisit();resetWaitingArrivals();resetDriverIntake();elBDG("visitMessage").textContent="";searchEpoch++;mitraApproved=false;mitraOperational=false;elBDG("mitraSearchForm").classList.add("hidden");elBDG("mitraSearchTable").classList.add("hidden");elBDG("mitraSearchRows").replaceChildren();elBDG("mitraSearchForm").reset();elBDG("mitraSearchMessage").textContent="";elBDG("mitraSearchButton").disabled=false;}
+function resetMitraSearch(){clearVisit();resetWaitingArrivals();resetDriverIntake();elBDG("visitMessage").textContent="";searchEpoch++;mitraApproved=false;mitraOperational=false;mitraCanCreateProfile=false;elBDG("mitraSearchForm").classList.add("hidden");elBDG("mitraSearchTable").classList.add("hidden");elBDG("mitraSearchRows").replaceChildren();elBDG("mitraSearchForm").reset();elBDG("mitraSearchMessage").textContent="";elBDG("mitraSearchButton").disabled=false;}
 function mitraIdentity(profile) {
   return {
     name:profile?.name?.trim() || "Profil Mitra",
@@ -3620,7 +3623,14 @@ async function loadMitraProfile(){
  const {data:members,error:memberError}=await db.from("partner_users").select("partner_id").eq("user_id",auth.user.id).eq("role","partner_admin");if(memberError)throw memberError;
  if(window.currentRole!=="partner_admin")return;
  if(members.length>1)throw new Error("Akun memiliki beberapa mitra. Hubungi Admin.");
- if(!members.length){elBDG("mitraStatus").textContent="Belum ada objek wisata terdaftar.";elBDG("mitraCreateProfile").classList.remove("hidden");}
+ if (!members.length) {
+   mitraCanCreateProfile = Boolean(auth.user.email_confirmed_at);
+   elBDG("mitraStatus").textContent = mitraCanCreateProfile
+     ? "Belum ada objek wisata terdaftar."
+     : "Konfirmasi email untuk menambahkan objek wisata.";
+   elBDG("mitraCreateProfile").classList.toggle("hidden", !mitraCanCreateProfile);
+   elBDG("mitraSave").disabled = !mitraCanCreateProfile;
+ }
  else{
  const {data:p,error}=await db.from("partners").select("id,name,kabupaten,address,contact_name,phone,email,status").eq("id",members[0].partner_id).single();if(error)throw error;
  if(window.currentRole!=="partner_admin")return;
@@ -3668,7 +3678,7 @@ elBDG("mitraStatusRow").append(mitraStatusRefresh(async () => {
   }
 }));
 elBDG("mitraForm").onsubmit=async e=>{
- e.preventDefault();if(window.currentRole!=="partner_admin"||mitraBusy)return;
+ e.preventDefault();if(window.currentRole!=="partner_admin"||mitraBusy||!mitraPageAllowed("mitraProfilePanel"))return;
  mitraBusy=true;elBDG("mitraSave").disabled=true;
  try{const args={};for(const k of partnerKeys)args["p_"+k]=elBDG("mitra_"+k).value.trim();
  if(mitraId)args.p_partner_id=mitraId;

@@ -7,14 +7,16 @@ Audit tahap P0 pada 6 Desember 2026 WITA. Status rilis **tertahan**.
 - GitHub `main` menunjuk ke `b4a5cd1606d6d61d38ccfcd09c1bef6ad15a1bee`. Konten publik Hostinger yang diperiksa (`index.html`, `install.html`, `operations.js`, `data-format.js`, manifest dan service worker) identik dengan commit `fabd212c1730917ac207010574bec56d4c090655` di `deploy/driver-kingdombali`. Waktu terakhir modifikasi HTML yang dilaporkan Hostinger adalah 5 Desember 2026 pukul 20.20 WITA. Riwayat deployment hPanel belum diperiksa.
 - Branch deployment memuat perbaikan inisialisasi login dan rangkaian perubahan frontend yang belum masuk ke `main`. Branch itu juga tidak memuat sumber `supabase/functions/partner-public-onboarding/index.ts` yang terdapat di `main`. Supabase mencatat fungsi tersebut aktif pada versi 9. Kesesuaian kode fungsi aktif dengan GitHub perlu diverifikasi.
 - Reproduksi Chromium terhadap HTML dan aset produksi dengan Auth disimulasikan menunjukkan bahwa alamat email tidak valid mencapai endpoint pemulihan dan klik ganda memicu dua permintaan.
-- Suite browser mock untuk `main` berhenti saat field editor Driver menampilkan nama dengan spasi yang sudah dinormalisasi. Asersi mengharapkan spasi ganda. Pada versi yang cocok dengan Hostinger, suite berhenti saat kontrol “Segarkan status Mitra” tidak ditemukan dalam pratinjau Owner. Kedua temuan suite masih memerlukan diagnosis.
+- Suite browser mock untuk `main` berhenti saat field editor Driver menampilkan nama dengan spasi yang sudah dinormalisasi. Asersi mengharapkan spasi ganda. Pada versi yang cocok dengan Hostinger, suite berhenti saat kontrol “Segarkan status Mitra” tidak ditemukan dalam pratinjau Owner. Keduanya berasal dari asersi yang tertinggal dari perubahan normalisasi nama dan desain pratinjau hanya baca. Setelah diperbarui, suite menemukan bug onboarding Mitra yang dicatat di bawah.
 - HTTPS memberi HTTP 200 melalui curl. Navigasi Chromium langsung dari lingkungan audit mengalami `ERR_CERT_AUTHORITY_INVALID`. Chrome Cloud terkelola berhasil menampilkan layar login melalui HTTPS. Pengujian interaksi pemulihan memakai salinan lokal dan simulasi Auth. Status rantai sertifikat dari perangkat pelanggan belum diverifikasi.
 - Pemeriksaan statis pola kredensial umum pada snapshot kedua branch tidak menemukan kecocokan. Pemindaian riwayat Git, secret di environment produksi, dan secret backend belum lengkap.
-- Backup kode lokal berupa Git bundle seluruh ref yang diambil dan riwayatnya. `git bundle verify` lulus. Backup database yang dapat dipulihkan dan arsip lengkap Hostinger belum terverifikasi.
+- Backup kode lokal berupa Git bundle seluruh ref yang diambil dan riwayatnya. `git bundle verify` lulus dan clone uji dari bundle memulihkan commit `main` yang dicatat. Backup database yang dapat dipulihkan dan arsip lengkap Hostinger belum terverifikasi.
 
 ## Perbaikan dalam draft
 
-`index.html` memvalidasi email ketika pengguna meminta reset password, menampilkan status pemrosesan, serta menonaktifkan tombol selama permintaan berjalan. Tombol aktif kembali setelah sukses atau gagal. Pesan konfirmasi pendaftaran Mitra memakai istilah Admin BDG. File audit ini mendokumentasikan perubahan. Perubahan database dan migrasi nihil.
+`index.html` memvalidasi email ketika pengguna meminta reset password, menampilkan status pemrosesan, serta menonaktifkan tombol selama permintaan berjalan. Tombol aktif kembali setelah sukses atau gagal. Pesan konfirmasi pendaftaran Mitra memakai istilah Admin BDG. `index.html` juga membuka formulir Tambah Objek Wisata untuk Admin Mitra terverifikasi yang belum terhubung ke objek wisata. Sebelumnya, tombol terlihat ketika keanggotaan kosong, tetapi aturan navigasi menyembunyikan formulir dan tombol simpan tetap nonaktif. Setelah objek wisata dibuat dengan status pending, aturan lama untuk dua menu operasional tetap berlaku.
+
+`tests/browser.py` menyelaraskan simulasi pratinjau Owner, tahap pendaftaran Driver, konfirmasi email, dan kunjungan dua tahap dengan antarmuka kandidat. Kasus regresi memeriksa onboarding Mitra, menu pending, persetujuan Driver, normalisasi plat, serta satu permintaan ketika aksi simpan atau reset diklik dua kali. Perubahan database dan migrasi nihil.
 
 ## Supabase Advisor dan integritas
 
@@ -24,7 +26,7 @@ Audit tahap P0 pada 6 Desember 2026 WITA. Status rilis **tertahan**.
 | Performance | 27 foreign key tanpa indeks pendukung, 4 temuan evaluasi RLS, 9 temuan multiple permissive policies, 4 indeks belum tercatat dipakai | Belum diukur ulang |
 | Health | 0 temuan | Belum diukur ulang |
 
-Proyek `wssbbcygkikepyhzudvf` berstatus `ACTIVE_HEALTHY`. Katalog Postgres menunjukkan 45 foreign key di `public` dan 19 di `bdg_private`, semuanya berstatus tervalidasi. Ini merupakan hasil inspeksi katalog. Pencarian data ganda dan pemeriksaan relasi yang tidak dilindungi foreign key belum dilakukan. Log agregat 24 jam mencatat dua entri Postgres dengan tingkat error. Penyebab dan dampaknya belum diverifikasi.
+Proyek `wssbbcygkikepyhzudvf` berstatus `ACTIVE_HEALTHY`. Katalog Postgres menunjukkan 45 foreign key di `public` dan 19 di `bdg_private`, semuanya berstatus tervalidasi. Ini merupakan hasil inspeksi katalog. Kueri agregat tidak menemukan nomor WhatsApp Driver tidak valid atau ganda setelah normalisasi, kunjungan dengan lebih dari satu catatan komisi, atau bonus ganda per program, Driver, dan siklus. Relasi yang tidak dilindungi foreign key belum diperiksa. Pemeriksaan statis fungsi persetujuan Mitra mengonfirmasi pemeriksaan peran Admin dan status pending. Isolasi antar akun masih perlu dibuktikan dengan sesi uji Supabase. Log agregat 24 jam mencatat dua entri Postgres dengan tingkat error. Penyebab dan dampaknya belum diverifikasi.
 
 [Security Advisor](https://supabase.com/dashboard/project/wssbbcygkikepyhzudvf/advisors/security) · [Performance Advisor](https://supabase.com/dashboard/project/wssbbcygkikepyhzudvf/advisors/performance)
 
@@ -37,7 +39,7 @@ Proyek `wssbbcygkikepyhzudvf` berstatus `ACTIVE_HEALTHY`. Katalog Postgres menun
 | Format dan idempotensi data | PASS | 25 contoh pada suite Node |
 | Validasi request dan preflight fungsi Edge | PASS | Empat handler disimulasikan pada suite Node |
 | Form permintaan pemulihan dan klik ganda | PASS | Chromium lokal dengan Auth disimulasikan, satu permintaan untuk klik ganda dan nol untuk email tidak valid. Snapshot produksi mengirim dua permintaan untuk klik ganda |
-| Suite browser berbasis mock | FAIL | Asersi format editor Driver pada `main`, kontrol penyegaran pratinjau Mitra pada kode yang cocok dengan Hostinger |
+| Suite browser berbasis mock pada kandidat | PASS | Owner, Admin Owner, Mitra, dan Driver pada lebar 1.440, 768, dan 390 piksel di Chromium |
 | Login Admin BDG, Mitra, dan Driver, sesi, logout, Google | BLOCKED | Belum diuji dengan akun terisolasi |
 | Registrasi Driver hingga aktif, registrasi Mitra hingga disetujui, konfirmasi, dan reset lewat email | BLOCKED | Pengiriman SMTP dan penerimaan di kotak masuk uji belum terverifikasi |
 | Mitra pending dengan dua akses dan isolasi antar akun | BLOCKED | Verifikasi otorisasi backend dengan peran uji belum dijalankan |
@@ -57,4 +59,4 @@ Jika rilis berikutnya menimbulkan regresi, kembalikan arsip situs yang sudah div
 
 ## Pemeliharaan dan kelayakan komersial
 
-Prioritaskan backup Supabase dan Hostinger, penuntasan suite browser, validasi email dari pengirim BDG hingga kotak masuk uji, dan audit hak akses setiap fungsi SECURITY DEFINER serta isolasi antar peran. Evaluasi indeks berdasarkan penggunaan dan ukuran tabel. Verifikasi kelayakan biaya sebelum mengaktifkan perlindungan kata sandi bocor jika paket memerlukannya. Kelayakan komersial belum dapat dikonfirmasi sampai pengujian P0, alur transaksi dan rollback terverifikasi.
+Prioritaskan backup Supabase dan Hostinger, pengujian end-to-end dengan akun terisolasi, validasi email dari pengirim BDG hingga kotak masuk uji, dan audit hak akses setiap fungsi SECURITY DEFINER serta isolasi antar peran. Evaluasi indeks berdasarkan penggunaan dan ukuran tabel. Verifikasi kelayakan biaya sebelum mengaktifkan perlindungan kata sandi bocor jika paket memerlukannya. Kelayakan komersial belum dapat dikonfirmasi sampai pengujian P0, alur transaksi dan rollback terverifikasi.
