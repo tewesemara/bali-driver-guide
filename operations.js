@@ -921,14 +921,16 @@ function commissionReceiptFields(amount, initial = [], explicitMode = false) {
     reference.className = "commission-receipt-reference";
     reference.value = receipt.reference ?? "";
     const resizeReference = () => {
-      reference.style.setProperty("--receipt-digits", Math.max(3, Math.min(12, reference.value.length)) + "ch");
+      row.style.setProperty("--receipt-digits", Math.max(3, Math.min(12, reference.value.length)) + "ch");
     };
     reference.oninput = resizeReference;
     resizeReference();
-    const referenceLabel = operationNode("label", "Nomor nota (opsional)");
+    const referenceLabel = operationNode("label", "No. nota");
+    reference.setAttribute("aria-label", "Nomor nota (opsional)");
     referenceLabel.append(reference);
     const spendLabel = operationNode("label", "Jumlah Belanja (Rp)");
-    const rateLabel = operationNode("label", "Komisi nota (%)");
+    const rateLabel = operationNode("label", "Komisi (%)");
+    rate.setAttribute("aria-label", "Komisi nota (%)");
     const subtotal = operationNode("output");
     subtotal.setAttribute("aria-label", "Komisi nota");
     const entry = {row, spend, rate, reference, subtotal, remove:null};
