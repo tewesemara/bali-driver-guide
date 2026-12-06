@@ -1126,8 +1126,10 @@ async function suggestDriverCorrection(driver) {
 
   let busy = false;
   let previewUrl;
+  let stopCamera = () => {};
   dialog.oncancel = event => { if (busy) event.preventDefault(); };
   dialog.onclose = () => {
+    stopCamera();
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     dialog.remove();
   };
@@ -1192,33 +1194,114 @@ async function suggestDriverCorrection(driver) {
     consent.type = "checkbox";
     consentLabel.append(consent, operationNode("span", "Driver menyetujui pengiriman bukti identitas."));
     const pick = operationNode("input");
-    const camera = operationNode("input");
     let photo = null;
     let uploadedPath = null;
+    let cameraRequest = 0;
+    let cameraOpen = false;
+    const cameraPanel = operationNode("div");
+    cameraPanel.hidden = true;
+    const video = operationNode("video");
+    video.muted = true;
+    video.autoplay = true;
+    video.playsInline = true;
+    video.setAttribute("aria-label", "Pratinjau kamera");
+    const shutter = operationButton("Potret", capturePhoto);
+    shutter.className = "primary";
+    const cameraActions = operationNode("div");
+    cameraActions.className = "actions";
+    cameraActions.append(shutter, operationButton("Tutup kamera", () => stopCamera()));
+    cameraPanel.append(video, cameraActions);
+    const camera = operationButton("Kamera", openCamera);
     const remove = operationButton("Hapus Foto", () => setPhoto(null));
     remove.hidden = true;
     const choose = operationButton("Pilih File", () => pick.click());
     const actions = operationNode("div");
     actions.className = "actions";
-    actions.append(operationButton("Kamera", () => camera.click()), choose, remove);
-    camera.setAttribute("capture", "environment");
-    for (const control of [camera, pick]) {
-      control.type = "file";
-      control.accept = "image/jpeg,image/png,.jpg,.jpeg,.png";
-      control.hidden = true;
-      control.onchange = () => {
-        const file = control.files[0];
-        control.value = "";
-        if (!file) return;
-        if (!["image/jpeg", "image/png"].includes(file.type) || !file.size || file.size > 5242880) {
-          status.textContent = "Pilih foto JPG, JPEG, atau PNG dengan ukuran maksimal 5 MB.";
+    actions.append(camera, choose, remove);
+
+    stopCamera = () => {
+      cameraRequest++;
+      cameraOpen = false;
+      video.srcObject?.getTracks().forEach(track => track.stop());
+      video.srcObject = null;
+      cameraPanel.hidden = true;
+      camera.disabled = choose.disabled = remove.disabled = false;
+      status.textContent = "";
+      refresh();
+    };
+
+    async function openCamera() {
+      if (!dialog.open || !current() || !needsProof() || busy || cameraOpen) return;
+      if (!navigator.mediaDevices?.getUserMedia) {
+        status.textContent = "Kamera tidak tersedia di browser ini. Gunakan Pilih File untuk mengunggah foto.";
+        return;
+      }
+      const request = ++cameraRequest;
+      cameraOpen = true;
+      cameraPanel.hidden = false;
+      camera.disabled = choose.disabled = remove.disabled = shutter.disabled = true;
+      status.textContent = "Menunggu izin kamera…";
+      refresh();
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" }, width: { ideal: 1600 }, height: { ideal: 1200 } },
+          audio: false
+        });
+        if (request !== cameraRequest || !dialog.open || !current() || !needsProof()) {
+          stream.getTracks().forEach(track => track.stop());
+          if (request === cameraRequest) stopCamera();
           return;
         }
-        setPhoto(file);
+        video.srcObject = stream;
+        await video.play();
+        if (request !== cameraRequest) return;
+        shutter.disabled = false;
         status.textContent = "";
-      };
+      } catch (error) {
+        if (request !== cameraRequest) return;
+        stopCamera();
+        status.textContent = error.name === "NotAllowedError"
+          ? "Izin kamera ditolak. Izinkan kamera untuk situs ini atau gunakan Pilih File."
+          : "Kamera gagal dibuka. Pastikan kamera tersedia dan sedang tidak digunakan, atau gunakan Pilih File.";
+      }
     }
-    proof.append(operationNode("legend", "Bukti identitas"), typeLabel, actions, pick, camera, preview, consentLabel);
+
+    function capturePhoto() {
+      if (!cameraOpen || !dialog.open || !current() || !video.videoWidth || !video.videoHeight) return;
+      const request = cameraRequest;
+      shutter.disabled = true;
+      const canvas = operationNode("canvas");
+      const scale = Math.min(1, 1800 / Math.max(video.videoWidth, video.videoHeight));
+      canvas.width = Math.round(video.videoWidth * scale);
+      canvas.height = Math.round(video.videoHeight * scale);
+      canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob(blob => {
+        if (request !== cameraRequest || !dialog.open || !current()) return;
+        stopCamera();
+        if (!blob?.size || blob.size > 5242880) {
+          status.textContent = "Foto kamera gagal disiapkan. Coba lagi atau gunakan Pilih File.";
+          return;
+        }
+        setPhoto(new File([blob], "bukti-identitas.jpg", { type: "image/jpeg" }));
+        status.textContent = "";
+      }, "image/jpeg", 0.9);
+    }
+
+    pick.type = "file";
+    pick.accept = "image/jpeg,image/png,.jpg,.jpeg,.png";
+    pick.hidden = true;
+    pick.onchange = () => {
+      const file = pick.files[0];
+      pick.value = "";
+      if (!file) return;
+      if (!["image/jpeg", "image/png"].includes(file.type) || !file.size || file.size > 5242880) {
+        status.textContent = "Pilih foto JPG, JPEG, atau PNG dengan ukuran maksimal 5 MB.";
+        return;
+      }
+      setPhoto(file);
+      status.textContent = "";
+    };
+    proof.append(operationNode("legend", "Bukti identitas"), typeLabel, actions, pick, cameraPanel, preview, consentLabel);
     const reasonLabel = operationNode("label", "Alasan koreksi (opsional)");
     const reason = operationNode("textarea");
     reason.maxLength = 500;
@@ -1245,13 +1328,14 @@ async function suggestDriverCorrection(driver) {
     function refresh() {
       const required = needsProof();
       proof.hidden = !required;
-      submit.disabled = busy || !selectedFields().length ||
+      submit.disabled = busy || cameraOpen || !selectedFields().length ||
         selectedFields().some(({input}) => !input.value.trim()) ||
         (required && (!photo || !type.value || !consent.checked));
     }
     for (const {selected, replacement, input} of fields) {
       selected.onchange = () => {
         replacement.hidden = input.disabled = !selected.checked;
+        if (cameraOpen && !needsProof()) stopCamera();
         refresh();
       };
       input.oninput = refresh;
