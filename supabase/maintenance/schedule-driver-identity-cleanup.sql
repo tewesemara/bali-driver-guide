@@ -1,6 +1,5 @@
 -- Run after enabling Supabase Cron and pg_net, deploying driver-identity-cleanup,
--- and storing its scheduler secret in Vault under bdg_identity_cleanup_secret.
--- The same value must be configured as BDG_IDENTITY_CLEANUP_SECRET in the function.
+-- and applying the migration that creates the scheduler secret in Vault.
 do $$
 begin
   if not exists (select 1 from vault.decrypted_secrets where name = 'bdg_identity_cleanup_secret') then

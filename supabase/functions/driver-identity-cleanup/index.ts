@@ -3,16 +3,20 @@ import { createClient } from "npm:@supabase/supabase-js@2.119.2";
 Deno.serve(async request => {
   if (request.method !== "POST") return new Response(null, { status: 405 });
 
-  const schedulerSecret = Deno.env.get("BDG_IDENTITY_CLEANUP_SECRET");
-  if (!schedulerSecret || request.headers.get("authorization") !== "Bearer " + schedulerSecret) {
-    return new Response(null, { status: 401 });
-  }
+  const token = request.headers.get("authorization")?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
+  if (!token) return new Response(null, { status: 401 });
 
   const url = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !serviceKey) return new Response(null, { status: 503 });
 
   const db = createClient(url, serviceKey, { auth: { persistSession: false } });
+  const { data: authorized, error: authError } = await db.rpc("authorize_driver_identity_cleanup", {
+    p_token: token,
+  });
+  if (authError) return new Response(null, { status: 502 });
+  if (authorized !== true) return new Response(null, { status: 401 });
+
   const { data, error } = await db.rpc("list_driver_identity_cleanup");
   if (error || !Array.isArray(data)) return new Response(null, { status: 502 });
 
