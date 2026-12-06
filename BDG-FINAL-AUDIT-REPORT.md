@@ -20,13 +20,19 @@ Audit tahap P0 pada 6 Desember 2026 WITA. Status rilis **tertahan**.
 
 ## Supabase Advisor dan integritas
 
+Angka setelah perbaikan frontend berasal dari pemeriksaan ulang terhadap database produksi. Kandidat frontend masih dalam draft.
+
 | Advisor | Temuan aktual saat audit | Setelah perbaikan frontend |
 | --- | --- | --- |
-| Security | 15 fungsi SECURITY DEFINER dapat dipanggil pengguna masuk, 13 tabel privat ber-RLS tanpa policy, 1 peringatan perlindungan kata sandi bocor | Belum diukur ulang |
-| Performance | 27 foreign key tanpa indeks pendukung, 4 temuan evaluasi RLS, 9 temuan multiple permissive policies, 4 indeks belum tercatat dipakai | Belum diukur ulang |
+| Security | 15 fungsi SECURITY DEFINER dapat dipanggil pengguna masuk, 13 tabel privat ber-RLS tanpa policy, 1 peringatan perlindungan kata sandi bocor | Jumlah sama pada pemeriksaan ulang produksi |
+| Performance | 27 foreign key tanpa indeks pendukung, 4 temuan evaluasi RLS, 9 temuan multiple permissive policies, 4 indeks belum tercatat dipakai | Jumlah sama pada pemeriksaan ulang produksi |
 | Health | 0 temuan | Belum diukur ulang |
 
 Proyek `wssbbcygkikepyhzudvf` berstatus `ACTIVE_HEALTHY`. Katalog Postgres menunjukkan 45 foreign key di `public` dan 19 di `bdg_private`, semuanya berstatus tervalidasi. Ini merupakan hasil inspeksi katalog. Kueri agregat tidak menemukan nomor WhatsApp Driver tidak valid atau ganda setelah normalisasi, kunjungan dengan lebih dari satu catatan komisi, atau bonus ganda per program, Driver, dan siklus. Relasi yang tidak dilindungi foreign key belum diperiksa. Pemeriksaan statis fungsi persetujuan Mitra mengonfirmasi pemeriksaan peran Admin dan status pending. Isolasi antar akun masih perlu dibuktikan dengan sesi uji Supabase. Log agregat 24 jam mencatat dua entri Postgres dengan tingkat error. Penyebab dan dampaknya belum diverifikasi.
+
+Pemeriksaan ulang mencakup 27 foreign key pada 20 tabel. Median dan ukuran heap terbesar tabel yang ditandai sama-sama 8 KiB. Statistik saat ini belum menunjukkan alasan untuk menerapkan migrasi indeks sekaligus. Prioritaskan evaluasi indeks `bdg_bonus_payments(driver_id)` ketika laporan bonus bertambah karena indeks unik yang ada berawalan `program_id`. Evaluasi juga `driver_claims(user_id)` berdasarkan rencana eksekusi pada volume representatif. Indeks unik `commission_records(visit_id)` sudah mendukung pencarian maksimum satu komisi per kunjungan. Indeks yang ditandai belum digunakan dipertahankan. Waktu pengamatan statistik belum cukup untuk menyimpulkan bahwa indeks aman dihapus.
+
+Katalog produksi juga mengonfirmasi batas unik untuk satu komisi per kunjungan, satu bonus per program, Driver, dan siklus, serta satu pencatatan kunjungan per Mitra dan ID permintaan. Batas ini melengkapi pengujian klik ganda pada antarmuka.
 
 [Security Advisor](https://supabase.com/dashboard/project/wssbbcygkikepyhzudvf/advisors/security) · [Performance Advisor](https://supabase.com/dashboard/project/wssbbcygkikepyhzudvf/advisors/performance)
 
