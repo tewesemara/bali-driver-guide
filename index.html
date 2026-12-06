@@ -768,6 +768,24 @@ body > header .bdg-brand img {width:72px;height:72px;object-fit:contain;aspect-r
   font-weight:700;
 }
 .bdg-public-jump:focus-visible { outline:2px solid #fff; outline-offset:3px; }
+.bdg-public-install { margin-top:1.15rem; padding-top:1rem; border-top:1px solid #ffffff40; }
+.bdg-public-install h3 { color:#fff; margin:0 0 .65rem; font-size:1rem; }
+.bdg-public-install-actions { display:flex; gap:.55rem; flex-wrap:wrap; }
+.bdg-public-install-actions a {
+  border:1px solid #ffe18a;
+  color:#fff;
+  border-radius:.65rem;
+  padding:.65rem .85rem;
+  text-decoration:none;
+  font-weight:700;
+}
+.bdg-public-install-actions a:hover { background:#ffffff16; }
+.bdg-public-install-actions a:focus-visible { outline:2px solid #fff; outline-offset:3px; }
+.bdg-public-install p { margin-top:.6rem; font-size:.86rem; }
+@media (max-width:480px) {
+  .bdg-public-install-actions { flex-direction:column; }
+  .bdg-public-install-actions a { text-align:center; }
+}
 #loginPage .bdg-public-auth { grid-area:auth; min-width:0; margin:0; scroll-margin-top:1rem; }
 .bdg-public-features { grid-area:features; min-width:0; }
 .bdg-public-features h2 { margin:.35rem 0 .8rem; font-size:clamp(1.25rem, 2.4vw, 1.5rem); }
@@ -952,6 +970,14 @@ dialog.bdg-profile-correction { width:min(34rem, calc(100vw - 2rem)); max-height
     <h2 id="bdgPublicIntroTitle">Apa itu BDG?</h2>
     <p><strong>Bali Driver &amp; Guide</strong> adalah sistem untuk Driver, Guide, dan Mitra Wisata di Bali. BDG membantu mencatat kedatangan tamu serta menelusuri komisi dari kunjungan hingga pembayaran.</p>
     <a class="bdg-public-jump" href="#bdgPublicAuth">Masuk atau daftar</a>
+    <div class="bdg-public-install">
+      <h3>Pasang aplikasi BDG</h3>
+      <div class="bdg-public-install-actions">
+        <a href="./install.html#hp">Pasang di HP</a>
+        <a href="./install.html#windows">Instal di Laptop/PC</a>
+      </div>
+      <p>BDG juga bisa langsung digunakan lewat browser.</p>
+    </div>
   </section>
   <div id="bdgPublicAuth" class="card bdg-public-auth" tabindex="-1">
     <h2 id="authTitle">Login</h2>

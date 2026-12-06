@@ -121,16 +121,16 @@ header .btn{flex:none;font-size:.85rem}
 </article>
 <article class="card platform" id="windows">
 <div class="symbol" aria-hidden="true">▣</div>
-<h3>Instal di Windows</h3><p>Buka BDG di browser, lalu ikuti panduannya.</p>
+<h3>Instal di Laptop/PC</h3><p>Buka BDG di browser, lalu ikuti panduannya.</p>
 <details id="chrome"><summary>Google Chrome</summary><ol>
 <li>Buka <a href="./">BDG</a> lewat Chrome.</li>
 <li>Klik ikon instal di bilah alamat jika tersedia. Atau buka <strong>Menu titik tiga → Transmisikan, simpan, dan bagikan → Instal halaman sebagai aplikasi</strong>.</li>
-<li>Klik <strong>Instal</strong>, lalu buka BDG dari menu Start.</li>
+<li>Klik <strong>Instal</strong>, lalu buka BDG dari daftar aplikasi di komputer.</li>
 </ol></details>
 <details id="edge"><summary>Microsoft Edge</summary><ol>
 <li>Buka <a href="./">BDG</a> lewat Edge.</li>
 <li>Buka menu titik tiga, lalu pilih <strong>Alat lainnya → Aplikasi → Instal situs ini sebagai aplikasi</strong>.</li>
-<li>Klik <strong>Instal</strong>, lalu buka BDG dari menu Start.</li>
+<li>Klik <strong>Instal</strong>, lalu buka BDG dari daftar aplikasi di komputer.</li>
 </ol></details>
 </article>
 </div>
@@ -155,9 +155,12 @@ header .btn{flex:none;font-size:.85rem}
 const agent = navigator.userAgent;
 const ios = /iPhone|iPad|iPod/i.test(agent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const platform = ios ? "iphone" : /Android/i.test(agent) ? "android" : /Edg\//.test(agent) ? "edge" : "chrome";
-const guide = document.getElementById(platform);
+const deviceGuide = document.getElementById(platform);
+const selectedPlatform = location.hash === "#hp" ? "hp" : location.hash === "#windows" ? "windows" : "";
+const selectedCard = selectedPlatform ? document.getElementById(selectedPlatform) : deviceGuide.closest(".platform");
+const guide = selectedCard.contains(deviceGuide) ? deviceGuide : selectedCard.querySelector("details");
 guide.open = true;
-guide.closest(".platform").dataset.match = "true";
+selectedCard.dataset.match = "true";
 
 const install = document.getElementById("installButton");
 const status = document.getElementById("installStatus");
