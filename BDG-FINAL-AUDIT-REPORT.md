@@ -16,6 +16,8 @@ Audit tahap P0 pada 6 Desember 2026 WITA. Status rilis **tertahan**.
 
 `index.html` memvalidasi email ketika pengguna meminta reset password, menampilkan status pemrosesan, serta menonaktifkan tombol selama permintaan berjalan. Tombol aktif kembali setelah sukses atau gagal. Pesan konfirmasi pendaftaran Mitra memakai istilah Admin BDG. `index.html` juga membuka formulir Tambah Objek Wisata untuk Admin Mitra terverifikasi yang belum terhubung ke objek wisata. Sebelumnya, tombol terlihat ketika keanggotaan kosong, tetapi aturan navigasi menyembunyikan formulir dan tombol simpan tetap nonaktif. Setelah objek wisata dibuat dengan status pending, aturan lama untuk dua menu operasional tetap berlaku.
 
+`sw.js` meminta dokumen navigasi dari jaringan tanpa menyimpannya di cache HTTP browser. Halaman cadangan saat offline tetap tersedia.
+
 `tests/browser.py` menyelaraskan simulasi pratinjau Owner, tahap pendaftaran Driver, konfirmasi email, dan kunjungan dua tahap dengan antarmuka kandidat. Kasus regresi memeriksa onboarding Mitra, menu pending, persetujuan Driver, normalisasi plat, serta satu permintaan ketika aksi simpan atau reset diklik dua kali. Perubahan database dan migrasi nihil.
 
 ## Supabase Advisor dan integritas
@@ -54,12 +56,14 @@ Katalog produksi juga mengonfirmasi batas unik untuk satu komisi per kunjungan, 
 | Dashboard dan laporan Admin BDG, Mitra, dan Driver, Excel dan QR | BLOCKED | Pengujian menyeluruh belum dijalankan |
 | Langganan dan Midtrans sandbox | BLOCKED | Akses sandbox dan pengujian callback belum terverifikasi |
 | Helpdesk dan AI | BLOCKED | Pengujian menyeluruh dan isolasi data belum dijalankan |
-| PWA, cache saat logout dan perangkat Android, iPhone, Windows | BLOCKED | Manifest dan service worker diperiksa sebagai aset. Instalasi dan cache belum diuji pada perangkat target |
+| Manifest, ikon dan navigasi PWA | PASS | Chromium mengaktifkan service worker kandidat, memeriksa ikon 192×192 dan 512×512, menampilkan halaman offline, lalu memuat ulang halaman instalasi ketika kembali online. Cache Storage tetap kosong pada alur ini |
+| Tujuan QR yang dikonfigurasi | PASS | Keempat tujuan aktif untuk Driver, Mitra, BDG dan instalasi mengarah ke domain produksi. Diperiksa melalui konfigurasi baca-saja. Pemindaian kode cetak dan pencatatan kunjungan QR belum diuji |
+| Instalasi PWA pada Android, iPhone, Windows dan logout setelah sesi nyata | BLOCKED | Memerlukan perangkat target dan akun uji. Hostinger menyajikan manifest publik sebagai `text/plain` dan worker dengan masa cache HTTP tujuh hari. Verifikasi MIME manifest dan kebijakan cache worker di hPanel sebelum rilis |
 | Chrome, Edge, Firefox, Safari dan performa sebelum/sesudah | BLOCKED | Pengujian yang selesai menggunakan Chromium lokal. Pengukuran performa belum dilakukan |
 
 ## Deployment dan rollback
 
-Versi publik yang teramati cocok dengan `fabd212c1730917ac207010574bec56d4c090655` untuk aset yang dibandingkan. Kandidat perbaikan belum diterapkan ke Hostinger. Akses administrasi hPanel dan restore point Supabase perlu diverifikasi sebelum rilis. Draft ini memakai branch yang cocok dengan versi publik agar perubahan pemulihan akun dapat ditinjau tersendiri. Sinkronisasi dengan `main` memerlukan review terpisah atas file aplikasi, fungsi Edge dan draft SQL yang berbeda.
+Versi publik yang teramati cocok dengan `fabd212c1730917ac207010574bec56d4c090655` untuk aset yang dibandingkan. Kandidat perbaikan belum diterapkan ke Hostinger. Riwayat GitHub Deployments yang diperiksa hanya menunjukkan `github-pages`. Akses administrasi hPanel dan restore point Supabase perlu diverifikasi sebelum rilis. Draft ini memakai branch yang cocok dengan versi publik agar perubahan pemulihan akun dapat ditinjau tersendiri. Sinkronisasi dengan `main` memerlukan review terpisah atas file aplikasi, fungsi Edge dan draft SQL yang berbeda.
 
 Jika rilis berikutnya menimbulkan regresi, kembalikan arsip situs yang sudah diverifikasi ke document root `driver.kingdombali.com`, cocokkan kembali aset ke commit tercatat, lalu uji login dan transaksi utama. Untuk kandidat frontend ini, rollback tidak membutuhkan pemulihan database. Pemulihan database produksi di masa depan memerlukan verifikasi titik pemulihan dan penilaian terhadap transaksi setelah titik tersebut.
 
