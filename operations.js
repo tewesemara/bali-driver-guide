@@ -1179,12 +1179,23 @@ async function suggestDriverCorrection(driver) {
 
     const proof = operationNode("fieldset");
     proof.hidden = true;
-    const typeLabel = operationNode("label", "Jenis dokumen (wajib)");
-    const type = operationNode("select");
-    for (const [label, value] of [["Pilih jenis dokumen",""],["SIM","SIM"],["KTP","KTP"]]) {
-      type.add(new Option(label, value));
-    }
-    typeLabel.append(type);
+    const documentChoices = operationNode("fieldset");
+    documentChoices.className = "bdg-document-choices";
+    documentChoices.append(operationNode("legend", "Jenis dokumen (wajib)"));
+    const documentTypes = ["SIM", "KTP"].map(value => {
+      const label = operationNode("label");
+      label.className = "bdg-correction-check";
+      const input = operationNode("input");
+      input.type = "radio";
+      input.name = "correction-document-type";
+      input.value = value;
+      label.append(input, operationNode("span", value));
+      documentChoices.append(label);
+      return input;
+    });
+    const selectedDocumentType = () => documentTypes.find(input => input.checked)?.value ?? null;
+    const photoStatus = operationNode("p", "Belum ada foto terlampir.");
+    photoStatus.setAttribute("aria-live", "polite");
     const preview = operationNode("img");
     preview.alt = "Pratinjau bukti identitas";
     preview.hidden = true;
@@ -1306,7 +1317,7 @@ async function suggestDriverCorrection(driver) {
     };
     proof.append(operationNode("legend", "Bukti identitas"),
       operationNode("p", "Koreksi Nama Driver dan No. SIM/KTP memerlukan satu foto SIM atau KTP dan persetujuan Driver."),
-      typeLabel, actions, pick, cameraPanel, preview, consentLabel);
+      documentChoices, actions, pick, cameraPanel, photoStatus, preview, consentLabel);
     const reasonLabel = operationNode("label", "Alasan koreksi (opsional)");
     const reason = operationNode("textarea");
     reason.maxLength = 500;
@@ -1332,6 +1343,7 @@ async function suggestDriverCorrection(driver) {
       else preview.removeAttribute("src");
       preview.hidden = remove.hidden = !file;
       choose.textContent = file ? "Ganti Foto" : "Pilih File";
+      photoStatus.textContent = file ? "Foto bukti berhasil dilampirkan." : "Belum ada foto terlampir.";
       refresh();
     }
     function refresh() {
@@ -1350,7 +1362,7 @@ async function suggestDriverCorrection(driver) {
         }
       }
       if (required) {
-        if (!type.value) missing.push("Pilih jenis dokumen SIM atau KTP.");
+        if (!selectedDocumentType()) missing.push("Pilih jenis dokumen SIM atau KTP.");
         if (!photo) missing.push("Potret atau pilih satu foto bukti identitas.");
         if (!consent.checked) missing.push("Centang persetujuan Driver.");
       }
@@ -1370,7 +1382,8 @@ async function suggestDriverCorrection(driver) {
       input.oninput = refresh;
       input.onchange = refresh;
     }
-    type.onchange = consent.onchange = refresh;
+    for (const input of documentTypes) input.onchange = refresh;
+    consent.onchange = refresh;
     status.textContent = "";
     refresh();
 
@@ -1379,7 +1392,7 @@ async function suggestDriverCorrection(driver) {
       if (submit.disabled || !current()) return;
       const changes = Object.fromEntries(selectedFields().map(({key, input}) => [key, input.value.trim()]));
       const documentFile = needsProof() ? photo : null;
-      const documentType = documentFile ? type.value : null;
+      const documentType = documentFile ? selectedDocumentType() : null;
       busy = exit.disabled = true;
       form.inert = true;
       refresh();
