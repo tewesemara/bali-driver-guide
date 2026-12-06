@@ -62,6 +62,12 @@ Katalog produksi juga mengonfirmasi batas unik untuk satu komisi per kunjungan, 
 | Instalasi PWA pada Android, iPhone, Windows dan logout setelah sesi nyata | BLOCKED | Memerlukan perangkat target dan akun uji. Hostinger menyajikan manifest publik sebagai `text/plain` dan worker dengan masa cache HTTP tujuh hari. Verifikasi MIME manifest dan kebijakan cache worker di hPanel sebelum rilis |
 | Chrome, Edge, Firefox, Safari dan performa sebelum/sesudah | BLOCKED | Pengujian yang selesai menggunakan Chromium lokal. Pengukuran performa belum dilakukan |
 
+## Kesiapan lingkungan pengujian
+
+Katalog branching Supabase hanya menampilkan branch default produksi. Tidak ada branch staging yang terdaftar. Inspeksi agregat produksi menemukan akun Owner dan Admin Mitra. Akun Driver untuk pengujian end-to-end belum terverifikasi.
+
+Supabase mencatat 49 versi migrasi produksi. Kandidat GitHub memuat 15 file migrasi dan tidak ada penanda versi yang sama dalam perbandingan ini. Penanda berbeda tidak menentukan apakah isi SQL setara. Migrasi perlu dipetakan dan skema dasar yang dapat dibangun ulang perlu diverifikasi sebelum menerapkan migrasi dari GitHub. Rilis frontend hanya memuat perubahan aset dan tidak menjalankan migrasi.
+
 ## Deployment dan rollback
 
 Versi publik yang teramati cocok dengan `fabd212c1730917ac207010574bec56d4c090655` untuk aset yang dibandingkan. Kandidat perbaikan belum diterapkan ke Hostinger. Akses hPanel terverifikasi melalui sesi browser yang diberikan pemilik. Dashboard situs `driver.kingdombali.com` menunjukkan repositori `tewesemara/bali-driver-guide`, branch `deploy/driver-kingdombali`, document root `public_html`, dan deploy otomatis nonaktif. Gunakan sesi hPanel yang masih aktif, koneksi GitHub repositori BDG, dan koneksi Supabase proyek `wssbbcygkikepyhzudvf` untuk pekerjaan lanjutan. Verifikasi restore point Supabase dan pengujian alur utama dengan akun terisolasi masih tertunda. Draft ini memakai branch yang cocok dengan versi publik agar perubahan pemulihan akun dapat ditinjau tersendiri. Untuk tinjauan terhadap `main`, kandidat sinkronisasi mempertahankan sumber fungsi Edge pendaftaran Mitra dan draft SQL bonus dari `main`. Versi sumber tersebut belum dicocokkan dengan fungsi aktif dan tidak termasuk deployment frontend.
