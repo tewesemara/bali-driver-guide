@@ -515,21 +515,27 @@ function createVisitPanel(id, partner, today = false, undetermined = false, allR
             status.textContent = "Masukkan nominal komisi yang valid.";
             return;
           }
-          if (noCommission && !confirm("Tandai kunjungan sebagai Tidak Ada Komisi?")) return;
+          if (input.disabled || none.disabled) return;
           input.disabled = none.disabled = true;
           try {
             const {error} = choice.receipts?.length
               ? await db.rpc("set_visit_commission_receipts", {p_visit_id:v.id,p_receipts:choice.receipts,p_paid:paid})
-              : await db.rpc("set_visit_commission_payment", {p_visit_id:v.id,p_amount:amount,p_no_commission:noCommission,p_paid:paid});
+              : noCommission
+                ? await db.rpc("set_visit_commission", {p_visit_id:v.id,p_amount:null,p_no_commission:true})
+                : await db.rpc("set_visit_commission_payment", {p_visit_id:v.id,p_amount:amount,p_no_commission:false,p_paid:paid});
             if (error) throw error;
             if (current()) {
+              if(noCommission){
+                commission.replaceChildren(registrationCommissionDisplay("no_commission",null));
+                commission.prepend(registrationCommissionMenu("Aksi komisi",[operationButton("Riwayat / Koreksi",()=>openCommissionDriverHistory(v.id,bdgFormat.field("name",v.driver_name)))],"no_commission",null));
+              }
               await reload();
               refreshOtherCommissionTable(allRegistrations);
               message("mitraMessage", "Status komisi berhasil diperbarui.", "success");
               
             }
           } catch (error) {
-            if (current()) status.textContent = error.message;
+            if (current()) {status.textContent = error.message;message("mitraMessage","Gagal menyimpan komisi: "+error.message,"error");}
           } finally {
             input.disabled = none.disabled = false;
           }
