@@ -1,6 +1,6 @@
 # Audit kesiapan produksi Bali Driver & Guide
 
-Audit tahap P0 pada 6 Desember 2026 WITA. Status rilis **tertahan**.
+Audit tahap P0 pada 6 Desember 2026 WITA. Rilis frontend **tayang**. Verifikasi end-to-end dengan akun uji masih tertunda.
 
 ## Kondisi awal dan temuan
 
@@ -22,7 +22,7 @@ Audit tahap P0 pada 6 Desember 2026 WITA. Status rilis **tertahan**.
 
 ## Supabase Advisor dan integritas
 
-Angka setelah perbaikan frontend berasal dari pemeriksaan ulang terhadap database produksi. Kandidat frontend masih dalam draft.
+Angka setelah perbaikan frontend berasal dari pemeriksaan ulang terhadap database produksi. Pemeriksaan dilakukan sebelum deployment frontend. Hasil Advisor di bawah adalah snapshot database.
 
 | Advisor | Temuan aktual saat audit | Setelah perbaikan frontend |
 | --- | --- | --- |
@@ -74,7 +74,9 @@ Supabase mencatat 49 versi migrasi produksi, semuanya dengan SQL yang tersimpan 
 
 ## Deployment dan rollback
 
-Versi publik yang teramati cocok dengan `fabd212c1730917ac207010574bec56d4c090655` untuk aset yang dibandingkan. Kandidat perbaikan belum diterapkan ke Hostinger. Akses hPanel terverifikasi melalui sesi browser yang diberikan pemilik. Dashboard situs `driver.kingdombali.com` menunjukkan repositori `tewesemara/bali-driver-guide`, branch `deploy/driver-kingdombali`, document root `public_html`, dan deploy otomatis nonaktif. Gunakan sesi hPanel yang masih aktif, koneksi GitHub repositori BDG, dan koneksi Supabase proyek `wssbbcygkikepyhzudvf` untuk pekerjaan lanjutan. Cadangan manual Supabase yang dapat dipulihkan dan pengujian alur utama dengan akun terisolasi masih tertunda. Draft ini memakai branch yang cocok dengan versi publik agar perubahan pemulihan akun dapat ditinjau tersendiri. Untuk tinjauan terhadap `main`, kandidat sinkronisasi mempertahankan sumber fungsi Edge pendaftaran Mitra dan draft SQL bonus dari `main`. Fungsi Edge dan draft SQL tidak termasuk deployment frontend.
+Hostinger menyelesaikan deployment frontend pada 6 Desember 2026 sekitar pukul 15.20 WITA. Commit rilis `25d03e7b938c346a87730ae562d9e78ae3d05af5` diterbitkan dari branch `deploy/driver-kingdombali` ke document root `public_html` untuk `driver.kingdombali.com`. Commit hanya mengubah `index.html` dan `sw.js`. Pemeriksaan HTTPS mencocokkan kedua file, `operations.js`, dan `install.html` dengan commit rilis. Smoke test Chrome membuka layar login, memverifikasi pesan validasi untuk permintaan pemulihan tanpa alamat email, dan membuka formulir pendaftaran Mitra.
+
+Pemilik mengizinkan deployment frontend dengan database Supabase Free yang sudah ada, tanpa backup database baru. Rilis tidak menerapkan migrasi, perubahan Edge Function, atau perubahan data pelanggan. Backup file Hostinger dan salinan dua file versi `fabd212c1730917ac207010574bec56d4c090655` tersedia untuk pemulihan. Uji login dengan akun nyata, verifikasi penerimaan email, dan transaksi utama masih tertunda. Sinkronisasi branch `main` tetap melalui PR #22. Kandidat sinkronisasi mempertahankan fungsi Edge pendaftaran Mitra dan draft SQL bonus dari `main`.
 
 Jika rilis berikutnya menimbulkan regresi, kembalikan arsip situs yang sudah diverifikasi ke document root `driver.kingdombali.com`, cocokkan kembali aset ke commit tercatat, lalu uji login dan transaksi utama. Untuk kandidat frontend ini, rollback tidak membutuhkan pemulihan database. Pemulihan database produksi di masa depan memerlukan verifikasi titik pemulihan dan penilaian terhadap transaksi setelah titik tersebut.
 
