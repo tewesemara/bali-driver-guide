@@ -23,7 +23,7 @@ header .wrap{min-height:76px;display:flex;align-items:center;justify-content:spa
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:780}
 .brand img{width:43px;border-radius:11px}
 .btn{font:inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:.55rem;padding:11px 19px;border-radius:9px;text-decoration:none;font-weight:750;border:1px solid transparent}
-.hero #installStatus:empty{display:none}.hero #installStatus{margin:12px 0 0}.btn.light,.hero a[href="#instal"]{background:var(--wine);border-color:#c05a45;color:#fff}
+#installStatus:empty{display:none}#installStatus{margin:12px 0 0}.platform .actions:not(:has(#installButton[hidden])){margin-bottom:12px}.btn.light,.hero a[href="#instal"]{background:var(--wine);border-color:#c05a45;color:#fff}
 .btn.outline{border-color:currentColor}
 .hero a[href="#daftar"]{background:rgba(13,13,13,.24);border-color:#e5d8b5;color:#fff}
 .btn.dark{background:var(--red);color:#fff}
@@ -107,7 +107,9 @@ header .btn{flex:none;font-size:.85rem}
 <div class="cards">
 <article class="card platform" id="hp">
 <div class="symbol" aria-hidden="true">▯</div>
-<h3>Instal di HP</h3><p>Pilih panduan untuk perangkat Anda.</p>
+<h3>Instal di HP</h3>
+<p>Setelah pemasangan dikonfirmasi, buka ikon BDG dari layar utama HP.</p>
+<div id="mobileInstallActions" class="actions" hidden></div>
 <details id="android"><summary>Android · Chrome</summary><ol>
 <li>Buka <a href="./">BDG</a> lewat Chrome.</li>
 <li>Tekan menu titik tiga, lalu pilih <strong>Tambahkan ke layar utama</strong> atau <strong>Instal aplikasi</strong>.</li>
@@ -121,7 +123,10 @@ header .btn{flex:none;font-size:.85rem}
 </article>
 <article class="card platform" id="windows">
 <div class="symbol" aria-hidden="true">▣</div>
-<h3>Instal di Laptop/PC</h3><p>Buka BDG di browser, lalu ikuti panduannya.</p>
+<h3>Instal di Laptop/PC</h3>
+<p>Di Windows 10 atau 11, unduh dan buka pemasang untuk membuat ikon BDG di desktop dan membuka BDG di jendela aplikasi.</p>
+<div class="actions"><a class="btn dark" href="./unduh/Pasang-BDG-Windows.bat" download>Unduh pemasang Windows</a></div>
+<p>Untuk memasang BDG langsung melalui browser, ikuti panduan berikut.</p>
 <details id="chrome"><summary>Google Chrome</summary><ol>
 <li>Buka <a href="./">BDG</a> lewat Chrome.</li>
 <li>Klik ikon instal di bilah alamat jika tersedia. Atau buka <strong>Menu titik tiga → Transmisikan, simpan, dan bagikan → Instal halaman sebagai aplikasi</strong>.</li>
@@ -164,6 +169,15 @@ selectedCard.dataset.match = "true";
 
 const install = document.getElementById("installButton");
 const status = document.getElementById("installStatus");
+if (selectedPlatform === "hp") {
+  const mobileActions = document.getElementById("mobileInstallActions");
+  mobileActions.append(install);
+  mobileActions.after(status);
+  mobileActions.hidden = false;
+  status.textContent = platform === "iphone"
+    ? "Di Safari, pilih Bagikan lalu Tambahkan ke Layar Utama."
+    : "Gunakan tombol Instal BDG jika muncul, atau ikuti panduan di bawah.";
+}
 const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 let installPrompt = null;
 

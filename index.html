@@ -782,6 +782,12 @@ body > header .bdg-brand img {width:72px;height:72px;object-fit:contain;aspect-r
 .bdg-public-install-actions a:hover { background:#ffffff16; }
 .bdg-public-install-actions a:focus-visible { outline:2px solid #fff; outline-offset:3px; }
 .bdg-public-install p { margin-top:.6rem; font-size:.86rem; }
+.bdg-public-install-qr { display:flex; align-items:center; gap:.75rem; margin-top:1rem; }
+.bdg-public-install-qr img { display:block; border-radius:.4rem; width:112px; height:112px; }
+.bdg-public-install-qr p { margin:0; }
+@media (max-width:600px), (hover:none) and (pointer:coarse) {
+  .bdg-public-install-qr { display:none; }
+}
 @media (max-width:480px) {
   .bdg-public-install-actions { flex-direction:column; }
   .bdg-public-install-actions a { text-align:center; }
@@ -975,6 +981,10 @@ dialog.bdg-profile-correction { width:min(34rem, calc(100vw - 2rem)); max-height
       <div class="bdg-public-install-actions">
         <a href="./install.html#hp">Pasang di HP</a>
         <a href="./install.html#windows">Instal di Laptop/PC</a>
+      </div>
+      <div class="bdg-public-install-qr">
+        <a href="./install.html#hp"><img src="./unduh/QR-Pasang-BDG.png" width="112" height="112" alt="Buka panduan pemasangan BDG di HP"></a>
+        <p>Pindai dengan kamera HP untuk membuka halaman pemasangan BDG.</p>
       </div>
       <p>BDG juga bisa langsung digunakan lewat browser.</p>
     </div>
