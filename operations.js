@@ -355,16 +355,19 @@ const commissionLabels = {
 function registrationCommissionStatus(status) {
   if(status==="paid")return {label:"Paid",color:"#168343",path:"M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z M7 12l3 3 7-7"};
   if(status==="pending"||status==="approved")return {label:"Unpaid",color:"#c8102e",path:"M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z M12 6v6l4 2"};
-  if(status==="undetermined")return {label:"Belum diinput",color:"#a16207",path:"M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z M12 7v6 M12 17h.01"};
+  if(status==="undetermined")return {label:"Pending",color:"#a16207",path:"M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z M12 7v6 M12 17h.01"};
   if(status==="no_commission")return {label:"Tidak Ada Komisi",color:"#64748b",path:"M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z M7 12h10"};
   if(status==="cancelled")return {label:"Dibatalkan",color:"#64748b",path:"M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z M8 8l8 8 M16 8l-8 8"};
   return {label:"Status belum tersedia",color:"#64748b",path:"M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z M12 7v6 M12 17h.01"};
 }
 function registrationCommissionDisplay(status,amount) {
-  if(status==="no_commission")return operationNode("span","Tidak Ada Komisi");
+  const zero=status==="no_commission"||(amount!=null&&Number(amount)===0&&["pending","approved","paid"].includes(status));
+  if(zero)status="no_commission";
   const info=registrationCommissionStatus(status),root=operationNode("div");root.className="registration-commission-status";
   root.style.cssText="display:grid;grid-template-columns:minmax(0,1fr) 25px;align-items:center;column-gap:5px;row-gap:2px;width:100%;grid-column:1;grid-row:1";
-  if(amount!=null&&status!=="undetermined"&&status!=="no_commission"){
+  if(status==="undetermined"||status==="no_commission"){
+    const nominal=operationNode("span",status==="undetermined"?"Pending":"Tidak ada komisi");nominal.style.cssText="grid-column:1;grid-row:1;justify-self:end;text-align:right;white-space:normal;color:"+info.color;root.append(nominal);
+  }else if(amount!=null){
     const nominal=operationNode("span",formatRupiah(amount));nominal.style.cssText="grid-column:1;grid-row:1;justify-self:end;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums";root.append(nominal);
   }
   const detail=operationNode("span",info.label);detail.hidden=true;detail.style.cssText="grid-column:1 / -1;grid-row:2;text-align:right;white-space:normal;font-size:11px;font-weight:600;color:"+info.color;
@@ -373,6 +376,14 @@ function registrationCommissionDisplay(status,amount) {
   toggle.style.cssText="grid-column:2;grid-row:1;justify-self:start;display:inline-flex;align-items:center;justify-content:center;width:25px;min-width:0;height:25px;min-height:0;padding:2px;margin:0;border:0;background:transparent;box-shadow:none;color:"+info.color;
   const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg"),path=document.createElementNS(ns,"path");
   svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("width","20");svg.setAttribute("height","20");svg.setAttribute("fill","none");svg.setAttribute("stroke","currentColor");svg.setAttribute("stroke-width","2");svg.setAttribute("stroke-linecap","round");svg.setAttribute("stroke-linejoin","round");svg.setAttribute("aria-hidden","true");path.setAttribute("d",info.path);svg.append(path);toggle.append(svg);root.append(toggle,detail);return root;
+}
+
+function registrationCommissionMenu(label,buttons,status,amount){
+  const root=actionMenu(label,buttons),toggle=root.querySelector(".bdg-action-toggle");
+  const zero=status==="no_commission"||(amount!=null&&Number(amount)===0&&["pending","approved","paid"].includes(status));
+  const palette=zero?["#e5e7eb","#64748b","#cbd5e1"]:status==="undetermined"?["#fff1db","#a16207","#f3d19b"]:["pending","approved","paid"].includes(status)?["#dcfce7","#15803d","#bbdfc5"]:["#e5e7eb","#64748b","#cbd5e1"];
+  if(toggle){toggle.style.backgroundColor=palette[0];toggle.style.color=palette[1];toggle.style.borderColor=palette[2];}
+  return root;
 }
 
 function registrationBonusPercentage(p) {
@@ -528,9 +539,9 @@ function createVisitPanel(id, partner, today = false, undetermined = false, allR
         const none = operationButton("Tidak Ada Komisi", () => setCommission(true));
         controls.append(input, none);
         controls.append(operationButton("Riwayat / Koreksi",()=>openCommissionDriverHistory(v.id,bdgFormat.field("name", v.driver_name))));
-        commission.classList.add("commission-cell");commission.prepend(actionMenu("Aksi komisi",Array.from(controls.children)));
+        commission.classList.add("commission-cell");commission.prepend(registrationCommissionMenu("Aksi komisi",Array.from(controls.children),"undetermined",null));
       }
-      if(partner&&undetermined&&v.commission_status!=="undetermined"){commission=operationNode("div");const c=commissionRows.get(v.id);commission.append(registrationCommissionDisplay(v.commission_status==="no_commission"?"no_commission":(c?.status||v.commission_status),c?.amount??null));const controls=operationNode("div");controls.className="actions";const action=(label,fn)=>{const b=operationButton(label,async()=>{if(!current()||b.disabled)return;b.disabled=true;try{await fn();if(current()){await reload();if(undetermined)refreshOtherCommissionTable(allRegistrations);}}catch(e){if(current())status.textContent=e.message;}finally{b.disabled=false;}});controls.append(b);};const rpc=async(name,args)=>{const {error}=await db.rpc(name,args);if(error)throw error;};if(c&&mitraOperational){const corrections=c.corrections||[];const settled=corrections.filter(r=>r.status==="approved"&&r.decided_at&&Date.parse(r.requested_at)>=Date.parse(c.paid_at)).sort((a,b)=>Date.parse(b.decided_at)-Date.parse(a.decided_at)||b.id.localeCompare(a.id));if(c.status!=="cancelled"&&!corrections.some(r=>r.status==="pending"))action(c.status==="paid"?"Ajukan Koreksi":"Edit Komisi",async()=>{await editCommissionWithReceipts(c.id,c.status==="paid"?(settled[0]?.new_amount??c.amount):c.amount,c.status==="paid",current);});if(c.status==="pending"||c.status==="approved")action("Catat Pembayaran",async()=>{if(!confirm("Catat komisi sebagai sudah dibayar?"))return;if(c.status==="pending")await rpc("approve_commission",{p_commission_id:c.id});await rpc("pay_commission",{p_commission_id:c.id,p_payment_proof_url:null});});if(corrections.some(r=>r.status==="pending")){commission.append(operationNode("p","Menunggu persetujuan koreksi Driver"));if(!c.linked)commission.append(operationNode("p","Driver belum memiliki akun terhubung. Informasikan agar mendaftar dan login."));}}controls.append(operationButton("Riwayat / Koreksi",()=>openCommissionDriverHistory(v.id,bdgFormat.field("name", v.driver_name))));commission.classList.add("commission-cell");commission.prepend(actionMenu("Aksi komisi",Array.from(controls.children)));}
+      if(partner&&undetermined&&v.commission_status!=="undetermined"){commission=operationNode("div");const c=commissionRows.get(v.id);commission.append(registrationCommissionDisplay(v.commission_status==="no_commission"?"no_commission":(c?.status||v.commission_status),c?.amount??null));const controls=operationNode("div");controls.className="actions";const action=(label,fn)=>{const b=operationButton(label,async()=>{if(!current()||b.disabled)return;b.disabled=true;try{await fn();if(current()){await reload();if(undetermined)refreshOtherCommissionTable(allRegistrations);}}catch(e){if(current())status.textContent=e.message;}finally{b.disabled=false;}});controls.append(b);};const rpc=async(name,args)=>{const {error}=await db.rpc(name,args);if(error)throw error;};if(c&&mitraOperational){const corrections=c.corrections||[];const settled=corrections.filter(r=>r.status==="approved"&&r.decided_at&&Date.parse(r.requested_at)>=Date.parse(c.paid_at)).sort((a,b)=>Date.parse(b.decided_at)-Date.parse(a.decided_at)||b.id.localeCompare(a.id));if(c.status!=="cancelled"&&!corrections.some(r=>r.status==="pending"))action(c.status==="paid"?"Ajukan Koreksi":"Edit Komisi",async()=>{await editCommissionWithReceipts(c.id,c.status==="paid"?(settled[0]?.new_amount??c.amount):c.amount,c.status==="paid",current);});if(c.status==="pending"||c.status==="approved")action("Catat Pembayaran",async()=>{if(!confirm("Catat komisi sebagai sudah dibayar?"))return;if(c.status==="pending")await rpc("approve_commission",{p_commission_id:c.id});await rpc("pay_commission",{p_commission_id:c.id,p_payment_proof_url:null});});if(corrections.some(r=>r.status==="pending")){commission.append(operationNode("p","Menunggu persetujuan koreksi Driver"));if(!c.linked)commission.append(operationNode("p","Driver belum memiliki akun terhubung. Informasikan agar mendaftar dan login."));}}controls.append(operationButton("Riwayat / Koreksi",()=>openCommissionDriverHistory(v.id,bdgFormat.field("name", v.driver_name))));commission.classList.add("commission-cell");commission.prepend(registrationCommissionMenu("Aksi komisi",Array.from(controls.children),v.commission_status==="no_commission"?"no_commission":(c?.status||v.commission_status),c?.amount??null));}
       return [...(partner && !undetermined ? [i+1] : []), v.visit_date, v.created_at ? time.format(new Date(v.created_at)) : null,
         bdgFormat.field("name", partner ? v.driver_name : v.drivers?.name), ...(allRegistrations ? [registrationAchievementCell(registrationStats.get(v.id))] : []), ...(partner ? [v.driver_phone,v.reference_code] : []), v.guest_count, v.guest_origin,
         v.accommodation, ...(partner ? [undetermined ? commission : v.notes] : [v.notes, v.partners?.name])];
