@@ -577,6 +577,63 @@ function createVisitPanel(id, partner, today = false, undetermined = false, allR
   return panel;
 }
 
+function openArchiveCommissionDeletion(payment, reload, current) {
+  if (!current() || window.currentRole !== "owner" || !payment.owner_delete_id ||
+      document.getElementById("archiveCommissionDeletion")) return;
+  const dialog = operationNode("dialog");
+  dialog.id = "archiveCommissionDeletion";
+  dialog.className = "driver-detail-modal";
+  dialog.setAttribute("aria-label", "Hapus data komisi permanen");
+  const form = operationNode("form");
+  const status = operationNode("p");
+  status.setAttribute("role", "status");
+  const label = operationNode("label", "Ketik HAPUS untuk mengonfirmasi");
+  const confirmation = operationNode("input");
+  confirmation.autocomplete = "off";
+  confirmation.required = true;
+  label.append(confirmation);
+  const cancel = operationButton("Batal", () => dialog.close());
+  const submit = operationNode("button", "Hapus Data Permanen");
+  submit.type = "submit";
+  submit.className = "danger";
+  submit.disabled = true;
+  const actions = operationNode("div");
+  actions.className = "actions";
+  actions.append(cancel, submit);
+  form.append(label, actions, status);
+  dialog.append(operationNode("h3", "Hapus Data Permanen"),
+    operationNode("p", [payment.date, payment.partner, payment.driver, formatRupiah(payment.amount)].join(" · ")),
+    operationNode("p", "Catatan pembayaran ini, rincian nota, dan koreksi terkait akan dihapus permanen. Kunjungan tetap tercatat. Total laporan akan dihitung ulang."), form);
+
+  let busy = false;
+  confirmation.oninput = () => {
+    submit.disabled = busy || confirmation.value !== "HAPUS";
+  };
+  dialog.oncancel = event => { if (busy) event.preventDefault(); };
+  dialog.onclose = () => dialog.remove();
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (busy || !current() || window.currentRole !== "owner" || confirmation.value !== "HAPUS") return;
+    busy = submit.disabled = cancel.disabled = true;
+    status.textContent = "Sedang menghapus…";
+    try {
+      const {error} = await db.rpc("delete_archived_commission", {
+        p_id:payment.owner_delete_id, p_confirmation:confirmation.value
+      });
+      if (error) throw error;
+      dialog.close();
+      if (current()) await Promise.all([reload(), loadDashboardStats()]);
+    } catch (error) {
+      if (dialog.open) status.textContent = error.message || "Penghapusan gagal.";
+    } finally {
+      busy = cancel.disabled = false;
+      submit.disabled = confirmation.value !== "HAPUS";
+    }
+  };
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
 function createReportPanel(id, partner) {
   const periods = { day: "Harian", month: "Bulanan", year: "Tahunan" };
   const period = operationNode("select");
@@ -619,7 +676,7 @@ function createReportPanel(id, partner) {
         return [year.value.padStart(4, "0") + "-01-01", year.value.padStart(4, "0") + "-12-31"];
     }
   }
-  const panel = operationPanel(id, "Laporan", async (_, current, status) => {
+  const panel = operationPanel(id, "Laporan", async (reload, current, status) => {
     if (partner && !mitraId) return operationNode("p", "Laporan tersedia setelah Mitra terdaftar.");
     const [from, to] = dateRange();
     if (!from || !to || from > to) throw Error("Masukkan rentang tanggal yang valid.");
@@ -681,8 +738,19 @@ function createReportPanel(id, partner) {
       visualValue("Komisi ditentukan " + date, commission, maxCommission, formatRupiah(commission)),
       formatRupiah(unpaid), formatRupiah(paid), formatRupiah(corrections)
     ])));
-    section.append(operationNode("h4", "Riwayat pembayaran"), paymentRows.length
-      ? operationTable(paymentColumns, paymentRows)
+    const canDelete = window.currentRole === "owner";
+    const tableColumns = canDelete ? [...paymentColumns, "Aksi"] : paymentColumns;
+    const tableRows = paymentRows.map(([date, mitra, driver, amount, correction], index) => {
+      const cells = [date, mitra, driver, formatRupiah(amount), formatRupiah(correction)];
+      if (!canDelete) return cells;
+      const payment = data.payments[index];
+      if (!payment.owner_delete_id) return [...cells, "—"];
+      const button = operationButton("Hapus Data Permanen", () => openArchiveCommissionDeletion(payment, reload, current));
+      button.classList.add("danger");
+      return [...cells, button];
+    });
+    section.append(operationNode("h4", "Riwayat pembayaran"), tableRows.length
+      ? operationTable(tableColumns, tableRows)
       : operationNode("p", "Belum ada pembayaran pada rentang ini."));
     return section;
   });
