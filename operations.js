@@ -1176,6 +1176,8 @@ async function suggestDriverCorrection(driver) {
       form.append(section);
       return {key, title, selected, replacement, input};
     });
+    form.append(operationNode("p",
+      "Koreksi Nama Driver atau No. SIM/KTP wajib melampirkan satu foto identitas Driver (KTP atau SIM)."));
 
     const proof = operationNode("fieldset");
     proof.hidden = true;
@@ -1316,7 +1318,7 @@ async function suggestDriverCorrection(driver) {
       status.textContent = "";
     };
     proof.append(operationNode("legend", "Bukti identitas"),
-      operationNode("p", "Koreksi Nama Driver dan No. SIM/KTP memerlukan satu foto SIM atau KTP dan persetujuan Driver."),
+      operationNode("p", "Pilih jenis dokumen, lampirkan foto lewat Kamera atau Pilih File, lalu centang persetujuan Driver."),
       documentChoices, actions, pick, cameraPanel, photoStatus, preview, consentLabel);
     const reasonLabel = operationNode("label", "Alasan koreksi (opsional)");
     const reason = operationNode("textarea");
