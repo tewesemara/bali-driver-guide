@@ -1054,10 +1054,14 @@ function visitActionDialog(title, description, buttonLabel, collectNotes = false
     const confirmButton = operationNode("button", buttonLabel);
     confirmButton.type = "submit";
     confirmButton.className = "primary";
-    const cancel = operationButton("Batal", () => dialog.close());
-    cancel.autofocus = !collectNotes;
-    actions.append(confirmButton, cancel);
-    form.append(operationNode("h3", title), operationNode("p", description));
+    const exit = operationButton("Keluar", () => dialog.close());
+    exit.className = "bdg-exit";
+    exit.autofocus = !collectNotes;
+    const heading = operationNode("div");
+    heading.className = "visit-dialog-heading";
+    heading.append(operationNode("h3", title), exit);
+    actions.append(confirmButton);
+    form.append(operationNode("p", description));
     const notes = operationNode("textarea");
     if (collectNotes) {
       const label = operationNode("label", "Usulan koreksi");
@@ -1080,7 +1084,7 @@ function visitActionDialog(title, description, buttonLabel, collectNotes = false
       result = collectNotes ? notes.value.trim() : true;
       dialog.close();
     };
-    dialog.append(form);
+    dialog.append(heading, form);
     dialog.onclose = () => { dialog.remove(); resolve(result); };
     document.body.append(dialog);
     dialog.showModal();

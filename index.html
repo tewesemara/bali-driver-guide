@@ -779,6 +779,8 @@ body > header .bdg-brand img {width:72px;height:72px;object-fit:contain;aspect-r
 .commission-receipt-row output{align-self:center;font-weight:700;white-space:nowrap}
 .commission-receipt-row input{min-width:0;width:100%}
 @media(max-width:520px){.commission-receipt-row{grid-template-columns:1fr 1fr}.commission-receipt-row button{justify-self:end}}
+.visit-dialog-heading{position:sticky;top:0;z-index:2;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;background:#fff;padding:0 0 8px}
+.visit-dialog-heading h3{margin:0;min-width:0}
 </style>
 <style>.subscription-control{padding:12px 0;border-bottom:1px solid #e1e7e2}.subscription-control label{display:flex;align-items:center;gap:10px;margin:0;font-weight:600}.subscription-control input[type=checkbox]{width:18px;height:18px;flex:none}.subscription-control small{display:block;margin:4px 0 0 28px;color:#53655b}.subscription-plan{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid #e1e7e2}.subscription-info h3{margin:0}.subscription-info .topbar{align-items:center}</style>
 <style>.subscription-price-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid #e1e7e2}.subscription-price-row input[type=text]{max-width:280px;text-align:right;font-variant-numeric:tabular-nums}.subscription-price-row small{display:block;color:#52635a}.subscription-price-active{display:flex;align-items:center;gap:6px;margin:0}.subscription-price-active input{width:18px;height:18px;flex:none}</style>
@@ -1594,7 +1596,10 @@ dialog.bdg-driver-duplicate::backdrop { background:rgba(0,0,0,.08); backdrop-fil
   </div>
 </section>
 <dialog id="visitDialog" class="driver-detail-modal" aria-labelledby="visitTitle">
-  <h3 id="visitTitle">Tahap 1/2 — Informasi Kedatangan</h3>
+  <div class="visit-dialog-heading">
+    <h3 id="visitTitle">Tahap 1/2 — Informasi Kedatangan</h3>
+    <button id="visitClose" type="button" class="bdg-exit">Keluar</button>
+  </div>
   <form id="mitraVisitForm">
     <fieldset id="visitStepOne">
       <label for="visitPlate">Plat Nomor</label>
@@ -1608,7 +1613,6 @@ dialog.bdg-driver-duplicate::backdrop { background:rgba(0,0,0,.08); backdrop-fil
       <div class="actions">
         <button id="visitNext" type="button" class="primary">Lanjutkan</button>
         <button id="visitHold" type="button" class="secondary">Menunggu Driver/Guide</button>
-        <button id="visitCancel" type="button" class="secondary">Batal</button>
       </div>
     </fieldset>
     <fieldset id="visitStepTwo" hidden disabled>
@@ -1630,7 +1634,6 @@ dialog.bdg-driver-duplicate::backdrop { background:rgba(0,0,0,.08); backdrop-fil
         <button id="visitSave" type="submit" class="primary" disabled>Simpan Registrasi</button>
         <button id="visitOther" type="button" class="secondary">Cari Driver Lain</button>
         <button id="visitBack" type="button" class="secondary">Kembali</button>
-        <button id="visitClose" type="button" class="secondary">Batal</button>
       </div>
     </fieldset>
     <p id="visitMessage" role="status"></p>
@@ -1638,7 +1641,7 @@ dialog.bdg-driver-duplicate::backdrop { background:rgba(0,0,0,.08); backdrop-fil
   <div id="visitIntake"></div>
 </dialog></div><div class="card" id="mitraCommissionPanel"><h3>Pengelolaan Komisi</h3><label for="mitraCommissionKeyword">Cari Driver yang sudah registrasi</label><input id="mitraCommissionKeyword" placeholder="Nama, WhatsApp atau Kode Referensi"><label for="mitraCommissionDate">Tanggal kunjungan</label><input type="date" id="mitraCommissionDate"><section id="mitraCommissionResults"><h3 id="mitraCommissionResultsTitle">Daftar komisi kunjungan</h3><div id="mitraCommissionExisting" class="hidden"><p id="mitraCommissionMsg" role="status"></p><div id="mitraCommissionList"></div></div><div id="mitraUndetermined"></div></section><button type="button" id="mitraAllToggle" class="primary" aria-expanded="false" aria-controls="mitraAllBody">Lihat Seluruh Registrasi ▾</button><div id="mitraAllBody" class="hidden"><button type="button" id="mitraCommissionReload" class="secondary">Muat ulang</button><div id="mitraAllRegistrations"></div></div></div><div class="card" id="mitraToday"></div><div class="card" id="mitraVisits"></div><div class="card" id="mitraReport"></div><div class="card hidden" id="mitraBonusPanel"><h3>Program Bonus Driver</h3><p>Kelola program aktif, pencapaian Driver dan riwayat. Ketentuan hanya dapat diedit sebelum ada pemberian bonus.</p><div class="actions"><button type="button" class="primary" id="bonusAddBtn">+ Tambah Program Bonus</button><button type="button" id="bonusRefresh" class="secondary">Muat ulang</button></div><form id="bonusCreateForm" class="hidden"><h3 id="bonusFormTitle">Buat Program Bonus</h3><div class="grid"><div><label for="bonusName">Nama program</label><input id="bonusName" required maxlength="120"></div><div><label for="bonusTarget">Target kunjungan</label><input id="bonusTarget" type="number" min="1" max="10000" step="1" required value="5"></div><div><label for="bonusKind">Jenis hadiah</label><select id="bonusKind"><option value="cash">Uang tunai</option><option value="goods">Barang / Cenderamata</option><option value="voucher">Voucher / Fasilitas</option><option value="mixed">Uang dan barang</option></select></div><div id="bonusAmountWrap"><label for="bonusAmount">Bonus (Rp)</label><input id="bonusAmount" type="text" inputmode="numeric" autocomplete="off" placeholder="100.000" pattern="[0-9.]*" required></div><div id="bonusGiftWrap" class="hidden"><label for="bonusGift">Nama hadiah / fasilitas</label><input id="bonusGift" maxlength="160" disabled><label for="bonusQty">Jumlah hadiah</label><input id="bonusQty" type="number" min="1" max="10000" step="1" value="1" disabled></div><div><label for="bonusDescription">Deskripsi hadiah (opsional)</label><textarea id="bonusDescription" maxlength="500"></textarea></div><div><label for="bonusPhoto">Foto hadiah (opsional)</label><input id="bonusPhoto" type="file" accept="image/jpeg,image/png,image/webp"></div><div><label for="bonusStartMode">Mulai perhitungan bonus</label><select id="bonusStartMode" required><option value="now">Mulai sekarang (kunjungan baru)</option><option value="date">Pilih tanggal mulai bonus</option></select><div id="bonusStartWrap" class="hidden"><label for="bonusStart">Tanggal mulai bonus</label><input id="bonusStart" type="date" disabled><small>Kunjungan sejak pukul 00.00 WITA pada tanggal ini akan dihitung, termasuk kunjungan sebelumnya jika memilih tanggal lampau.</small></div></div><div><label for="bonusPeriod">Masa berlaku</label><select id="bonusPeriod" required><option value="unlimited">Tanpa batas waktu</option><option value="limited">Dengan batas waktu</option></select></div><div id="bonusEndWrap" class="hidden"><label for="bonusEnd">Tanggal akhir</label><input id="bonusEnd" type="date" disabled></div><div><label for="bonusRepeat">Jenis program</label><select id="bonusRepeat"><option value="true">Berulang</option><option value="false">Satu kali</option></select></div></div><div class="actions"><button type="submit" class="primary" id="bonusCreateBtn">Buat Program Bonus</button><button type="button" class="secondary" id="bonusCancelBtn">Batal</button></div></form><p id="bonusMessage" role="status"></p><div id="bonusProgramList"></div><h3>Riwayat Pembayaran Bonus</h3><button type="button" class="secondary" onclick="loadBonusReport('partner_admin')">Muat ulang riwayat</button><div id="mitraBonusReport"></div></div></div>
 <script src="data-format.js?v=3"></script>
-<script src="operations.js?v=46"></script>
+<script src="operations.js?v=47"></script>
 <dialog id="bdgHelpdesk" class="bdg-help-dialog" aria-labelledby="bdgHelpdeskTitle">
 <div class="bdg-help-header"><div><h2 id="bdgHelpdeskTitle">Pusat Bantuan BDG</h2><p class="small">Layanan internal · Gratis</p></div><button type="button" id="helpdeskClose" class="secondary">Tutup</button></div>
 <div class="actions"><button type="button" id="helpdeskListTab" class="primary">Tiket Saya</button><button type="button" id="helpdeskNewTab" class="secondary">Buat Tiket</button><button type="button" id="helpdeskFaqTab" class="secondary">Panduan & FAQ</button></div>
@@ -4218,7 +4221,6 @@ function showVisitStep(second) {
     elBDG(id).hidden = elBDG(id).disabled = !visible;
   }
   elBDG("visitBack").hidden = !!waitingVisit;
-  elBDG("visitClose").textContent = waitingVisit ? "Tutup" : "Batal";
   elBDG("visitFinalCountRow").hidden = elBDG("visitFinalCount").disabled = !(second && waitingVisit);
   elBDG("visitTitle").textContent = second
     ? "Tahap 2/2 — Identifikasi Driver" : "Tahap 1/2 — Informasi Kedatangan";
@@ -4502,7 +4504,7 @@ driverIntake.form.onsubmit = async event => {
     updateDriverIntakeSave();
   }
 };
-elBDG("visitClose").onclick=elBDG("visitCancel").onclick=()=>{if(!visitSaving&&!driverIntakeSaving)clearVisit();};
+elBDG("visitClose").onclick=()=>{if(!visitSaving&&!driverIntakeSaving)clearVisit();};
 elBDG("mitraVisitForm").onsubmit=async e=>{
  e.preventDefault();if(visitSaving||window.currentRole!=="partner_admin"||!mitraOperational||!mitraId||!selectedVisitDriver||elBDG("visitStepTwo").hidden)return;
  const count=Number(elBDG(waitingVisit ? "visitFinalCount" : "visitGuestCount").value);
