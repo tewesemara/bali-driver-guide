@@ -2091,13 +2091,15 @@ async function saveNewPassword() {
   const confirmPassword = document.getElementById("recoveryPasswordConfirm").value;
   const button = document.getElementById("saveNewPasswordButton");
 
+  if (button.disabled) return;
+
   if (!password || !confirmPassword) {
     message("loginMessage", "Kedua kolom password wajib diisi.", "error");
     return;
   }
 
-  if (password.length < 6) {
-    message("loginMessage", "Password minimal 6 karakter.", "error");
+  if (password.length < 8 || new TextEncoder().encode(password).length > 72) {
+    message("loginMessage", "Gunakan password minimal 8 karakter dan maksimal 72 byte.", "error");
     return;
   }
 
