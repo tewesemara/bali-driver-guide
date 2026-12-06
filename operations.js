@@ -507,9 +507,9 @@ function createVisitPanel(id, partner, today = false, undetermined = false, allR
           if (noCommission && !confirm("Tandai kunjungan sebagai Tidak Ada Komisi?")) return;
           input.disabled = none.disabled = true;
           try {
-            const {error} = await db.rpc("set_visit_commission_payment", {
-              p_visit_id:v.id, p_amount:amount, p_no_commission:noCommission,p_paid:paid
-            });
+            const {error} = choice.receipts?.length
+              ? await db.rpc("set_visit_commission_receipts", {p_visit_id:v.id,p_receipts:choice.receipts,p_paid:paid})
+              : await db.rpc("set_visit_commission_payment", {p_visit_id:v.id,p_amount:amount,p_no_commission:noCommission,p_paid:paid});
             if (error) throw error;
             if (current()) {
               await reload();
@@ -530,7 +530,7 @@ function createVisitPanel(id, partner, today = false, undetermined = false, allR
         controls.append(operationButton("Riwayat / Koreksi",()=>openCommissionDriverHistory(v.id,bdgFormat.field("name", v.driver_name))));
         commission.classList.add("commission-cell");commission.prepend(actionMenu("Aksi komisi",Array.from(controls.children)));
       }
-      if(partner&&undetermined&&v.commission_status!=="undetermined"){commission=operationNode("div");const c=commissionRows.get(v.id);commission.append(registrationCommissionDisplay(v.commission_status==="no_commission"?"no_commission":(c?.status||v.commission_status),c?.amount??null));const controls=operationNode("div");controls.className="actions";const action=(label,fn)=>{const b=operationButton(label,async()=>{if(!current()||b.disabled)return;b.disabled=true;try{await fn();if(current()){await reload();if(undetermined)refreshOtherCommissionTable(allRegistrations);}}catch(e){if(current())status.textContent=e.message;}finally{b.disabled=false;}});controls.append(b);};const rpc=async(name,args)=>{const {error}=await db.rpc(name,args);if(error)throw error;};if(c&&mitraOperational){const corrections=c.corrections||[];const settled=corrections.filter(r=>r.status==="approved"&&r.decided_at&&Date.parse(r.requested_at)>=Date.parse(c.paid_at)).sort((a,b)=>Date.parse(b.decided_at)-Date.parse(a.decided_at)||b.id.localeCompare(a.id));if(c.status!=="cancelled"&&!corrections.some(r=>r.status==="pending"))action(c.status==="paid"?"Ajukan Koreksi":"Edit Komisi",async()=>{const x=await editCommissionAmount(c.status==="paid"?(settled[0]?.new_amount??c.amount):c.amount,c.status==="paid");if(x&&current())await rpc("request_commission_correction",{p_id:c.id,p_amount:x.amount,p_reason:x.reason});});if(c.status==="pending"||c.status==="approved")action("Catat Pembayaran",async()=>{if(!confirm("Catat komisi sebagai sudah dibayar?"))return;if(c.status==="pending")await rpc("approve_commission",{p_commission_id:c.id});await rpc("pay_commission",{p_commission_id:c.id,p_payment_proof_url:null});});if(corrections.some(r=>r.status==="pending")){commission.append(operationNode("p","Menunggu persetujuan koreksi Driver"));if(!c.linked)commission.append(operationNode("p","Driver belum memiliki akun terhubung. Informasikan agar mendaftar dan login."));}}controls.append(operationButton("Riwayat / Koreksi",()=>openCommissionDriverHistory(v.id,bdgFormat.field("name", v.driver_name))));commission.classList.add("commission-cell");commission.prepend(actionMenu("Aksi komisi",Array.from(controls.children)));}
+      if(partner&&undetermined&&v.commission_status!=="undetermined"){commission=operationNode("div");const c=commissionRows.get(v.id);commission.append(registrationCommissionDisplay(v.commission_status==="no_commission"?"no_commission":(c?.status||v.commission_status),c?.amount??null));const controls=operationNode("div");controls.className="actions";const action=(label,fn)=>{const b=operationButton(label,async()=>{if(!current()||b.disabled)return;b.disabled=true;try{await fn();if(current()){await reload();if(undetermined)refreshOtherCommissionTable(allRegistrations);}}catch(e){if(current())status.textContent=e.message;}finally{b.disabled=false;}});controls.append(b);};const rpc=async(name,args)=>{const {error}=await db.rpc(name,args);if(error)throw error;};if(c&&mitraOperational){const corrections=c.corrections||[];const settled=corrections.filter(r=>r.status==="approved"&&r.decided_at&&Date.parse(r.requested_at)>=Date.parse(c.paid_at)).sort((a,b)=>Date.parse(b.decided_at)-Date.parse(a.decided_at)||b.id.localeCompare(a.id));if(c.status!=="cancelled"&&!corrections.some(r=>r.status==="pending"))action(c.status==="paid"?"Ajukan Koreksi":"Edit Komisi",async()=>{await editCommissionWithReceipts(c.id,c.status==="paid"?(settled[0]?.new_amount??c.amount):c.amount,c.status==="paid",current);});if(c.status==="pending"||c.status==="approved")action("Catat Pembayaran",async()=>{if(!confirm("Catat komisi sebagai sudah dibayar?"))return;if(c.status==="pending")await rpc("approve_commission",{p_commission_id:c.id});await rpc("pay_commission",{p_commission_id:c.id,p_payment_proof_url:null});});if(corrections.some(r=>r.status==="pending")){commission.append(operationNode("p","Menunggu persetujuan koreksi Driver"));if(!c.linked)commission.append(operationNode("p","Driver belum memiliki akun terhubung. Informasikan agar mendaftar dan login."));}}controls.append(operationButton("Riwayat / Koreksi",()=>openCommissionDriverHistory(v.id,bdgFormat.field("name", v.driver_name))));commission.classList.add("commission-cell");commission.prepend(actionMenu("Aksi komisi",Array.from(controls.children)));}
       return [...(partner && !undetermined ? [i+1] : []), v.visit_date, v.created_at ? time.format(new Date(v.created_at)) : null,
         bdgFormat.field("name", partner ? v.driver_name : v.drivers?.name), ...(allRegistrations ? [registrationAchievementCell(registrationStats.get(v.id))] : []), ...(partner ? [v.driver_phone,v.reference_code] : []), v.guest_count, v.guest_origin,
         v.accommodation, ...(partner ? [undetermined ? commission : v.notes] : [v.notes, v.partners?.name])];
@@ -798,7 +798,143 @@ function createDriverHistory(id) {
   return panel;
 }
 
-function editCommissionAmount(previous, paid) {
+function commissionReceiptAmount(spend, rate) {
+  const basisPoints = Math.round(rate * 100);
+  return Number((BigInt(spend) * BigInt(basisPoints) + 5000n) / 10000n);
+}
+
+function commissionReceiptFields(amount, initial = []) {
+  const section = operationNode("fieldset");
+  section.className = "commission-receipts";
+  const rows = operationNode("div");
+  const mode = operationNode("p");
+  mode.setAttribute("role", "status");
+  const entries = [];
+  let lastAutomatic = false;
+  const add = operationButton("+ Tambah Nota", () => append().focus());
+  const manual = operationButton("Gunakan Komisi Manual", () => {
+    if (!confirm("Beralih ke komisi manual? Rincian nota akan dikosongkan dari formulir ini.")) return;
+    rows.replaceChildren();
+    entries.length = 0;
+    append();
+    amount.focus();
+  });
+
+  function update() {
+    let total = 0;
+    let incomplete = false;
+    const receipts = [];
+    entries.forEach(({row, spend, rate, subtotal, remove}, index) => {
+      row.firstElementChild.textContent = "Nota " + (index + 1);
+      remove.setAttribute("aria-label", "Hapus nota " + (index + 1));
+      rate.required = spend.value !== "" || spend.validity.badInput;
+      spend.required = rate.value !== "" || rate.validity.badInput;
+      const used = rate.required || spend.required;
+      const valid = used && spend.value !== "" && rate.value !== "" && spend.validity.valid && rate.validity.valid;
+      incomplete ||= used && !valid;
+      subtotal.textContent = valid ? formatRupiah(commissionReceiptAmount(spend.valueAsNumber, rate.valueAsNumber)) : "—";
+      if (valid) {
+        total += commissionReceiptAmount(spend.valueAsNumber, rate.valueAsNumber);
+        receipts.push({spend:spend.valueAsNumber, rate:rate.valueAsNumber});
+      }
+    });
+    const automatic = entries.some(({spend}) => spend.value !== "" || spend.validity.badInput);
+    amount.readOnly = automatic;
+    amount.setCustomValidity("");
+    if (automatic) amount.value = incomplete ? "" : (amount.type === "text" ? total.toLocaleString("id-ID") : String(total));
+    else if (lastAutomatic) amount.value = "";
+    lastAutomatic = automatic;
+    manual.hidden = !automatic;
+    add.disabled = entries.length >= 100;
+    mode.textContent = automatic ? "Jumlah Komisi dihitung dari nota." : "Isi Jumlah Komisi secara manual jika belanja kosong.";
+    return {automatic, receipts, amount:total};
+  }
+
+  function append(receipt = {}) {
+    const row = operationNode("div");
+    row.className = "commission-receipt-row";
+    const spend = operationNode("input");
+    spend.type = "number";
+    spend.min = "0";
+    spend.max = "999999999999";
+    spend.step = "1";
+    spend.inputMode = "numeric";
+    spend.value = receipt.spend ?? "";
+    const rate = operationNode("input");
+    rate.type = "number";
+    rate.min = "0";
+    rate.max = "100";
+    rate.step = "0.01";
+    rate.inputMode = "decimal";
+    rate.value = receipt.rate ?? "";
+    const spendLabel = operationNode("label", "Jumlah Belanja (Rp)");
+    const rateLabel = operationNode("label", "Komisi (%)");
+    const subtotal = operationNode("output");
+    subtotal.setAttribute("aria-label", "Komisi nota");
+    const entry = {row, spend, rate, subtotal, remove:null};
+    const remove = operationButton("Hapus", () => {
+      entries.splice(entries.indexOf(entry), 1);
+      row.remove();
+      update();
+    });
+    remove.classList.add("danger");
+    entry.remove = remove;
+    spendLabel.append(spend);
+    rateLabel.append(rate);
+    row.append(operationNode("strong"), spendLabel, rateLabel, subtotal, remove);
+    rows.append(row);
+    entries.push(entry);
+    update();
+    return spend;
+  }
+
+  const actions = operationNode("div");
+  actions.className = "actions";
+  actions.append(add, manual);
+  section.append(operationNode("legend", "Rincian Belanja Tamu"), rows, actions, mode);
+  rows.oninput = update;
+  (initial.length ? initial : [{}]).forEach(append);
+  return {section, update};
+}
+
+async function readCommissionReceipts(id) {
+  const {data, error} = await db.rpc("read_commission_receipts", {p_id:id});
+  if (error) throw error;
+  return data;
+}
+
+async function editCommissionWithReceipts(id, previous, paid, current) {
+  const receipts = await readCommissionReceipts(id);
+  if (!current()) return;
+  const correction = await editCommissionAmount(previous, paid, receipts);
+  if (!correction || !current()) return;
+  const args = {p_id:id, p_reason:correction.reason};
+  const {error} = correction.receipts.length
+    ? await db.rpc("request_commission_receipt_correction", {...args,p_receipts:correction.receipts})
+    : await db.rpc("request_commission_correction", {...args,p_amount:correction.amount});
+  if (error) throw error;
+}
+
+function commissionReceiptDetails(id) {
+  const details = operationNode("details");
+  const content = operationNode("div");
+  details.append(operationNode("summary", "Rincian nota komisi"), content);
+  details.ontoggle = async () => {
+    if (!details.open || content.childElementCount) return;
+    content.append(operationNode("p", "Memuat rincian nota…"));
+    try {
+      const receipts = await readCommissionReceipts(id);
+      if (!receipts.length) content.replaceChildren(operationNode("p", "Komisi manual"));
+      else content.replaceChildren(operationTable(["Nota", "Belanja", "Komisi (%)", "Komisi"], receipts.map(({spend,rate}, index) =>
+        [index + 1, formatRupiah(spend), rate.toLocaleString("id-ID"), formatRupiah(commissionReceiptAmount(spend,rate))])));
+    } catch (error) {
+      content.textContent = "Gagal memuat rincian: " + error.message;
+    }
+  };
+  return details;
+}
+
+function editCommissionAmount(previous, paid, receipts) {
   return new Promise(resolve => {
     const dialog = operationNode("dialog");
     dialog.className = "driver-detail-modal";
@@ -812,7 +948,8 @@ function editCommissionAmount(previous, paid) {
     amount.step = "0.01";
     amount.required = true;
     amount.value = previous;
-    const amountLabel = operationNode("label", "Nominal yang benar (Rp)");
+    const receiptFields = commissionReceiptFields(amount, receipts);
+    const amountLabel = operationNode("label", "Jumlah Komisi (Rp)");
     amountLabel.append(amount);
     const reason = operationNode("textarea");
     reason.required = true;
@@ -821,7 +958,7 @@ function editCommissionAmount(previous, paid) {
     reasonLabel.append(reason);
     const difference = operationNode("p", "Selisih " + formatRupiah(0));
     difference.setAttribute("aria-live", "polite");
-    amount.oninput = () => {
+    form.oninput = () => {
       amount.setCustomValidity("");
       difference.textContent = amount.value === "" ? "" : "Selisih " + formatRupiah(Number(amount.value) - Number(previous));
     };
@@ -832,16 +969,20 @@ function editCommissionAmount(previous, paid) {
     const actions = operationNode("div");
     actions.className = "actions";
     actions.append(save, operationButton("Batal", () => dialog.close()));
-    form.append(operationNode("p", "Nominal sebelumnya " + formatRupiah(previous)), amountLabel, difference, reasonLabel, actions);
+    form.append(operationNode("p", "Nominal sebelumnya " + formatRupiah(previous)), receiptFields.section, amountLabel, difference, reasonLabel, actions);
     dialog.append(title, form);
     document.body.append(dialog);
     let result = null;
     form.onsubmit = event => {
       event.preventDefault();
-      const next = amount.valueAsNumber;
+      const selection = receiptFields.update();
+      const next = selection.automatic ? selection.amount : amount.valueAsNumber;
+      if (!Number.isFinite(next) || next < 0 || next > 999999999999) {
+        difference.textContent = "Total komisi di luar batas yang diizinkan.";
+        return;
+      }
       if (next === Number(previous)) {
-        amount.setCustomValidity("Masukkan nominal yang berbeda.");
-        amount.reportValidity();
+        difference.textContent = "Masukkan nominal yang berbeda.";
         return;
       }
       if (!reason.value.trim()) {
@@ -849,7 +990,7 @@ function editCommissionAmount(previous, paid) {
         reason.reportValidity();
         return;
       }
-      result = {amount: next, reason: reason.value.trim()};
+      result = {amount:next, reason:reason.value.trim(), receipts:selection.receipts};
       dialog.close();
     };
     dialog.onclose = () => { dialog.remove(); resolve(result); };
@@ -1154,15 +1295,30 @@ function commissionPaymentDialog(){
   const amount=operationNode("input");amount.type="text";amount.inputMode="numeric";amount.required=true;amount.autocomplete="off";amount.placeholder="0";
   const digits=()=>amount.value.replace(/\./g,"");
   amount.addEventListener("input",()=>{const raw=amount.value.replace(/[^0-9]/g,"").replace(/^0+(?=\d)/,"");amount.value=raw.replace(/\B(?=(\d{3})+(?!\d))/g,".");amount.setCustomValidity(raw.length>12?"Nominal terlalu besar.":"");});
-  const label=operationNode("label","Nominal Komisi (Rp)");label.append(amount);
+  const receiptFields = commissionReceiptFields(amount);
+  const label=operationNode("label","Jumlah Komisi (Rp)");label.append(amount);
   const paid=operationNode("button","Bayar (Paid)");paid.type="button";paid.className="primary";
   const unpaid=operationNode("button","Belum Dibayar (Unpaid)");unpaid.type="button";unpaid.className="secondary";
   const actions=operationNode("div");actions.className="actions";actions.append(paid,unpaid);
   let result=null;
-  function choose(isPaid){if(result)return;const raw=digits();amount.setCustomValidity(!/^\d{1,12}$/.test(raw)?"Masukkan nominal komisi yang valid.":"");if(!form.reportValidity())return;result={amount:Number(raw),paid:isPaid};paid.disabled=unpaid.disabled=true;dialog.close();}
+  const notice = operationNode("p");
+  notice.setAttribute("role", "status");
+  function choose(isPaid) {
+    if (result) return;
+    const selection = receiptFields.update();
+    const raw = digits();
+    if (!selection.automatic) amount.setCustomValidity(!/^\d{1,12}$/.test(raw) ? "Masukkan nominal komisi yang valid." : "");
+    if (!form.reportValidity()) return;
+    const total = selection.automatic ? selection.amount : Number(raw);
+    if (total > 999999999999) { notice.textContent = "Total komisi terlalu besar."; return; }
+    result = {amount:total, paid:isPaid, receipts:selection.receipts};
+    paid.disabled = unpaid.disabled = true;
+    dialog.close();
+  }
   paid.onclick=()=>choose(true);unpaid.onclick=()=>choose(false);
   form.onsubmit=e=>e.preventDefault();
-  form.append(label,actions);
+  actions.append(operationButton("Batal", () => dialog.close()));
+  form.append(receiptFields.section,label,notice,actions);
   dialog.append(operationNode("h3","Input Komisi"),form);
   dialog.addEventListener("close",()=>{dialog.remove();resolve(result);},{once:true});
   dialog.addEventListener("click",e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});

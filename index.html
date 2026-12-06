@@ -772,6 +772,13 @@ body > header .bdg-brand img {width:72px;height:72px;object-fit:contain;aspect-r
  #driverDashboard .driver-period label,.visit-period-controls label {flex:1 1 100%;min-width:0;}
  #driverDashboard .driver-period select,.visit-period-controls select,#driverActivityDialog .activity-header select {display:block;width:100%;min-height:44px;max-width:100%;}
 }
+/* Nota belanja pada dialog komisi Mitra */
+.commission-receipts{min-width:0;margin:0 0 12px;padding:10px;border:1px solid #dce7e0;border-radius:10px}
+.commission-receipt-row{display:grid;grid-template-columns:1fr 1fr auto auto;align-items:end;gap:8px;padding:8px 0;border-bottom:1px solid #dce7e0}
+.commission-receipt-row strong{grid-column:1/-1}
+.commission-receipt-row output{align-self:center;font-weight:700;white-space:nowrap}
+.commission-receipt-row input{min-width:0;width:100%}
+@media(max-width:520px){.commission-receipt-row{grid-template-columns:1fr 1fr}.commission-receipt-row button{justify-self:end}}
 </style>
 <style>.subscription-control{padding:12px 0;border-bottom:1px solid #e1e7e2}.subscription-control label{display:flex;align-items:center;gap:10px;margin:0;font-weight:600}.subscription-control input[type=checkbox]{width:18px;height:18px;flex:none}.subscription-control small{display:block;margin:4px 0 0 28px;color:#53655b}.subscription-plan{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid #e1e7e2}.subscription-info h3{margin:0}.subscription-info .topbar{align-items:center}</style>
 <style>.subscription-price-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid #e1e7e2}.subscription-price-row input[type=text]{max-width:280px;text-align:right;font-variant-numeric:tabular-nums}.subscription-price-row small{display:block;color:#52635a}.subscription-price-active{display:flex;align-items:center;gap:6px;margin:0}.subscription-price-active input{width:18px;height:18px;flex:none}</style>
@@ -1631,7 +1638,7 @@ dialog.bdg-driver-duplicate::backdrop { background:rgba(0,0,0,.08); backdrop-fil
   <div id="visitIntake"></div>
 </dialog></div><div class="card" id="mitraCommissionPanel"><h3>Pengelolaan Komisi</h3><label for="mitraCommissionKeyword">Cari Driver yang sudah registrasi</label><input id="mitraCommissionKeyword" placeholder="Nama, WhatsApp atau Kode Referensi"><label for="mitraCommissionDate">Tanggal kunjungan</label><input type="date" id="mitraCommissionDate"><section id="mitraCommissionResults"><h3 id="mitraCommissionResultsTitle">Daftar komisi kunjungan</h3><div id="mitraCommissionExisting" class="hidden"><p id="mitraCommissionMsg" role="status"></p><div id="mitraCommissionList"></div></div><div id="mitraUndetermined"></div></section><button type="button" id="mitraAllToggle" class="primary" aria-expanded="false" aria-controls="mitraAllBody">Lihat Seluruh Registrasi ▾</button><div id="mitraAllBody" class="hidden"><button type="button" id="mitraCommissionReload" class="secondary">Muat ulang</button><div id="mitraAllRegistrations"></div></div></div><div class="card" id="mitraToday"></div><div class="card" id="mitraVisits"></div><div class="card" id="mitraReport"></div><div class="card hidden" id="mitraBonusPanel"><h3>Program Bonus Driver</h3><p>Kelola program aktif, pencapaian Driver dan riwayat. Ketentuan hanya dapat diedit sebelum ada pemberian bonus.</p><div class="actions"><button type="button" class="primary" id="bonusAddBtn">+ Tambah Program Bonus</button><button type="button" id="bonusRefresh" class="secondary">Muat ulang</button></div><form id="bonusCreateForm" class="hidden"><h3 id="bonusFormTitle">Buat Program Bonus</h3><div class="grid"><div><label for="bonusName">Nama program</label><input id="bonusName" required maxlength="120"></div><div><label for="bonusTarget">Target kunjungan</label><input id="bonusTarget" type="number" min="1" max="10000" step="1" required value="5"></div><div><label for="bonusKind">Jenis hadiah</label><select id="bonusKind"><option value="cash">Uang tunai</option><option value="goods">Barang / Cenderamata</option><option value="voucher">Voucher / Fasilitas</option><option value="mixed">Uang dan barang</option></select></div><div id="bonusAmountWrap"><label for="bonusAmount">Bonus (Rp)</label><input id="bonusAmount" type="text" inputmode="numeric" autocomplete="off" placeholder="100.000" pattern="[0-9.]*" required></div><div id="bonusGiftWrap" class="hidden"><label for="bonusGift">Nama hadiah / fasilitas</label><input id="bonusGift" maxlength="160" disabled><label for="bonusQty">Jumlah hadiah</label><input id="bonusQty" type="number" min="1" max="10000" step="1" value="1" disabled></div><div><label for="bonusDescription">Deskripsi hadiah (opsional)</label><textarea id="bonusDescription" maxlength="500"></textarea></div><div><label for="bonusPhoto">Foto hadiah (opsional)</label><input id="bonusPhoto" type="file" accept="image/jpeg,image/png,image/webp"></div><div><label for="bonusStartMode">Mulai perhitungan bonus</label><select id="bonusStartMode" required><option value="now">Mulai sekarang (kunjungan baru)</option><option value="date">Pilih tanggal mulai bonus</option></select><div id="bonusStartWrap" class="hidden"><label for="bonusStart">Tanggal mulai bonus</label><input id="bonusStart" type="date" disabled><small>Kunjungan sejak pukul 00.00 WITA pada tanggal ini akan dihitung, termasuk kunjungan sebelumnya jika memilih tanggal lampau.</small></div></div><div><label for="bonusPeriod">Masa berlaku</label><select id="bonusPeriod" required><option value="unlimited">Tanpa batas waktu</option><option value="limited">Dengan batas waktu</option></select></div><div id="bonusEndWrap" class="hidden"><label for="bonusEnd">Tanggal akhir</label><input id="bonusEnd" type="date" disabled></div><div><label for="bonusRepeat">Jenis program</label><select id="bonusRepeat"><option value="true">Berulang</option><option value="false">Satu kali</option></select></div></div><div class="actions"><button type="submit" class="primary" id="bonusCreateBtn">Buat Program Bonus</button><button type="button" class="secondary" id="bonusCancelBtn">Batal</button></div></form><p id="bonusMessage" role="status"></p><div id="bonusProgramList"></div><h3>Riwayat Pembayaran Bonus</h3><button type="button" class="secondary" onclick="loadBonusReport('partner_admin')">Muat ulang riwayat</button><div id="mitraBonusReport"></div></div></div>
 <script src="data-format.js?v=3"></script>
-<script src="operations.js?v=44"></script>
+<script src="operations.js?v=45"></script>
 <dialog id="bdgHelpdesk" class="bdg-help-dialog" aria-labelledby="bdgHelpdeskTitle">
 <div class="bdg-help-header"><div><h2 id="bdgHelpdeskTitle">Pusat Bantuan BDG</h2><p class="small">Layanan internal · Gratis</p></div><button type="button" id="helpdeskClose" class="secondary">Tutup</button></div>
 <div class="actions"><button type="button" id="helpdeskListTab" class="primary">Tiket Saya</button><button type="button" id="helpdeskNewTab" class="secondary">Buat Tiket</button><button type="button" id="helpdeskFaqTab" class="secondary">Panduan & FAQ</button></div>
@@ -4070,16 +4077,14 @@ async function openDriverPaymentHistory(driver) {
         card.append(operationNode("p", (c.visit_date || "—") + " | Sudah Dibayar: " + formatRupiah(c.amount)),
           operationNode("p", "Nominal disetujui: " + formatRupiah(effective)));
         for (const r of corrections) card.append(operationNode("p", "Koreksi " + formatRupiah(r.old_amount) + " → " + formatRupiah(r.new_amount) + " | " + (r.status==="pending"?"Menunggu Persetujuan Driver":r.status==="approved"?"Disetujui":"Ditolak")));
+        card.append(commissionReceiptDetails(c.id));
         if (!c.linked) card.append(operationNode("p", "Driver belum memiliki akun terhubung. Informasikan agar Driver mendaftar atau menghubungkan akun untuk menyetujui koreksi."));
         if (!corrections.some(r=>r.status==="pending")) {
           const button = operationButton("Ajukan Koreksi", async () => {
             if (!active() || button.disabled) return;
             button.disabled = true;
             try {
-              const correction = await editCommissionAmount(effective,true);
-              if (!correction || !active()) return;
-              const {error} = await db.rpc("request_commission_correction",{p_id:c.id,p_amount:correction.amount,p_reason:correction.reason});
-              if (error) throw error;
+              await editCommissionWithReceipts(c.id,effective,true,active);
               if (active()) await reload();
             } catch(e) {
               if (active()) card.append(operationNode("p", "Gagal: " + e.message));
@@ -4563,6 +4568,7 @@ async function loadCommissionPanel(id){
    timeZone:"Asia/Makassar", dateStyle:"medium", timeStyle:"short"
  }).format(new Date(c.paid_at)) + " WITA"));
  card.append(detail);
+ if(role!=="driver")card.append(commissionReceiptDetails(c.id));
  for(const r of corrections){
  line("Koreksi "+formatRupiah(r.old_amount)+" → "+formatRupiah(r.new_amount)+" | "+(r.status==="pending"?"Menunggu Persetujuan Koreksi Driver":r.status==="approved"?"Disetujui":"Ditolak")+" | Selisih "+formatRupiah(Number(r.new_amount)-Number(r.old_amount))+" | "+r.reason);
  if(role==="driver"&&r.status==="pending"){
@@ -4573,8 +4579,7 @@ async function loadCommissionPanel(id){
  if(c.status==="paid"&&!c.linked&&corrections.some(r=>r.status==="pending")){line("Driver ini belum memiliki akun Bali Driver & Guide yang terhubung. Silakan informasikan kepada Driver agar segera mendaftar atau menghubungkan akunnya, kemudian login untuk menyetujui pengajuan koreksi komisi.");action("Salin pesan pendaftaran",async()=>{await navigator.clipboard.writeText("Mohon daftar dengan nomor WhatsApp Anda, lalu login untuk melihat status klaim dan koreksi komisi di https://driver.kingdombali.com/");});}
  if(mitraOperational&&c.status!=="cancelled"&&!corrections.some(r=>r.status==="pending")) {
    action(c.status==="paid"?"Ajukan koreksi":"Edit komisi",async()=>{
-     const correction = await editCommissionAmount(effectiveAmount, c.status==="paid");
-     if(correction) await rpc("request_commission_correction",{p_id:c.id,p_amount:correction.amount,p_reason:correction.reason});
+     await editCommissionWithReceipts(c.id,effectiveAmount,c.status==="paid",()=>role===window.currentRole&&epoch===commissionEpoch);
    });
  }
  if(mitraOperational&&c.status==="pending")action("Setujui komisi",async()=>{if(confirm("Setujui komisi?"))await rpc("approve_commission",{p_commission_id:c.id});});
