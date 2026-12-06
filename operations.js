@@ -497,19 +497,24 @@ function createVisitPanel(id, partner, today = false, undetermined = false, allR
         controls.className = "actions";
         async function setCommission(noCommission) {
           if (!current()) return;
-          const choice = noCommission ? {amount:null,paid:false} : await commissionPaymentDialog();
+          const choice = noCommission ? {receipts:null,amount:null,paid:false} : await commissionPaymentDialog();
           if (!choice || !current()) return;
-          const {amount,paid}=choice;
-          if (!noCommission && (!Number.isSafeInteger(amount) || amount < 0 || amount > 999999999999)) {
+          const {receipts,amount,paid}=choice;
+          if (!noCommission && (!Number.isFinite(amount) || amount < 0 || amount > 999999999999
+            || Math.round(amount * 100) !== amount * 100)) {
             status.textContent = "Masukkan nominal komisi yang valid.";
             return;
           }
           if (noCommission && !confirm("Tandai kunjungan sebagai Tidak Ada Komisi?")) return;
           input.disabled = none.disabled = true;
           try {
-            const {error} = await db.rpc("set_visit_commission_payment", {
-              p_visit_id:v.id, p_amount:amount, p_no_commission:noCommission,p_paid:paid
-            });
+            const {error} = noCommission
+              ? await db.rpc("set_visit_commission_payment", {
+                  p_visit_id:v.id, p_amount:null, p_no_commission:true, p_paid:false
+                })
+              : await db.rpc("set_visit_commission_receipts", {
+                  p_visit_id:v.id, p_receipts:receipts, p_paid:paid
+                });
             if (error) throw error;
             if (current()) {
               await reload();
@@ -531,6 +536,15 @@ function createVisitPanel(id, partner, today = false, undetermined = false, allR
         commission.classList.add("commission-cell");commission.prepend(actionMenu("Aksi komisi",Array.from(controls.children)));
       }
       if(partner&&undetermined&&v.commission_status!=="undetermined"){commission=operationNode("div");const c=commissionRows.get(v.id);commission.append(registrationCommissionDisplay(v.commission_status==="no_commission"?"no_commission":(c?.status||v.commission_status),c?.amount??null));const controls=operationNode("div");controls.className="actions";const action=(label,fn)=>{const b=operationButton(label,async()=>{if(!current()||b.disabled)return;b.disabled=true;try{await fn();if(current()){await reload();if(undetermined)refreshOtherCommissionTable(allRegistrations);}}catch(e){if(current())status.textContent=e.message;}finally{b.disabled=false;}});controls.append(b);};const rpc=async(name,args)=>{const {error}=await db.rpc(name,args);if(error)throw error;};if(c&&mitraOperational){const corrections=c.corrections||[];const settled=corrections.filter(r=>r.status==="approved"&&r.decided_at&&Date.parse(r.requested_at)>=Date.parse(c.paid_at)).sort((a,b)=>Date.parse(b.decided_at)-Date.parse(a.decided_at)||b.id.localeCompare(a.id));if(c.status!=="cancelled"&&!corrections.some(r=>r.status==="pending"))action(c.status==="paid"?"Ajukan Koreksi":"Edit Komisi",async()=>{const x=await editCommissionAmount(c.status==="paid"?(settled[0]?.new_amount??c.amount):c.amount,c.status==="paid");if(x&&current())await rpc("request_commission_correction",{p_id:c.id,p_amount:x.amount,p_reason:x.reason});});if(c.status==="pending"||c.status==="approved")action("Catat Pembayaran",async()=>{if(!confirm("Catat komisi sebagai sudah dibayar?"))return;if(c.status==="pending")await rpc("approve_commission",{p_commission_id:c.id});await rpc("pay_commission",{p_commission_id:c.id,p_payment_proof_url:null});});if(corrections.some(r=>r.status==="pending")){commission.append(operationNode("p","Menunggu persetujuan koreksi Driver"));if(!c.linked)commission.append(operationNode("p","Driver belum memiliki akun terhubung. Informasikan agar mendaftar dan login."));}}controls.append(operationButton("Riwayat / Koreksi",()=>openCommissionDriverHistory(v.id,bdgFormat.field("name", v.driver_name))));commission.classList.add("commission-cell");commission.prepend(actionMenu("Aksi komisi",Array.from(controls.children)));}
+      if(partner&&undetermined&&v.commission_status!=="undetermined"){
+        const receipts=commissionRows.get(v.id)?.purchase_receipts||[];
+        if(receipts.length){
+          const details=operationNode("details");
+          details.append(operationNode("summary",`Rincian nota (${receipts.length})`));
+          for(const receipt of receipts)details.append(operationNode("p",commissionReceiptSummary(receipt)));
+          commission.append(details);
+        }
+      }
       return [...(partner && !undetermined ? [i+1] : []), v.visit_date, v.created_at ? time.format(new Date(v.created_at)) : null,
         bdgFormat.field("name", partner ? v.driver_name : v.drivers?.name), ...(allRegistrations ? [registrationAchievementCell(registrationStats.get(v.id))] : []), ...(partner ? [v.driver_phone,v.reference_code] : []), v.guest_count, v.guest_origin,
         v.accommodation, ...(partner ? [undetermined ? commission : v.notes] : [v.notes, v.partners?.name])];
@@ -1145,23 +1159,88 @@ function showStaffDataDetail(title, fields) {
   elBDG("staffDataDetail").showModal();
 }
 
+function commissionReceiptSummary(receipt){
+ const purchase=receipt.purchase_amount==null?"Belanja tidak diisi":
+   "Belanja "+formatRupiah(receipt.purchase_amount)+" × "+Number(receipt.commission_percent).toLocaleString("id-ID",{maximumFractionDigits:2})+"%";
+ return [receipt.guest_name,"Nota "+receipt.receipt_code,purchase,"Komisi "+formatRupiah(receipt.commission_amount)].join(" · ");
+}
+
 function commissionPaymentDialog(){
  return new Promise(resolve=>{
-  const dialog=operationNode("dialog");dialog.className="driver-detail-modal";
-  const form=operationNode("form");
-  const amount=operationNode("input");amount.type="text";amount.inputMode="numeric";amount.required=true;amount.autocomplete="off";amount.placeholder="0";
-  const digits=()=>amount.value.replace(/\./g,"");
-  amount.addEventListener("input",()=>{const raw=amount.value.replace(/[^0-9]/g,"").replace(/^0+(?=\d)/,"");amount.value=raw.replace(/\B(?=(\d{3})+(?!\d))/g,".");amount.setCustomValidity(raw.length>12?"Nominal terlalu besar.":"");});
-  const label=operationNode("label","Nominal Komisi (Rp)");label.append(amount);
+  const dialog=operationNode("dialog");dialog.className="driver-detail-modal commission-receipt-dialog";
+  const form=operationNode("form"),rowsRoot=operationNode("div");rowsRoot.className="commission-receipt-rows";
+  const intro=operationNode("p","Tambahkan satu baris untuk setiap tamu dan nota. Isi jumlah belanja serta persentase untuk menghitung komisi otomatis; kosongkan belanja untuk mengisi komisi manual.");
+  const total=operationNode("p","Total komisi: Rp0");total.setAttribute("aria-live","polite");
+  const rows=[];let result=null;
+  function field(text,type,placeholder){
+   const label=operationNode("label",text),input=operationNode("input");input.type=type;input.placeholder=placeholder||"";
+   if(type==="number"){input.min="0";input.max="999999999999";input.step="0.01";}
+   label.append(input);return input;
+  }
+  function addRow(){
+   const section=operationNode("section");section.className="commission-receipt-row";
+   const guest=field("Nama / identitas tamu","text","Nama tamu");guest.required=true;guest.maxLength=150;
+   const receipt=field("Nomor nota","text","Nomor unik pada nota");receipt.required=true;receipt.maxLength=100;
+   const spend=field("Jumlah belanja tamu (Rp)","number","Kosongkan untuk komisi manual");
+   const percent=field("Persentase komisi (%)","number","Contoh: 10");percent.max="100";percent.step="0.01";
+   const manual=field("Jumlah komisi manual (Rp)","number","Isi jika belanja kosong");
+   const computed=operationNode("p","Komisi otomatis: lengkapi belanja dan persentase.");computed.setAttribute("aria-live","polite");
+   const remove=operationButton("Hapus Nota",()=>{if(rows.length<=1)return;const i=rows.findIndex(row=>row.section===section);if(i>=0)rows.splice(i,1);section.remove();refresh();});
+   section.append(guest.parentElement,receipt.parentElement,spend.parentElement,percent.parentElement,manual.parentElement,computed,remove);
+   const row={section,guest,receipt,spend,percent,manual,computed};rows.push(row);rowsRoot.append(section);
+   for(const input of [guest,receipt,spend,percent,manual])input.addEventListener("input",refresh);
+   refresh();
+  }
+  function amountFor(row){
+   if(row.spend.value.trim()){
+    const spend=row.spend.valueAsNumber,rate=row.percent.valueAsNumber;
+    row.percent.disabled=false;row.percent.required=true;row.manual.disabled=true;row.manual.required=false;row.manual.value="";
+    if(!Number.isFinite(spend)||spend<0||spend>999999999999||!Number.isFinite(rate)||rate<0||rate>100){row.computed.textContent="Masukkan belanja dan persentase 0–100% yang valid.";return null;}
+    const amount=Math.round((spend*rate/100+Number.EPSILON)*100)/100;
+    row.computed.textContent="Komisi otomatis: "+formatRupiah(amount);return amount;
+   }
+   row.percent.value="";row.percent.disabled=true;row.percent.required=false;row.manual.disabled=false;row.manual.required=true;
+   const amount=row.manual.value.trim()?row.manual.valueAsNumber:null;
+   row.computed.textContent=amount===null?"Belanja kosong: isi jumlah komisi manual.":"Komisi manual: "+formatRupiah(amount);
+   return Number.isFinite(amount)&&amount>=0&&amount<=999999999999?amount:null;
+  }
+  function refresh(){
+   const values=rows.map(amountFor),sum=values.every(value=>value!==null)?values.reduce((a,b)=>a+b,0):null;
+   total.textContent="Total komisi: "+(sum===null?"lengkapi semua nota":formatRupiah(sum));
+   for(const row of rows)row.section.querySelector("button").disabled=rows.length<=1;
+  }
+  function choose(isPaid){
+   const seen=new Set(),receipts=[];let sum=0;
+   for(const row of rows){
+    row.guest.setCustomValidity("");row.receipt.setCustomValidity("");row.spend.setCustomValidity("");row.percent.setCustomValidity("");row.manual.setCustomValidity("");
+    const guestName=row.guest.value.trim(),receiptCode=row.receipt.value.trim(),key=receiptCode.toLocaleLowerCase("id-ID"),hasSpend=!!row.spend.value.trim();
+    if(!guestName)row.guest.setCustomValidity("Nama atau identitas tamu wajib diisi.");
+    if(!receiptCode)row.receipt.setCustomValidity("Nomor nota wajib diisi.");
+    if(key&&seen.has(key))row.receipt.setCustomValidity("Nomor nota tidak boleh sama dalam pengajuan ini.");
+    seen.add(key);
+    const purchaseAmount=hasSpend?row.spend.valueAsNumber:null,commissionPercent=hasSpend?row.percent.valueAsNumber:null;
+    const manualAmount=hasSpend?null:(row.manual.value.trim()?row.manual.valueAsNumber:null);
+    const commissionAmount=hasSpend&&Number.isFinite(purchaseAmount)&&Number.isFinite(commissionPercent)
+      ? Math.round((purchaseAmount*commissionPercent/100+Number.EPSILON)*100)/100 : manualAmount;
+    if(hasSpend&&(!Number.isFinite(purchaseAmount)||purchaseAmount<0||purchaseAmount>999999999999))row.spend.setCustomValidity("Jumlah belanja tidak valid.");
+    if(hasSpend&&(!Number.isFinite(commissionPercent)||commissionPercent<0||commissionPercent>100))row.percent.setCustomValidity("Persentase komisi harus 0–100%.");
+    if(!hasSpend&&(!Number.isFinite(manualAmount)||manualAmount<0||manualAmount>999999999999))row.manual.setCustomValidity("Jumlah komisi manual wajib diisi dan harus valid.");
+    if(!Number.isFinite(commissionAmount)||commissionAmount<0||commissionAmount>999999999999)(hasSpend?row.percent:row.manual).setCustomValidity("Nominal komisi tidak valid.");
+    sum+=Number(commissionAmount||0);
+    receipts.push({guest_name:guestName,receipt_code:receiptCode,purchase_amount:purchaseAmount,commission_percent:commissionPercent,manual_amount:manualAmount});
+   }
+   if(sum>999999999999){total.textContent="Total komisi melebihi batas.";return;}
+   if(!form.reportValidity())return;
+   result={receipts,amount:Math.round((sum+Number.EPSILON)*100)/100,paid:isPaid};
+   paid.disabled=unpaid.disabled=true;dialog.close();
+  }
+  const add=operationButton("+ Tambah Nota",addRow);add.className="secondary";
   const paid=operationNode("button","Bayar (Paid)");paid.type="button";paid.className="primary";
   const unpaid=operationNode("button","Belum Dibayar (Unpaid)");unpaid.type="button";unpaid.className="secondary";
-  const actions=operationNode("div");actions.className="actions";actions.append(paid,unpaid);
-  let result=null;
-  function choose(isPaid){if(result)return;const raw=digits();amount.setCustomValidity(!/^\d{1,12}$/.test(raw)?"Masukkan nominal komisi yang valid.":"");if(!form.reportValidity())return;result={amount:Number(raw),paid:isPaid};paid.disabled=unpaid.disabled=true;dialog.close();}
-  paid.onclick=()=>choose(true);unpaid.onclick=()=>choose(false);
-  form.onsubmit=e=>e.preventDefault();
-  form.append(label,actions);
-  dialog.append(operationNode("h3","Input Komisi"),form);
+  const cancel=operationButton("Batal",()=>dialog.close()),actions=operationNode("div");actions.className="actions";actions.append(add,paid,unpaid,cancel);
+  paid.onclick=()=>choose(true);unpaid.onclick=()=>choose(false);form.onsubmit=e=>e.preventDefault();
+  form.append(intro,rowsRoot,total,actions);dialog.append(operationNode("h3","Input Komisi Kunjungan"),form);
+  addRow();
   dialog.addEventListener("close",()=>{dialog.remove();resolve(result);},{once:true});
   dialog.addEventListener("click",e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});
   document.body.append(dialog);dialog.showModal();
