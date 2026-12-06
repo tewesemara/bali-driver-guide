@@ -1198,6 +1198,7 @@ async function suggestDriverCorrection(driver) {
     let uploadedPath = null;
     let cameraRequest = 0;
     let cameraOpen = false;
+    let cameraReady = false;
     const cameraPanel = operationNode("div");
     cameraPanel.hidden = true;
     const video = operationNode("video");
@@ -1221,7 +1222,7 @@ async function suggestDriverCorrection(driver) {
 
     stopCamera = () => {
       cameraRequest++;
-      cameraOpen = false;
+      cameraOpen = cameraReady = false;
       video.srcObject?.getTracks().forEach(track => track.stop());
       video.srcObject = null;
       cameraPanel.hidden = true;
@@ -1255,8 +1256,10 @@ async function suggestDriverCorrection(driver) {
         video.srcObject = stream;
         await video.play();
         if (request !== cameraRequest) return;
+        cameraReady = true;
         shutter.disabled = false;
         status.textContent = "";
+        refresh();
       } catch (error) {
         if (request !== cameraRequest) return;
         stopCamera();
@@ -1351,7 +1354,9 @@ async function suggestDriverCorrection(driver) {
         if (!photo) missing.push("Potret atau pilih satu foto bukti identitas.");
         if (!consent.checked) missing.push("Centang persetujuan Driver.");
       }
-      const guidance = missing.join(" ");
+      const guidance = busy ? "Sedang mengirim usulan…" : cameraOpen
+        ? (cameraReady ? "Tekan Potret untuk memakai foto dari kamera, atau pilih Tutup kamera." : "Izinkan akses kamera di browser untuk melanjutkan.")
+        : missing.join(" ");
       if (requirements.textContent !== guidance) requirements.textContent = guidance;
       requirements.hidden = !guidance;
       submit.disabled = busy || cameraOpen || missing.length > 0;
