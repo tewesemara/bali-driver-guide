@@ -1149,7 +1149,7 @@ async function suggestDriverCorrection(driver) {
     phone.readOnly = true;
     phone.value = profile.phone || "";
     locked.append(phone);
-    form.append(locked);
+    form.append(operationNode("p", "Centang hanya data yang ingin dikoreksi."), locked);
     const fields = profileCorrectionFields.map(([key, title, limit]) => {
       const section = operationNode("div");
       const choice = operationNode("label");
@@ -1174,12 +1174,12 @@ async function suggestDriverCorrection(driver) {
       replacement.append(input);
       section.append(choice, operationNode("p", "Data saat ini: " + (profile[key] || "—")), replacement);
       form.append(section);
-      return {key, selected, replacement, input};
+      return {key, title, selected, replacement, input};
     });
 
     const proof = operationNode("fieldset");
     proof.hidden = true;
-    const typeLabel = operationNode("label", "Jenis dokumen");
+    const typeLabel = operationNode("label", "Jenis dokumen (wajib)");
     const type = operationNode("select");
     for (const [label, value] of [["Pilih jenis dokumen",""],["SIM","SIM"],["KTP","KTP"]]) {
       type.add(new Option(label, value));
@@ -1192,7 +1192,7 @@ async function suggestDriverCorrection(driver) {
     consentLabel.className = "bdg-correction-check";
     const consent = operationNode("input");
     consent.type = "checkbox";
-    consentLabel.append(consent, operationNode("span", "Driver menyetujui pengiriman bukti identitas."));
+    consentLabel.append(consent, operationNode("span", "Driver menyetujui pengiriman bukti identitas (wajib)."));
     const pick = operationNode("input");
     let photo = null;
     let uploadedPath = null;
@@ -1301,7 +1301,9 @@ async function suggestDriverCorrection(driver) {
       setPhoto(file);
       status.textContent = "";
     };
-    proof.append(operationNode("legend", "Bukti identitas"), typeLabel, actions, pick, cameraPanel, preview, consentLabel);
+    proof.append(operationNode("legend", "Bukti identitas"),
+      operationNode("p", "Koreksi Nama Driver dan No. SIM/KTP memerlukan satu foto SIM atau KTP dan persetujuan Driver."),
+      typeLabel, actions, pick, cameraPanel, preview, consentLabel);
     const reasonLabel = operationNode("label", "Alasan koreksi (opsional)");
     const reason = operationNode("textarea");
     reason.maxLength = 500;
@@ -1309,7 +1311,11 @@ async function suggestDriverCorrection(driver) {
     const submit = operationNode("button", "Kirim Usulan");
     submit.type = "submit";
     submit.className = "primary";
-    form.append(proof, reasonLabel, submit);
+    const requirements = operationNode("p");
+    requirements.id = "bdg-correction-requirements";
+    requirements.setAttribute("aria-live", "polite");
+    submit.setAttribute("aria-describedby", requirements.id);
+    form.append(proof, reasonLabel, requirements, submit);
     dialog.insertBefore(form, status);
 
     const selectedFields = () => fields.filter(field => field.selected.checked);
@@ -1326,11 +1332,29 @@ async function suggestDriverCorrection(driver) {
       refresh();
     }
     function refresh() {
+      const selected = selectedFields();
       const required = needsProof();
       proof.hidden = !required;
-      submit.disabled = busy || cameraOpen || !selectedFields().length ||
-        selectedFields().some(({input}) => !input.value.trim()) ||
-        (required && (!photo || !type.value || !consent.checked));
+      const missing = [];
+      if (!selected.length) {
+        missing.push("Centang setidaknya satu kolom yang ingin dikoreksi.");
+      } else {
+        const empty = selected.filter(({input}) => !input.value.trim());
+        if (empty.length) {
+          missing.push("Isi data pengganti untuk " + empty.map(({title}) => title).join(", ") + ".");
+        } else if (selected.every(({key, input}) => input.value.trim() === (profile[key] ?? ""))) {
+          missing.push("Masukkan data pengganti yang berbeda dari data saat ini.");
+        }
+      }
+      if (required) {
+        if (!type.value) missing.push("Pilih jenis dokumen SIM atau KTP.");
+        if (!photo) missing.push("Potret atau pilih satu foto bukti identitas.");
+        if (!consent.checked) missing.push("Centang persetujuan Driver.");
+      }
+      const guidance = missing.join(" ");
+      if (requirements.textContent !== guidance) requirements.textContent = guidance;
+      requirements.hidden = !guidance;
+      submit.disabled = busy || cameraOpen || missing.length > 0;
     }
     for (const {selected, replacement, input} of fields) {
       selected.onchange = () => {
