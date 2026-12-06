@@ -426,7 +426,7 @@ function registrationSortKeys(v,stats,commission) {
     v.visit_date, date&&!isNaN(date.getTime())?clock.format(date):null,
     bdgFormat.field("name",v.driver_name), stats?Number(stats.total_visits):null,
     v.driver_phone,v.reference_code, v.guest_count==null?null:Number(v.guest_count),
-    v.guest_origin,v.accommodation, commission?.amount==null?null:Number(commission.amount)
+    v.guest_origin,v.arrival_plate_no, commission?.amount==null?null:Number(commission.amount)
   ];
 }
 function registrationCompare(a,b,direction) {
@@ -461,6 +461,14 @@ function registrationTableSort(table,visits,stats,commissions,state,onChange) {
   apply();
 }
 
+async function commissionVisitPlates(partnerId, date) {
+  const rows = await operationPages(() => {
+    const query = db.from("visits").select("id,arrival_plate_no").eq("partner_id", partnerId).order("id");
+    return date ? query.eq("visit_date", date) : query;
+  });
+  return new Map(rows.map(({id, arrival_plate_no}) => [id, arrival_plate_no]));
+}
+
 function createVisitPanel(id, partner, today = false, undetermined = false, allRegistrations = false) {
   let registrationSortState={column:0,direction:"desc"};
   const title = allRegistrations ? "Seluruh Registrasi Driver" : undetermined ? "Input Komisi Kunjungan" : today ? "Kunjungan hari ini" : "Riwayat kunjungan";
@@ -472,7 +480,7 @@ function createVisitPanel(id, partner, today = false, undetermined = false, allR
     const partnerId = mitraId;
     let visits;
     if (partner) {
-      if(undetermined&&!allRegistrations&&!elBDG("mitraCommissionKeyword").value.trim())return operationNode("p","Ketik nama, WhatsApp atau kode referensi untuk mencari Driver.");
+      if(undetermined&&!allRegistrations&&!elBDG("mitraCommissionKeyword").value.trim())return operationNode("p","Ketik nama Driver, WhatsApp, plat nomor, atau kode referensi.");
       if (!(undetermined ? mitraOperational : mitraApproved) || !partnerId) return operationNode("p", "Akses belum tersedia.");
       visits = await operationPages(() => {
         let query = db.rpc("partner_visit_rows_with_reference", {p_partner_id: partnerId}).order("created_at", {ascending:false}).order("id");
@@ -488,16 +496,21 @@ function createVisitPanel(id, partner, today = false, undetermined = false, allR
         .select("id,visit_date,created_at,guest_count,guest_origin,accommodation,notes,partners(name),drivers(name)")
         .order("created_at", {ascending:false}).order("id"));
     }
+    if (partner && undetermined && visits.length) {
+      const plates = await commissionVisitPlates(partnerId, allRegistrations ? null : commissionFilterDate());
+      if (!current()) return;
+      visits = visits.map(visit => ({...visit, arrival_plate_no: plates.get(visit.id)}));
+    }
     const total=visits.length;
     let registrationStats=new Map(),registrationStatsError=false;
     if(allRegistrations&&visits.length){try{const stats=await operationPages(()=>db.rpc("bdg_partner_registration_stats",{p_partner_id:partnerId}).order("visit_id"));registrationStats=new Map(stats.map(row=>[row.visit_id,row]));}catch(e){registrationStatsError=true;}}
-    if (partner && undetermined && !allRegistrations) visits=visits.filter(v=>matchesCommissionDriver(v.driver_name,v.driver_phone,v.reference_code,v.visit_date));
+    if (partner && undetermined && !allRegistrations) visits=visits.filter(v=>matchesCommissionDriver(v.driver_name,v.driver_phone,v.reference_code,v.visit_date,v.arrival_plate_no));
     let commissionRows=new Map();
     if(partner&&undetermined&&visits.length){const {data,error}=await db.rpc("list_commission_management");if(error)throw error;commissionRows=new Map(data.map(c=>[c.visit_id,c]));}
     const summary=operationNode("div");
     if(partner&&!undetermined){summary.className="visit-summary";for(const [label,value,unit] of [["TOTAL TAMU",visits.reduce((n,v)=>n+Number(v.guest_count||0),0),"Orang"],["TOTAL KEDATANGAN DRIVER",visits.length,"Kunjungan"]]){const card=operationNode("div");card.append(operationNode("strong",label),operationNode("h2",value.toLocaleString("id-ID")),operationNode("span",unit));summary.append(card);}}
     if (!visits.length){const empty=operationNode("div");empty.append(summary,operationNode("p","Belum ada kunjungan yang cocok."));return empty;}
-    const columns = [...(partner && !undetermined ? ["No."] : []), "Tanggal", allRegistrations ? "Jam" : "Jam (WITA)", "Driver", ...(allRegistrations ? ["Kunjungan / Pencapaian"] : []), ...(partner ? ["No. WA",allRegistrations ? "No. Ref." : "Kode Referensi"] : []), "Tamu", "Asal", "Menginap", ...(partner ? [undetermined ? "Komisi" : "Catatan"] : ["Catatan", "Mitra"])];
+    const columns = [...(partner && !undetermined ? ["No."] : []), "Tanggal", allRegistrations ? "Jam" : "Jam (WITA)", "Driver", ...(allRegistrations ? ["Kunjungan / Pencapaian"] : []), ...(partner ? ["No. WA",allRegistrations ? "No. Ref." : "Kode Referensi"] : []), "Tamu", "Asal", undetermined ? "Plat Nomor" : "Menginap", ...(partner ? [undetermined ? "Komisi" : "Catatan"] : ["Catatan", "Mitra"])];
     const time = new Intl.DateTimeFormat("id-ID", {timeZone:"Asia/Makassar", timeStyle:"short"});
     const table=operationTable(columns, visits.map((v,i) => {
       let commission = commissionLabels[v.commission_status];
@@ -550,7 +563,7 @@ function createVisitPanel(id, partner, today = false, undetermined = false, allR
       if(partner&&undetermined&&v.commission_status!=="undetermined"){commission=operationNode("div");const c=commissionRows.get(v.id);commission.append(registrationCommissionDisplay(v.commission_status==="no_commission"?"no_commission":(c?.status||v.commission_status),c?.amount??null));const controls=operationNode("div");controls.className="actions";const action=(label,fn)=>{const b=operationButton(label,async()=>{if(!current()||b.disabled)return;b.disabled=true;try{await fn();if(current()){await reload();if(undetermined)refreshOtherCommissionTable(allRegistrations);}}catch(e){if(current())status.textContent=e.message;}finally{b.disabled=false;}});controls.append(b);};const rpc=async(name,args)=>{const {error}=await db.rpc(name,args);if(error)throw error;};if(c&&mitraOperational){const corrections=c.corrections||[];const settled=corrections.filter(r=>r.status==="approved"&&r.decided_at&&Date.parse(r.requested_at)>=Date.parse(c.paid_at)).sort((a,b)=>Date.parse(b.decided_at)-Date.parse(a.decided_at)||b.id.localeCompare(a.id));if(c.status!=="cancelled"&&!corrections.some(r=>r.status==="pending"))action(c.status==="paid"?"Ajukan Koreksi":"Edit Komisi",async()=>{await editCommissionWithReceipts(c.id,c.status==="paid"?(settled[0]?.new_amount??c.amount):c.amount,c.status==="paid",current);});if(c.status==="pending"||c.status==="approved")action("Catat Pembayaran",async()=>{if(!confirm("Catat komisi sebagai sudah dibayar?"))return;if(c.status==="pending")await rpc("approve_commission",{p_commission_id:c.id});await rpc("pay_commission",{p_commission_id:c.id,p_payment_proof_url:null});});if(corrections.some(r=>r.status==="pending")){commission.append(operationNode("p","Menunggu persetujuan koreksi Driver"));if(!c.linked)commission.append(operationNode("p","Driver belum memiliki akun terhubung. Informasikan agar mendaftar dan login."));}}controls.append(operationButton("Riwayat / Koreksi",()=>openCommissionDriverHistory(v.id,bdgFormat.field("name", v.driver_name))));commission.classList.add("commission-cell");commission.prepend(registrationCommissionMenu("Aksi komisi",Array.from(controls.children),v.commission_status==="no_commission"?"no_commission":(c?.status||v.commission_status),c?.amount??null));}
       return [...(partner && !undetermined ? [i+1] : []), v.visit_date, v.created_at ? time.format(new Date(v.created_at)) : null,
         bdgFormat.field("name", partner ? v.driver_name : v.drivers?.name), ...(allRegistrations ? [registrationAchievementCell(registrationStats.get(v.id))] : []), ...(partner ? [v.driver_phone,v.reference_code] : []), v.guest_count, v.guest_origin,
-        v.accommodation, ...(partner ? [undetermined ? commission : v.notes] : [v.notes, v.partners?.name])];
+        undetermined ? (v.arrival_plate_no || "—") : v.accommodation, ...(partner ? [undetermined ? commission : v.notes] : [v.notes, v.partners?.name])];
     }));
     if(allRegistrations){registrationTableSort(table,visits,registrationStats,commissionRows,registrationSortState,state=>registrationSortState=state);const section=operationNode("div");section.append(operationNode("p",`Menampilkan ${visits.length} dari ${total} kunjungan`),operationNode("p","Angka di samping lingkaran adalah total kunjungan Driver di Mitra ini. Lingkaran menunjukkan pencapaian setiap program bonus aktif. Urutkan setiap kolom dengan menekan panah pada judulnya."));if(registrationStatsError)section.append(operationNode("p","Data pencapaian bonus dan jumlah kunjungan belum dapat dimuat. Silakan muat ulang."));section.append(table);return section;}if(partner&&undetermined){const section=operationNode("div");section.append(operationNode("p",`Menampilkan ${visits.length} dari ${total} kunjungan`),table);return section;}if(partner&&!undetermined){const section=operationNode("div");section.append(summary,table);return section;}return table;
   });
