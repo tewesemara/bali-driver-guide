@@ -844,7 +844,7 @@ dialog.bdg-driver-duplicate::backdrop { background:rgba(0,0,0,.08); backdrop-fil
 #visitDialog .visit-phone-row { display:grid; grid-template-columns:minmax(0, 1fr) auto; align-items:center; gap:.5rem; }
 #visitDialog .actions { flex-wrap:wrap; }
 #visitDialog .grid { grid-template-columns:repeat(auto-fit,minmax(min(100%, 12rem),1fr)); }
-#visitDialog .primary, #visitOpen { background:#15803d; color:white; }
+#visitDialog .primary, #visitOpen, .primary.bdg-vehicle-save { background:#15803d; color:white; }
 #visitDriverName { margin-block:.75rem; overflow-wrap:anywhere; }
 #visitDriverName p { margin:.25rem 0; }
 </style>
@@ -1641,7 +1641,7 @@ dialog.bdg-driver-duplicate::backdrop { background:rgba(0,0,0,.08); backdrop-fil
   <div id="visitIntake"></div>
 </dialog></div><div class="card" id="mitraCommissionPanel"><h3>Pengelolaan Komisi</h3><label for="mitraCommissionKeyword">Cari Driver yang sudah registrasi</label><input id="mitraCommissionKeyword" placeholder="Nama, WhatsApp atau Kode Referensi"><label for="mitraCommissionDate">Tanggal kunjungan</label><input type="date" id="mitraCommissionDate"><section id="mitraCommissionResults"><h3 id="mitraCommissionResultsTitle">Daftar komisi kunjungan</h3><div id="mitraCommissionExisting" class="hidden"><p id="mitraCommissionMsg" role="status"></p><div id="mitraCommissionList"></div></div><div id="mitraUndetermined"></div></section><button type="button" id="mitraAllToggle" class="primary" aria-expanded="false" aria-controls="mitraAllBody">Lihat Seluruh Registrasi ▾</button><div id="mitraAllBody" class="hidden"><button type="button" id="mitraCommissionReload" class="secondary">Muat ulang</button><div id="mitraAllRegistrations"></div></div></div><div class="card" id="mitraToday"></div><div class="card" id="mitraVisits"></div><div class="card" id="mitraReport"></div><div class="card hidden" id="mitraBonusPanel"><h3>Program Bonus Driver</h3><p>Kelola program aktif, pencapaian Driver dan riwayat. Ketentuan hanya dapat diedit sebelum ada pemberian bonus.</p><div class="actions"><button type="button" class="primary" id="bonusAddBtn">+ Tambah Program Bonus</button><button type="button" id="bonusRefresh" class="secondary">Muat ulang</button></div><form id="bonusCreateForm" class="hidden"><h3 id="bonusFormTitle">Buat Program Bonus</h3><div class="grid"><div><label for="bonusName">Nama program</label><input id="bonusName" required maxlength="120"></div><div><label for="bonusTarget">Target kunjungan</label><input id="bonusTarget" type="number" min="1" max="10000" step="1" required value="5"></div><div><label for="bonusKind">Jenis hadiah</label><select id="bonusKind"><option value="cash">Uang tunai</option><option value="goods">Barang / Cenderamata</option><option value="voucher">Voucher / Fasilitas</option><option value="mixed">Uang dan barang</option></select></div><div id="bonusAmountWrap"><label for="bonusAmount">Bonus (Rp)</label><input id="bonusAmount" type="text" inputmode="numeric" autocomplete="off" placeholder="100.000" pattern="[0-9.]*" required></div><div id="bonusGiftWrap" class="hidden"><label for="bonusGift">Nama hadiah / fasilitas</label><input id="bonusGift" maxlength="160" disabled><label for="bonusQty">Jumlah hadiah</label><input id="bonusQty" type="number" min="1" max="10000" step="1" value="1" disabled></div><div><label for="bonusDescription">Deskripsi hadiah (opsional)</label><textarea id="bonusDescription" maxlength="500"></textarea></div><div><label for="bonusPhoto">Foto hadiah (opsional)</label><input id="bonusPhoto" type="file" accept="image/jpeg,image/png,image/webp"></div><div><label for="bonusStartMode">Mulai perhitungan bonus</label><select id="bonusStartMode" required><option value="now">Mulai sekarang (kunjungan baru)</option><option value="date">Pilih tanggal mulai bonus</option></select><div id="bonusStartWrap" class="hidden"><label for="bonusStart">Tanggal mulai bonus</label><input id="bonusStart" type="date" disabled><small>Kunjungan sejak pukul 00.00 WITA pada tanggal ini akan dihitung, termasuk kunjungan sebelumnya jika memilih tanggal lampau.</small></div></div><div><label for="bonusPeriod">Masa berlaku</label><select id="bonusPeriod" required><option value="unlimited">Tanpa batas waktu</option><option value="limited">Dengan batas waktu</option></select></div><div id="bonusEndWrap" class="hidden"><label for="bonusEnd">Tanggal akhir</label><input id="bonusEnd" type="date" disabled></div><div><label for="bonusRepeat">Jenis program</label><select id="bonusRepeat"><option value="true">Berulang</option><option value="false">Satu kali</option></select></div></div><div class="actions"><button type="submit" class="primary" id="bonusCreateBtn">Buat Program Bonus</button><button type="button" class="secondary" id="bonusCancelBtn">Batal</button></div></form><p id="bonusMessage" role="status"></p><div id="bonusProgramList"></div><h3>Riwayat Pembayaran Bonus</h3><button type="button" class="secondary" onclick="loadBonusReport('partner_admin')">Muat ulang riwayat</button><div id="mitraBonusReport"></div></div></div>
 <script src="data-format.js?v=3"></script>
-<script src="operations.js?v=49"></script>
+<script src="operations.js?v=50"></script>
 <dialog id="bdgHelpdesk" class="bdg-help-dialog" aria-labelledby="bdgHelpdeskTitle">
 <div class="bdg-help-header"><div><h2 id="bdgHelpdeskTitle">Pusat Bantuan BDG</h2><p class="small">Layanan internal · Gratis</p></div><button type="button" id="helpdeskClose" class="secondary">Tutup</button></div>
 <div class="actions"><button type="button" id="helpdeskListTab" class="primary">Tiket Saya</button><button type="button" id="helpdeskNewTab" class="secondary">Buat Tiket</button><button type="button" id="helpdeskFaqTab" class="secondary">Panduan & FAQ</button></div>
@@ -3708,7 +3708,8 @@ elBDG("mitraSearchForm").onsubmit=async e=>{
  try{const {data,error}=await db.rpc("search_drivers",{p_partner_id:mitraId,p_keyword:keyword});
  if(epoch!==searchEpoch||window.currentRole!=="partner_admin")return;
  if(error)throw error;
- for (const driver of (data || []).map(formatDriverDirectoryRecord)) {
+ for (const record of data || []) {
+   const driver = {...formatDriverDirectoryRecord(record), vehicleSnapshot: record};
    const row = elBDG("mitraSearchRows").insertRow();
    row.insertCell().textContent = row.sectionRowIndex + 1;
    const nameButton=operationButton(driver.name||"—",()=>openMitraDriverProfile(driver));nameButton.className="driver-profile-link";row.insertCell().append(nameButton);
@@ -3738,6 +3739,11 @@ async function openMitraDriverProfile(driver) {
  const active=()=>dialog.open&&window.currentRole==="partner_admin"&&mitraId===partner&&mitraOperational;
  try{const {data:record,error}=await db.rpc("mitra_driver_detail",{p_partner_id:partner,p_driver_id:driver.driver_id});if(!active()){if(dialog.open)dialog.close();return;}if(error)throw error;
  const data = formatDriverDirectoryRecord(record);
+ if (mitraApproved) actions.append(operationButton("Edit Kendaraan", () => {
+   if (!active()) return;
+   dialog.close();
+   editDriverVehicle({...record, driver_id: driver.driver_id}, () => elBDG("mitraSearchForm").requestSubmit());
+ }));
  const fields=[["Nama lengkap",data.name],["WhatsApp",data.phone],["Kabupaten / Kota",data.kabupaten],["Alamat",data.address],["Jenis kendaraan",data.vehicle_type],["Nomor polisi",data.plate_no],["Nomor SIM / KTP",data.license_no],["Status Driver",data.status]];
  const details=operationNode("dl");details.className="mitra-driver-details";for(const [label,value] of fields)details.append(operationNode("dt",label),operationNode("dd",value||"—"));content.replaceChildren(details);
  const account=operationNode("p","Memeriksa status akun…");content.append(account);
@@ -4248,7 +4254,12 @@ function renderVisitDriver(driver) {
     ["Kabupaten",driver.kabupaten], ["Jenis Kendaraan",driver.vehicle_type],
     ["Plat Kendaraan Terdaftar",driver.plate_no]
   ]) target.append(operationNode("p", label + ": " + (value || "—")));
-  if (mitraApproved) target.append(operationButton("Usulkan Koreksi Profil", () => suggestDriverCorrection(driver)));
+  if (mitraApproved) {
+    target.append(operationButton("Usulkan Koreksi Profil", () => suggestDriverCorrection(driver)),
+      operationButton("Edit Kendaraan", () => editDriverVehicle(driver, () => {
+        if (visitDriver === driver) renderVisitDriver(driver);
+      })));
+  }
 }
 function selectVisitDriver(driver) {
   if (visitSaving || !mitraOperational) return;
@@ -4381,7 +4392,7 @@ async function findIntakeDuplicate(partner,phone){
  const found=await db.rpc("find_driver_by_whatsapp",{p_partner_id:partner,p_phone:phone});
  if(found.error)throw found.error;
  const row=found.data?.find(d=>normalizeWhatsApp(d.phone)===phone);
- return row?{...formatDriverDirectoryRecord(row),identity_original_name:row.name}:null;
+ return row?{...formatDriverDirectoryRecord(row),identity_original_name:row.name,vehicleSnapshot:row}:null;
 }
 function showIntakeDuplicate(driver,phone,partner,epoch){
  if(duplicateDialog?.open)return;
@@ -4521,6 +4532,18 @@ elBDG("mitraVisitForm").onsubmit=async e=>{
  visitSaving=true;
  elBDG("visitSave").disabled=true;
  try{
+ const arrivalPlate = bdgFormat.field("plate_no", elBDG("visitPlate").value);
+ const registeredPlate = bdgFormat.field("plate_no", visitDriver.plate_no || "");
+ if (mitraApproved && arrivalPlate && arrivalPlate !== registeredPlate) {
+   const choice = await chooseArrivalPlate(registeredPlate, arrivalPlate);
+   if (!choice || epoch !== searchEpoch || request !== visitRequestId ||
+       savedPartner !== mitraId || window.currentRole !== "partner_admin" || !mitraApproved || selectedVisitDriver !== savedDriver) return;
+   if (choice === "update") {
+     await saveDriverVehicle(visitDriver, {plate_no: arrivalPlate});
+     if (epoch !== searchEpoch || request !== visitRequestId || savedPartner !== mitraId) return;
+     renderVisitDriver(visitDriver);
+   }
+ }
  const confirmed = await visitActionDialog("Simpan Registrasi", "Simpan registrasi kedatangan Driver ini?", "Ya, Simpan");
  if (!confirmed || epoch!==searchEpoch || savedPartner!==mitraId || request!==visitRequestId ||
      window.currentRole!=="partner_admin" || !mitraOperational || !elBDG("visitDialog").open) return;
@@ -4529,7 +4552,7 @@ elBDG("mitraVisitForm").onsubmit=async e=>{
  if (waitingVisit) {
    await manageWaitingArrival(savedPartner,"complete",visitRequestId,{driver_id:savedDriver,guest_count:count,accommodation});
  } else {
- const {error}=await db.rpc("record_partner_visit_with_reference",{p_reference_code:elBDG("visitReference").value.trim()||null,p_partner_id:mitraId,p_driver_id:selectedVisitDriver,p_request_id:visitRequestId,p_guest_count:count,p_guest_origin:origin,p_accommodation:accommodation,p_amount:null,p_notes:null,p_arrival_plate_no:elBDG("visitPlate").value});
+ const {error}=await db.rpc("record_partner_visit_with_reference",{p_reference_code:elBDG("visitReference").value.trim()||null,p_partner_id:mitraId,p_driver_id:selectedVisitDriver,p_request_id:visitRequestId,p_guest_count:count,p_guest_origin:origin,p_accommodation:accommodation,p_amount:null,p_notes:null,p_arrival_plate_no:arrivalPlate});
  if(error)throw error;
  }
  if(epoch===searchEpoch&&window.currentRole==="partner_admin"){clearVisit();showMitraPage(mitraApproved?"mitraToday":"mitraCommissionPanel");message("mitraMessage","Registrasi berhasil disimpan.","success");if(mitraApproved)await showVisitBonusProgress(savedPartner,savedDriver,epoch);}

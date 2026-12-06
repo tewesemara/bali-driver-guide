@@ -1397,3 +1397,101 @@ function commissionPaymentDialog(){
   document.body.append(dialog);dialog.showModal();
  });
 }
+
+async function saveDriverVehicle(driver, changes) {
+  const {data, error} = await db.rpc("partner_update_driver_vehicle", {
+    p_partner_id: mitraId,
+    p_driver_id: driver.driver_id,
+    p_expected: Object.fromEntries(Object.keys(changes).map(key => [key, (driver.vehicleSnapshot ?? driver)[key] ?? null])),
+    p_changes: changes
+  });
+  if (error) throw error;
+  Object.assign(driver, data);
+  driver.vehicleSnapshot = data;
+}
+
+function editDriverVehicle(driver, onSaved) {
+  if (!mitraApproved || window.currentRole !== "partner_admin") return;
+  const partner = mitraId;
+  const epoch = searchEpoch;
+  const dialog = operationNode("dialog");
+  dialog.className = "driver-detail-modal";
+  dialog.setAttribute("aria-label", "Edit Kendaraan");
+  const form = operationNode("form");
+  const fields = {};
+  for (const [key, title, limit] of [
+    ["vehicle_type", "Jenis kendaraan", 100],
+    ["plate_no", "Plat nomor", 30]
+  ]) {
+    const label = operationNode("label", title);
+    const field = operationNode("input");
+    field.value = driver[key] || "";
+    field.maxLength = limit;
+    field.required = true;
+    bdgFormat.mark(field, key);
+    fields[key] = field;
+    label.append(field);
+    form.append(label);
+  }
+  const status = operationNode("p");
+  status.setAttribute("role", "status");
+  const save = operationNode("button", "Simpan Perubahan Kendaraan");
+  save.className = "primary bdg-vehicle-save";
+  save.type = "submit";
+  const exit = operationButton("Keluar", () => dialog.close());
+  exit.className = "bdg-exit";
+  const heading = operationNode("div");
+  heading.className = "visit-dialog-heading";
+  heading.append(operationNode("h3", "Edit Kendaraan"), exit);
+  form.append(save, status);
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (save.disabled || partner !== mitraId || epoch !== searchEpoch ||
+        window.currentRole !== "partner_admin" || !mitraApproved) return;
+    save.disabled = exit.disabled = true;
+    status.textContent = "Menyimpan…";
+    try {
+      const values = Object.fromEntries(Object.entries(fields).map(
+        ([key, field]) => [key, bdgFormat.field(key, field.value)]
+      ));
+      await saveDriverVehicle(driver, values);
+      if (epoch === searchEpoch && partner === mitraId && dialog.open) {
+        status.textContent = "Perubahan kendaraan tersimpan.";
+        onSaved?.();
+      }
+    } catch (error) {
+      status.textContent = error.message || "Perubahan kendaraan gagal disimpan.";
+    } finally {
+      save.disabled = exit.disabled = false;
+    }
+  };
+  dialog.oncancel = event => { if (save.disabled) event.preventDefault(); };
+  dialog.onclose = () => dialog.remove();
+  dialog.append(heading, form);
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
+function chooseArrivalPlate(registered, arrival) {
+  return new Promise(resolve => {
+    const dialog = operationNode("dialog");
+    dialog.className = "driver-detail-modal";
+    dialog.setAttribute("aria-label", "Plat kendaraan berbeda");
+    const update = operationButton("Perbarui Plat Driver", () => dialog.close("update"));
+    update.className = "primary bdg-vehicle-save";
+    const current = operationButton("Gunakan untuk Kunjungan Ini Saja", () => dialog.close("visit"));
+    current.autofocus = true;
+    const actions = operationNode("div");
+    actions.className = "actions";
+    actions.append(update, current);
+    dialog.append(operationNode("h3", "Plat kendaraan berbeda"),
+      operationNode("p", "Plat nomor terdaftar: " + (registered || "—")),
+      operationNode("p", "Plat nomor saat kedatangan: " + arrival), actions);
+    dialog.onclose = () => {
+      dialog.remove();
+      resolve(dialog.returnValue);
+    };
+    document.body.append(dialog);
+    dialog.showModal();
+  });
+}
