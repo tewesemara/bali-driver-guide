@@ -1042,19 +1042,70 @@ function createDriverIntake() {
   return {form, fields, consent, save, cancel, status};
 }
 
+function visitActionDialog(title, description, buttonLabel, collectNotes = false) {
+  return new Promise(resolve => {
+    const dialog = operationNode("dialog");
+    dialog.className = "driver-detail-modal";
+    dialog.setAttribute("aria-label", title);
+    const form = operationNode("form");
+    form.method = "dialog";
+    const actions = operationNode("div");
+    actions.className = "actions";
+    const confirmButton = operationNode("button", buttonLabel);
+    confirmButton.type = "submit";
+    confirmButton.className = "primary";
+    const cancel = operationButton("Batal", () => dialog.close());
+    cancel.autofocus = !collectNotes;
+    actions.append(confirmButton, cancel);
+    form.append(operationNode("h3", title), operationNode("p", description));
+    const notes = operationNode("textarea");
+    if (collectNotes) {
+      const label = operationNode("label", "Usulan koreksi");
+      notes.required = true;
+      notes.maxLength = 500;
+      notes.autofocus = true;
+      notes.oninput = () => notes.setCustomValidity("");
+      label.append(notes);
+      form.append(label);
+    }
+    form.append(actions);
+    let result = null;
+    form.onsubmit = event => {
+      event.preventDefault();
+      if (collectNotes && !notes.value.trim()) {
+        notes.setCustomValidity("Isi usulan koreksi.");
+        notes.reportValidity();
+        return;
+      }
+      result = collectNotes ? notes.value.trim() : true;
+      dialog.close();
+    };
+    dialog.append(form);
+    dialog.onclose = () => { dialog.remove(); resolve(result); };
+    document.body.append(dialog);
+    dialog.showModal();
+  });
+}
+
 async function suggestDriverCorrection(driver) {
   if (!mitraApproved || window.currentRole !== "partner_admin") return;
-  const notes = prompt("Usulan koreksi data untuk " + driver.name + " (maksimal 500 karakter)")?.trim();
-  if (!notes) return;
-  if (notes.length > 500) {
-    message("mitraSearchMessage", "Isi usulan koreksi dengan maksimal 500 karakter.", "error");
-    return;
-  }
   const partner = mitraId;
-  const {error} = await db.rpc("partner_suggest_driver_correction",
-    {p_partner_id:partner,p_driver_id:driver.driver_id,p_notes:notes});
-  if (partner === mitraId && window.currentRole === "partner_admin") {
-    message("mitraSearchMessage", error ? error.message : "Usulan koreksi dikirim ke administrasi.", error ? "error" : "success");
+  const onVisit = elBDG("visitDialog").open && selectedVisitDriver === driver.driver_id;
+  const request = visitRequestId;
+  const current = () => partner === mitraId && window.currentRole === "partner_admin"
+    && (!onVisit || (request === visitRequestId && elBDG("visitDialog").open));
+  const status = onVisit ? "visitMessage" : "mitraSearchMessage";
+  const notes = await visitActionDialog("Usulkan Koreksi Profil",
+    "Tulis perubahan data yang diusulkan untuk " + driver.name + ".", "Kirim Usulan", true);
+  if (!notes || !current()) return;
+  message(status, "Mengirim usulan koreksi…");
+  try {
+    const {error} = await db.rpc("partner_suggest_driver_correction",
+      {p_partner_id:partner,p_driver_id:driver.driver_id,p_notes:notes});
+    if (error) throw error;
+    if (current()) message(status, "Usulan koreksi dikirim ke administrasi.", "success");
+  } catch (error) {
+    if (current()) message(status, error.message || "Usulan koreksi gagal dikirim.", "error");
   }
 }
 
