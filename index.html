@@ -734,9 +734,9 @@ body > header .bdg-brand img {width:72px;height:72px;object-fit:contain;aspect-r
 /* Public introduction and account access */
 #loginPage.bdg-public-home {
   display:grid;
-  grid-template-columns:minmax(0, 1.35fr) minmax(300px, 1fr);
+  grid-template-columns:repeat(2, minmax(0, 1fr));
   grid-template-areas:"intro auth" "features features" "demo demo";
-  align-items:start;
+  align-items:stretch;
   gap:16px 26px;
   width:min(1140px, 100%);
   max-width:none;
@@ -1171,7 +1171,7 @@ dialog.bdg-profile-correction { width:min(34rem, calc(100vw - 2rem)); max-height
 </div>
 
     <div id="loginMessage" class="message" role="status"></div>
-    <section aria-labelledby="bdgContactTitle" style="margin-top:20px;padding-top:14px;border-top:1px solid #d4ded9;text-align:center">
+    <section class="bdg-contact-card" aria-labelledby="bdgContactTitle" style="margin-top:20px;padding:14px 16px;border:1px solid #d4ded9;border-radius:12px;background:#f6f7f4;text-align:center">
       <h3 id="bdgContactTitle" style="margin:0 0 6px;font-size:1rem">Hubungi Tim BDG</h3>
       <p style="margin:0 0 8px;font-size:.9rem">Tertarik memakai BDG untuk usaha wisata Anda? Hubungi kami untuk informasi dan kemitraan.</p>
       <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px">
