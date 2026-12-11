@@ -757,6 +757,10 @@ body > header .bdg-brand img {width:72px;height:72px;object-fit:contain;aspect-r
   line-height:1.12;
 }
 .bdg-public-intro p { margin:0; color:#f7f3f3; line-height:1.55; }
+.bdg-public-workflow { margin-top:1.1rem; padding:1rem; border:1px solid #ffffff38; border-radius:12px; background:#ffffff0a; }
+.bdg-public-workflow h3 { margin:0 0 .45rem; color:#ffe18a; font-size:1rem; }
+.bdg-public-workflow ol { margin:0; padding-left:1.25rem; color:#f7f3f3; font-size:.92rem; line-height:1.5; }
+.bdg-public-workflow li + li { margin-top:.5rem; }
 .bdg-public-jump {
   display:inline-block;
   margin-top:1rem;
@@ -1041,7 +1045,15 @@ dialog.bdg-profile-correction { width:min(34rem, calc(100vw - 2rem)); max-height
 <div id="loginPage" class="login bdg-public-home">
   <section class="bdg-public-intro" aria-labelledby="bdgPublicIntroTitle">
     <h2 id="bdgPublicIntroTitle">Apa itu BDG?</h2>
-    <p><strong>Bali Driver &amp; Guide</strong> adalah sistem untuk Driver, Guide, dan Mitra Wisata di Bali. BDG membantu mencatat kedatangan tamu serta menelusuri komisi dari kunjungan hingga pembayaran.</p>
+    <p><strong>Bali Driver &amp; Guide (BDG)</strong> adalah aplikasi untuk Driver, Guide, dan Mitra Wisata di Bali. BDG menghubungkan catatan kunjungan tamu dengan komisi yang diterima Driver atau Guide.</p>
+    <div class="bdg-public-workflow">
+      <h3>Bagaimana cara kerjanya?</h3>
+      <ol>
+        <li><strong>Catat kedatangan tamu.</strong> Mitra mencatat kunjungan dan menghubungkannya dengan Driver atau Guide yang membawa tamu.</li>
+        <li><strong>Kelola komisi.</strong> Mitra mencatat nominal komisi sesuai aturan usaha dan memperbarui status saat pembayaran selesai.</li>
+        <li><strong>Pantau riwayat.</strong> Driver dan Guide bisa melihat kunjungan, nominal komisi, dan status pembayarannya langsung dari HP.</li>
+      </ol>
+    </div>
     <a class="bdg-public-jump" href="#bdgPublicAuth">Masuk atau daftar</a>
     <a class="bdg-public-demo-link" href="#demo-bdg">Coba demo</a>
     <div class="bdg-public-install">
