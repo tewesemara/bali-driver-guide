@@ -915,6 +915,10 @@ dialog.bdg-driver-duplicate::backdrop { background:rgba(0,0,0,.08); backdrop-fil
       </button>
     </div>
 
+    <button type="button" id="googleLoginButton" style="margin-top:12px;width:100%">
+      Masuk dengan Google
+    </button>
+
     <button type="button" id="forgotPasswordButton"
       style="margin-top:12px">
       Lupa Password?
@@ -1639,6 +1643,26 @@ function formatRupiah(value) {
 
 /* LOGIN OWNER, ADMIN OWNER DAN DRIVER */
 
+async function loginWithGoogle() {
+  const button = document.getElementById("googleLoginButton");
+  button.disabled = true;
+  message("loginMessage", "Gunakan akun Google dengan email yang terdaftar di BDG.");
+
+  try {
+    const redirectTo = new URL("./", location.href);
+    redirectTo.searchParams.set("auth", "google");
+    const { error } = await db.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: redirectTo.href, queryParams: { prompt: "select_account" } }
+    });
+
+    if (error) throw error;
+  } catch {
+    message("loginMessage", "Google belum bisa digunakan. Silakan masuk dengan email dan password.", "error");
+    button.disabled = false;
+  }
+}
+
 async function login() {
   const email = document.getElementById("email").value.trim();
   const password = document.getElementById("password").value;
@@ -1736,6 +1760,7 @@ function showLoginForm() {
   document.getElementById("signupChoices").classList.add("hidden");
   document.getElementById("signupFields").classList.add("hidden");
   document.getElementById("loginButton").classList.remove("hidden");
+  document.getElementById("googleLoginButton").classList.remove("hidden");
   document.getElementById("signupButton").classList.add("hidden");
   document.getElementById("forgotPasswordButton").classList.remove("hidden");
   document.getElementById("passwordRecoveryFields").classList.add("hidden");
@@ -1758,6 +1783,7 @@ function showSignupForm() {
   document.getElementById("authCredentials").classList.add("hidden");
   document.getElementById("signupFields").classList.add("hidden");
   document.getElementById("loginButton").classList.add("hidden");
+  document.getElementById("googleLoginButton").classList.add("hidden");
   document.getElementById("signupButton").classList.add("hidden");
   document.getElementById("forgotPasswordButton").classList.add("hidden");
   document.getElementById("passwordRecoveryFields").classList.add("hidden");
@@ -1909,6 +1935,7 @@ function showRecoveryForm() {
   document.getElementById("authTitle").textContent = "Buat Password Baru";
   document.getElementById("signupFields").classList.add("hidden");
   document.getElementById("loginButton").classList.add("hidden");
+  document.getElementById("googleLoginButton").classList.add("hidden");
   document.getElementById("signupButton").classList.add("hidden");
   document.getElementById("forgotPasswordButton").classList.add("hidden");
   document.getElementById("passwordRecoveryFields").classList.remove("hidden");
@@ -2648,6 +2675,8 @@ document.getElementById("saveNewPasswordButton")
 document.getElementById("loginButton")
   .addEventListener("click", login);
 
+document.getElementById("googleLoginButton").addEventListener("click", loginWithGoogle);
+
 document.getElementById("logoutButton")
   .addEventListener("click", logout);
 
@@ -2687,6 +2716,9 @@ document.getElementById("excelFile")
 /* PERIKSA SESSION SAAT HALAMAN DIBUKA */
 
 async function startApp() {
+  const pageUrl = new URL(location.href);
+  const returningFromGoogle = pageUrl.searchParams.get("auth") === "google";
+
   try {
     const { data, error } = await db.auth.getSession();
 
@@ -2694,6 +2726,11 @@ async function startApp() {
 
     if (window.passwordRecoveryMode) {
       showRecoveryForm();
+      return;
+    }
+
+    if (!data.session && returningFromGoogle) {
+      message("loginMessage", "Google belum menyelesaikan proses masuk. Coba lagi atau gunakan email dan password.", "error");
       return;
     }
 
@@ -2715,6 +2752,10 @@ async function startApp() {
       if (adminInvitationPage && profile?.role === "user") {
         showRecoveryForm();
         return;
+      }
+
+      if (returningFromGoogle && (!profile || profile.role === "user")) {
+        throw new Error("Gunakan akun Google dengan email BDG yang sudah terdaftar.");
       }
 
       if (profileError || !profile) {
@@ -2757,6 +2798,13 @@ async function startApp() {
       "Gagal memeriksa sesi: " + error.message,
       "error"
     );
+  } finally {
+    if (returningFromGoogle) {
+      const cleanUrl = new URL(location.href);
+      cleanUrl.searchParams.delete("auth");
+      if (new URLSearchParams(cleanUrl.hash.slice(1)).has("error")) cleanUrl.hash = "";
+      history.replaceState(history.state, "", cleanUrl);
+    }
   }
 }
 
